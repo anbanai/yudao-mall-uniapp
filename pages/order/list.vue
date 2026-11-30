@@ -3,6 +3,7 @@
   <s-layout title="我的订单">
     <su-sticky bgColor="#fff">
       <su-tabs
+        :key="state.tabsKey"
         :list="tabMaps"
         :scrollable="false"
         @change="onTabsChange"
@@ -141,6 +142,7 @@
   // 数据
   const state = reactive({
     currentTab: 0, // 选中的 tabMaps 下标
+    tabsKey: 0,
     pagination: {
       list: [],
       total: 0,
@@ -363,6 +365,7 @@
     if (!hasLoaded) {
       return;
     }
+    state.tabsKey += 1;
     await sheep.$store('user').refreshOrderCount();
     resetPagination(state.pagination);
     await getOrderList();
