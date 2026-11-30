@@ -170,11 +170,19 @@
       name: '待评价',
       value: 30,
     },
+    {
+      name: '售后',
+      path: '/pages/order/aftersale/list',
+    },
   ];
   let hasLoaded = false;
 
   // 切换选项卡
   function onTabsChange(e) {
+    if (tabMaps[e.index].path) {
+      sheep.$router.go(tabMaps[e.index].path);
+      return;
+    }
     if (state.currentTab === e.index) {
       return;
     }
