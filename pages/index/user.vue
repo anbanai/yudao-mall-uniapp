@@ -136,7 +136,7 @@
     { title: '待收货', value: 3, icon: memberCenterAsset('icons/waiting-receipt.png') },
     { title: '待/已评价', value: 4, icon: memberCenterAsset('icons/review.png') },
     {
-      title: '退款/售后',
+      title: '售后',
       path: '/pages/order/aftersale/list',
       icon: memberCenterAsset('icons/refund.png'),
     },

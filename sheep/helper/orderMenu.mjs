@@ -32,7 +32,7 @@ export const ORDER_MENU = [
     count: 'uncommentedCount',
   },
   {
-    title: '售后单',
+    title: '售后',
     value: 0,
     icon: '/static/img/shop/order/change_order.png',
     path: '/pages/order/aftersale/list',
