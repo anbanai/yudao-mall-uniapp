@@ -72,7 +72,7 @@
           class="merchant-order-card"
         >
           <view class="ss-flex ss-row-between ss-p-x-20 ss-p-y-16">
-            <text class="ss-font-28">{{ subOrder.merchantName || '平台自营' }}</text>
+            <text class="ss-font-28">{{ orderMerchantName(subOrder.merchantName) }}</text>
             <text class="ss-font-24">履约单号：{{ subOrder.no }}</text>
           </view>
           <view class="ss-flex ss-row-between ss-p-x-20 ss-p-b-16 ss-font-24">
@@ -283,6 +283,7 @@
 </template>
 
 <script setup>
+  import { orderMerchantName } from '@/sheep/helper/orderMerchant.mjs';
   import sheep from '@/sheep';
   import { onLoad, onShow } from '@dcloudio/uni-app';
   import { reactive, ref, watch } from 'vue';

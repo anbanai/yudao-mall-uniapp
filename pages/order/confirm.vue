@@ -250,6 +250,7 @@
 </template>
 
 <script setup>
+  import { orderMerchantName } from '@/sheep/helper/orderMerchant.mjs';
   import SDiscountList from './components/s-discount-list.vue';
   import SCouponSelect from './components/s-coupon-select.vue';
   import { computed, reactive, ref, watch } from 'vue';
@@ -285,7 +286,7 @@
   const merchantGroups = computed(() => {
     const groups = new Map();
     (state.orderInfo.items || []).forEach((item) => {
-      const name = item.merchantName || item.spu?.merchantName || '平台自营';
+      const name = orderMerchantName(item.merchantName || item.spu?.merchantName);
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push(item);
     });
