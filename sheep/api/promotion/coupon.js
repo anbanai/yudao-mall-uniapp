@@ -6,9 +6,9 @@ const CouponApi = {
     return request({
       url: '/promotion/coupon-template/list-by-ids',
       method: 'GET',
-      params: { ids },
+      params: { ids, claimableOnly: true },
       custom: {
-        isToken: false, // 装修卡片只使用模板信息，领取资格单独查询
+        noRefresh: true, // 携带当前会员凭证以返回真实的 canTake
         showLoading: false, // 不展示 Loading，避免领取优惠劵时，不成功提示
         showError: false,
       },
@@ -47,6 +47,11 @@ const CouponApi = {
       custom: { showLoading: false, showError: false, isToken, noRefresh },
     });
   },
+  getMemberNewcomerEntry: () => request({
+    url: '/promotion/coupon-template/newcomer-entry',
+    method: 'GET',
+    custom: { noRefresh: true, showLoading: false, showError: false },
+  }),
   getWeixinVisitorEntry: (code) => request({
     url: '/promotion/coupon-template/newcomer-weixin-visitor',
     method: 'POST',

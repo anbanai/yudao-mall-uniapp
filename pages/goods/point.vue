@@ -51,7 +51,10 @@
             原价：￥{{ fen2yuan(state.selectedSku.marketPrice || state.goodsInfo.marketPrice) }}
           </view>
           <view v-if="preSaleLabel" class="presale-label">{{ preSaleLabel }}</view>
-          <view class="title-text ss-line-2 ss-m-b-6">{{ state.goodsInfo.name || '' }}</view>
+          <view class="ss-flex ss-row-between ss-col-center">
+            <view class="title-text ss-flex-1 ss-line-2 ss-m-b-6">{{ state.goodsInfo.name || '' }}</view>
+            <detail-share-button />
+          </view>
           <view class="subtitle-text ss-line-1">{{ state.goodsInfo.introduction }}</view>
         </view>
 
@@ -65,7 +68,7 @@
                   {{ state.deliveryAddress ? `${state.deliveryAddress.areaName} ${state.deliveryAddress.detailAddress}` : '请选择收货地址' }}
                 </text>
               </view>
-              <text class="delivery-shipping">快递包邮</text>
+              <text class="delivery-shipping">运费以结算为准</text>
             </view>
             <text class="_icon-forward detail-info-arrow" />
           </view>
@@ -141,6 +144,7 @@
   import detailNavbar from './components/detail/detail-navbar.vue';
   import SSelectSeckillSku from './components/s-select-seckill-sku.vue';
   import detailCellSku from './components/detail/detail-cell-sku.vue';
+  import DetailShareButton from './components/detail/detail-share-button.vue';
   import detailTabbar from './components/detail/detail-tabbar.vue';
   import detailSkeleton from './components/detail/detail-skeleton.vue';
   import detailCommentCard from './components/detail/detail-comment-card.vue';
@@ -331,7 +335,8 @@
         type: 'goods', // 商品海报
         title: state.goodsInfo.name, // 商品标题
         image: sheep.$url.cdn(state.goodsInfo.picUrl), // 商品主图
-        price: (getShowPrice.value.price || 0) + ` + ${getShowPrice.value.point} 积分`, // 积分价格
+        point: getShowPrice.value.point,
+        price: getShowPrice.value.price || 0,
         marketPrice: fen2yuan(state.goodsInfo.marketPrice), // 商品原价
       },
     );
@@ -356,46 +361,40 @@
 
   // 查询活动
   const getActivity = async (id) => {
-    let data;
+    state.skeletonLoading = true;
+    state.activityError = '';
+    state.goodsInfo = null;
+    activity.value = null;
     try {
-      ({ data } = await PointApi.getPointActivity(id));
+      const { data } = await PointApi.getPointActivity(id);
+      if (!data || !Array.isArray(data.products) || !data.products.length) {
+        state.activityError = '活动不存在或已结束';
+        return;
+      }
+      activity.value = data;
+      await getSpu(data.spuId);
     } catch (error) {
       state.activityError = '活动信息暂不可用';
-      state.goodsInfo = null;
+    } finally {
       state.skeletonLoading = false;
-      return;
     }
-    if (!data) {
-      state.activityError = '活动不存在或已结束';
-      state.goodsInfo = null;
-      state.skeletonLoading = false;
-      return;
-    }
-    activity.value = data;
-    // 查询商品
-    await getSpu(data.spuId);
   };
 
-  // 查询商品
   const getSpu = async (id) => {
     let data;
     try {
       ({ data } = await SpuApi.getSpuDetail(id));
     } catch (error) {
       state.activityError = '商品不存在或已下架';
-      state.goodsInfo = null;
-      state.skeletonLoading = false;
       return;
     }
-    if (!data) {
+    if (!Array.isArray(data?.skus) || !data.skus.length) {
       state.activityError = '商品不存在或已下架';
-      state.goodsInfo = null;
-      state.skeletonLoading = false;
       return;
     }
     data.activity_type = PromotionActivityTypeEnum.POINT.type;
     // 处理轮播图
-    state.goodsSwiper = formatGoodsSwiper(data.sliderPicUrls);
+    state.goodsSwiper = formatGoodsSwiper(Array.isArray(data.sliderPicUrls) ? data.sliderPicUrls : []);
     if (!state.goodsSwiper.length) {
       state.goodsSwiper = formatGoodsSwiper([data.picUrl]);
     }
@@ -404,7 +403,7 @@
     const stockLimit = Math.min(data.stock, activity.value.stock);
     let exchangeStock = 0;
     data.skus.forEach((sku) => {
-      const product = activity.value.products.find((product) => product.skuId === sku.id);
+      const product = activity.value.products.find((product) => String(product.skuId) === String(sku.id));
       if (product && (product.count ?? 1) > 0) {
         sku.point = product.point;
         sku.pointPrice = product.price;
@@ -419,7 +418,6 @@
     });
     data.stock = Math.min(exchangeStock, stockLimit);
     state.goodsInfo = data;
-    state.skeletonLoading = false;
   };
 
   onLoad((options) => {

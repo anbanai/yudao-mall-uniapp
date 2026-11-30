@@ -79,4 +79,72 @@ assert.match(
   'unselected details should prompt the user to 选择 a specification',
 );
 
-console.log('single SKU selection checks passed');
+// Exercise the normal buy button with the same default property the product API returns.
+const page = await readFile(new URL('../pages/goods/index.vue', import.meta.url), 'utf8');
+assert.match(page, /class="ss-reset-button buy-btn ui-Shadow-Main"\s+@tap="onBuyTap"/);
+const tapHandler = page.match(/  function onBuyTap\(\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(tapHandler);
+const invokeBuyTap = new Function('state', 'onBuy', 'sheep', tapHandler + '\nreturn onBuyTap();');
+const backendSku = { id: 2001, stock: 3, properties: [{ propertyId: 0, valueId: 0 }] };
+const detailState = { goodsInfo: { skus: [backendSku], specType: false }, selectedSku: {}, showSelectSku: false };
+const purchases = [];
+const warnings = [];
+const tap = () => invokeBuyTap(detailState, (sku) => purchases.push(sku), { $helper: { toast: (text) => warnings.push(text) } });
+tap();
+assert.deepEqual(purchases.map(({ id, goods_num }) => [id, goods_num]), [[2001, 1]]);
+assert.equal(detailState.showSelectSku, false);
+backendSku.stock = 0;
+tap();
+assert.equal(purchases.length, 1);
+assert.equal(warnings.length, 1);
+detailState.goodsInfo.specType = true;
+tap();
+assert.equal(detailState.showSelectSku, true);
+assert.equal(purchases.length, 1);
+
+const { computed, reactive, watch } = await import('vue');
+const { parse } = await import('@vue/compiler-sfc');
+const convertStart = goodsSource.indexOf('export function convertProductPropertyList');
+const convertEnd = goodsSource.indexOf('\n}', convertStart) + 2;
+const convertProductPropertyList = new Function(
+  goodsSource.slice(convertStart, convertEnd).replace('export function', 'function') +
+    '\nreturn convertProductPropertyList;',
+)();
+const setup = parse(selectorSource).descriptor.scriptSetup.content.replace(
+  /^\s*import\s+[\s\S]*?\s+from\s+'[^']+';/gm,
+  '',
+);
+const makeSku = (id, stock, values) => ({
+  id,
+  stock,
+  properties: values.map((valueId, i) => ({ propertyId: i + 1, valueId })),
+});
+const skus = [
+  makeSku(1, 9, [11, 21, 31]),
+  makeSku(2, 2, [11, 21, 32]),
+  makeSku(3, 4, [12, 22, 33]),
+  makeSku(4, 3, [12, 21, 33]),
+];
+const context = {
+  computed, reactive, watch, convertProductPropertyList, getDefaultSku,
+  defineEmits: () => () => {},
+  defineProps: () => reactive({ goodsInfo: { skus, specType: true } }),
+};
+const picker = new Function(
+  ...Object.keys(context),
+  setup + '\nreturn { state, propertyList, onSelectSku };',
+)(...Object.values(context));
+picker.onSelectSku(1, 11);
+picker.onSelectSku(2, 21);
+assert.equal(
+  picker.propertyList.value[2].values.find(({ id }) => id === 33).disabled,
+  true,
+  'each option must match every selected property',
+);
+picker.onSelectSku(3, 31);
+picker.state.selectedSku.goods_num = 8;
+picker.onSelectSku(3, 32);
+assert.equal(picker.state.selectedSku.id, 2);
+assert.equal(picker.state.selectedSku.goods_num, 2, 'quantity fits the newly selected stock');
+
+console.log('single and multiple SKU selection checks passed');

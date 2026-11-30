@@ -48,7 +48,7 @@
           <view class="item-title">客服</view>
         </view>
         <view
-          v-if="shareIcon"
+          v-if="shareIcon && !commerceNav"
           class="detail-tabbar-item ss-flex ss-flex-col ss-row-center ss-col-center"
           @tap="showShareModal"
         >

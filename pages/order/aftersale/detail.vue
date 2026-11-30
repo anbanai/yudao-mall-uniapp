@@ -161,7 +161,7 @@
 
 <script setup>
   import sheep from '@/sheep';
-  import { onLoad, onShow } from '@dcloudio/uni-app';
+  import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
   import { reactive } from 'vue';
   import { isEmpty } from '@/sheep/helper/lodash';
   import {
@@ -193,6 +193,14 @@
     ], // 时间轴
   });
   let hasShown = false;
+  let pageVisible = true;
+  let refundTimer;
+  function pauseRefundRefresh() {
+    pageVisible = false;
+    clearTimeout(refundTimer);
+  }
+  onHide(pauseRefundRefresh);
+  onUnload(pauseRefundRefresh);
 
   function onContactKefu() {
     void showKefuModal({}, sheep.$router);
@@ -256,12 +264,20 @@
     sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.id });
   }
 
-  async function getDetail(id) {
+  async function getDetail(id, refreshRefund = false) {
+    clearTimeout(refundTimer);
     state.loading = true;
     const { code, data } = await AfterSaleApi.getAfterSale(id);
     if (code !== 0) {
       state.info = null;
       return;
+    }
+    if (pageVisible && data.status === 40) {
+      refundTimer = setTimeout(() => getDetail(id, true), 5000);
+      if (refreshRefund) return;
+    }
+    if (refreshRefund && data.status === 50) {
+      void sheep.$store('user').refreshOrderCount();
     }
     state.info = data;
     handleAfterSaleButtons(state.info);
@@ -275,9 +291,9 @@
     // 处理时间轴
     if ([10].includes(state.info.status)) {
       state.active = 0;
-    } else if ([20, 30].includes(state.info.status)) {
+    } else if ([20, 30, 40].includes(state.info.status)) {
       state.active = 1;
-    } else if ([40, 50].includes(state.info.status)) {
+    } else if (state.info.status === 50) {
       state.active = 2;
     } else if ([61, 62, 63].includes(state.info.status)) {
       state.active = 2;
@@ -294,6 +310,7 @@
   });
 
   onShow(async () => {
+    pageVisible = true;
     if (!hasShown) {
       hasShown = true;
       return;

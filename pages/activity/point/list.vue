@@ -1,76 +1,44 @@
-<!-- 积分商城：商品列表  -->
+<!-- 积分商城：商品列表 -->
 <template>
   <s-layout title="积分商城" navbar="normal" :leftWidth="0" :rightWidth="0">
-    <scroll-view
-      class="scroll-box"
-      :style="{ height: pageHeight + 'rpx' }"
-      scroll-y="true"
-      :scroll-with-animation="false"
-      :enable-back-to-top="true"
-    >
-      <s-point-card ref="sPointCardRef" class="ss-p-x-20 ss-m-t-20" />
-      <s-empty
-        v-if="activityTotal === 0"
-        icon="/static/goods-empty.png"
-        text="暂无积分商品"
-      ></s-empty>
-      <uni-load-more
-        v-if="activityTotal > 0"
-        :status="loadStatus"
-        :content-text="{
-          contentdown: '上拉加载更多',
-        }"
-        @tap="loadMore"
-      />
-    </scroll-view>
+    <s-point-card ref="cards" class="ss-p-x-20 ss-m-t-20" />
+    <button v-if="status === 'error'" class="ss-reset-button" @tap="loadMore">加载失败，点击重试</button>
+    <s-empty v-else-if="status === 'noMore' && !cardCount" icon="/static/goods-empty.png" text="暂无积分商品" />
+    <uni-load-more v-else :status="status" @tap="loadMore" />
   </s-layout>
 </template>
+
 <script setup>
-  import sheep from '@/sheep';
-  import { onLoad, onReachBottom } from '@dcloudio/uni-app';
-  import { reactive, ref } from 'vue';
+  import { onReady, onReachBottom } from '@dcloudio/uni-app';
+  import { ref } from 'vue';
   import PointApi from '@/sheep/api/promotion/point';
-  import SLayout from '@/sheep/components/s-layout/s-layout.vue';
 
-  // 计算页面高度
-  const { safeAreaInsets, safeArea } = sheep.$platform.device;
-  const statusBarHeight = sheep.$platform.device.statusBarHeight * 2;
-  const pageHeight =
-    (safeArea.height + safeAreaInsets.bottom) * 2 + statusBarHeight - sheep.$platform.navbar - 350;
+  const cards = ref();
+  const cardCount = ref(0);
+  const status = ref('more');
+  const pageSize = 10;
+  let pageNo = 0;
 
-  const sPointCardRef = ref();
-  // 查询活动列表
-  const activityPageParams = reactive({
-    pageNo: 1, // 页码
-    pageSize: 5, // 每页数量
-  });
-
-  const activityTotal = ref(0); // 活动总数
-  const activityCount = ref(0); // 已加载活动数量
-  const loadStatus = ref(''); // 页面加载状态
-  async function getActivityList() {
-    loadStatus.value = 'loading';
-    const { data } = await PointApi.getPointActivityPage(activityPageParams);
-    await sPointCardRef.value.concatActivity(data.list);
-    activityCount.value = sPointCardRef.value.getActivityCount();
-    activityTotal.value = data.total;
-
-    loadStatus.value = activityCount.value < activityTotal.value ? 'more' : 'noMore';
-  }
-
-  // 加载更多
-  function loadMore() {
-    if (loadStatus.value !== 'noMore') {
-      activityPageParams.pageNo += 1;
-      getActivityList();
+  async function loadMore() {
+    if (!cards.value || status.value === 'loading' || status.value === 'noMore') return;
+    status.value = 'loading';
+    try {
+      // Unavailable SPUs are filtered after pagination. A server page can be entirely empty.
+      let hasMore;
+      do {
+        const response = await PointApi.getPointActivityPage({ pageNo: pageNo + 1, pageSize });
+        if (response?.code !== 0 || !Array.isArray(response.data?.list)) throw new Error('活动列表加载失败');
+        if (!cards.value) return;
+        cardCount.value = cards.value.concatActivity(response.data.list);
+        pageNo += 1;
+        hasMore = pageNo * pageSize < response.data.total;
+        if (response.data.list.length) break;
+      } while (hasMore);
+      status.value = hasMore ? 'more' : 'noMore';
+    } catch {
+      status.value = 'error';
     }
   }
-
-  // 上拉加载更多
-  onReachBottom(() => {
-    loadMore();
-  });
-  onLoad(() => {
-    getActivityList();
-  });
+  onReady(loadMore);
+  onReachBottom(loadMore);
 </script>

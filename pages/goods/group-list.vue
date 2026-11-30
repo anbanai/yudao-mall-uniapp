@@ -104,9 +104,10 @@
 </template>
 
 <script setup>
-  import { computed, onUnmounted, reactive } from 'vue';
+  import { computed, onUnmounted, reactive, watch } from 'vue';
   import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
+  import { sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
   import GroupApi from '@/sheep/api/product/group';
   import OrderApi from '@/sheep/api/trade/order';
   import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
@@ -277,6 +278,11 @@
       return;
     }
     state.filterOpen = false;
+    void refresh();
+  });
+  watch(sessionEpoch, () => {
+    state.filterOpen = false;
+    groupsGeneration += 1;
     void refresh();
   });
   onPullDownRefresh(refresh);

@@ -10,7 +10,7 @@
       <view
         class="goods-box"
         v-for="item in state.spuList"
-        :key="item.id"
+        :key="item.activityId"
         :style="[{ marginBottom: state.property.space * 2 + 'rpx' }]"
       >
         <s-goods-column
@@ -44,7 +44,7 @@
         class="goods-box"
         :style="[{ marginBottom: state.property.space + 'px' }]"
         v-for="item in state.spuList"
-        :key="item.id"
+        :key="item.activityId"
       >
         <s-goods-column
           class="goods-card"
@@ -56,7 +56,7 @@
           :subTitleColor="state.property.fields.introduction.color"
           :topRadius="state.property.borderRadiusTop"
           :bottomRadius="state.property.borderRadiusBottom"
-          @tap="sheep.$router.go('/pages/goods/point', { id: item.activityId })"
+          @click="sheep.$router.go('/pages/goods/point', { id: item.activityId })"
         >
           <!-- 购买按钮 -->
           <template v-slot:cart>
@@ -83,7 +83,7 @@
             },
           ]"
           v-for="item in state.leftSpuList"
-          :key="item.id"
+          :key="item.activityId"
         >
           <s-goods-column
             class="goods-md-box"
@@ -118,7 +118,7 @@
             },
           ]"
           v-for="item in state.rightSpuList"
-          :key="item.id"
+          :key="item.activityId"
         >
           <s-goods-column
             class="goods-md-box"
@@ -153,10 +153,8 @@
    */
   import { computed, reactive, watch } from 'vue';
   import sheep from '@/sheep';
-  import SpuApi from '@/sheep/api/product/spu';
   import { PromotionActivityTypeEnum } from '@/sheep/helper/const';
-  import { normalizePointSpu } from '../s-point-block/point-block.mjs';
-  import { isEmpty } from '@/sheep/helper/utils';
+  import { pointActivityCard } from '../s-point-block/point-block.mjs';
 
   // 布局类型
   const LayoutTypeEnum = {
@@ -289,56 +287,17 @@
 
   //endregion
 
-  /**
-   * 根据商品编号，获取商品详情
-   * @param ids 商品编号列表
-   * @return {Promise<undefined>} 商品列表
-   */
-  async function getSpuDetail(ids) {
-    try {
-      const { data: spu } = await SpuApi.getSpuDetail(ids);
-      return spu;
-    } catch (error) {
-      console.error('[积分商品组件] 商品详情加载失败', { id: ids, error });
-      return null;
-    }
-  }
-
-  async function concatActivity(list) {
-    if (isEmpty(list)) {
-      return;
-    }
-    // 循环获取活动商品SPU详情并添加到spuList
+  function concatActivity(list) {
+    const existing = new Set(state.spuList.map((item) => item.activityId));
     for (const activity of list) {
-      const spu = await getSpuDetail(activity.spuId);
-      if (spu) state.spuList.push(normalizePointSpu(spu));
+      if (existing.has(activity.id)) continue;
+      existing.add(activity.id);
+      state.spuList.push(pointActivityCard(activity, PromotionActivityTypeEnum.POINT.type));
     }
-
-    // 循环活动列表
-    list.forEach((activity) => {
-      // 查找对应的 spu 并更新价格
-      const spu = state.spuList.find((spu) => activity.spuId === spu.id);
-      if (spu) {
-        spu.pointStock = activity.stock;
-        spu.pointTotalStock = activity.totalStock;
-        spu.point = activity.point;
-        spu.pointPrice = activity.price;
-        // 赋值活动ID，为了点击跳转详情页
-        spu.activityId = activity.id;
-        // 赋值活动类型
-        spu.activityType = PromotionActivityTypeEnum.POINT.type;
-      }
-    });
-    // 只有双列布局时需要
-    if (state.property.layoutType === LayoutTypeEnum.TWO_COL) {
-      // 分列
-      calculateGoodsColumn();
-    }
-  }
-  function getActivityCount() {
+    if (state.property.layoutType === LayoutTypeEnum.TWO_COL) calculateGoodsColumn();
     return state.spuList.length;
   }
-  defineExpose({ concatActivity, getActivityCount, calculateGoodsColumn });
+  defineExpose({ concatActivity });
 </script>
 
 <style lang="scss" scoped>

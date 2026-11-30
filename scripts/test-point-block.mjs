@@ -128,3 +128,80 @@ assert.equal(
 );
 
 console.log('point block data checks passed');
+
+const { pointActivityCard } = await import('../sheep/components/s-point-block/point-block.mjs');
+const active = { id: 24, spuId: 6238075953, spuName: '盖碗', picUrl: 'cover.jpg', stock: 10, point: 18600 };
+const card = pointActivityCard(active, 4);
+assert.equal(card.id, active.spuId);
+assert.equal(card.activityId, active.id);
+assert.equal(card.picUrl, active.picUrl);
+assert.equal(card.name, active.spuName);
+assert.equal(card.point, active.point);
+
+const pointListPage = readFileSync(new URL('../pages/activity/point/list.vue', import.meta.url), 'utf8');
+const listSetup = pointListPage.split('<script setup>')[1].split('</script>')[0].replace(/^  import .*?;$/gm, '');
+const listResponses = [
+  { code: 0, data: { list: [], total: 22 } },
+  { code: 0, data: { list: [active], total: 22 } },
+  { code: 500 },
+  { code: 0, data: { list: [], total: 22 } },
+];
+const pageNumbers = [];
+const list = new Function('PointApi', 'ref', 'onReady', 'onReachBottom', listSetup +
+  ';return { loadMore, cards, status, cardCount };')({
+  async getPointActivityPage({ pageNo }) {
+    pageNumbers.push(pageNo);
+    return listResponses.shift();
+  },
+}, (value) => ({ value }), () => {}, () => {});
+let shown = [];
+list.cards.value = { concatActivity(items) {
+  shown.push(...items);
+  return shown.length;
+} };
+await Promise.all([list.loadMore(), list.loadMore()]);
+assert.deepEqual(pageNumbers, [1, 2], 'empty filtered page does not hide the next page');
+assert.equal(list.cardCount.value, 1);
+assert.deepEqual(shown, [active]);
+await list.loadMore();
+assert.equal(list.status.value, 'error');
+await list.loadMore();
+assert.deepEqual(pageNumbers, [1, 2, 3, 3], 'retry must not skip a page');
+assert.equal(list.status.value, 'noMore');
+
+const setup = pointBlockSource.split('<script setup>')[1].split('</script>')[0]
+  .replace(/^  import .*?;$/gm, '');
+const props = { data: { activityIds: [7], layoutType: 'oneColBigImg' }, styles: {} };
+const ready = { value: false };
+const reads = [];
+let refreshBlock;
+let cancelPrevious = () => {};
+let finishOldRequest;
+const block = new Function('defineProps', 'reactive', 'computed', 'watch', 'tenantReady',
+  'PointApi', 'SpuApi', 'PromotionActivityTypeEnum', 'mergePointActivitiesWithSpus',
+  setup + ';return state;')(
+  () => props, (value) => value, (get) => ({ get value() { return get(); } }),
+  (inputs, callback) => {
+    refreshBlock = () => {
+      cancelPrevious();
+      return callback(inputs.map((item) => item.value), undefined, (cancel) => { cancelPrevious = cancel; });
+    };
+  }, ready,
+  { async getPointActivityListByIds(ids) {
+    reads.push(ids);
+    if (ids === '7') return new Promise((resolve) => { finishOldRequest = resolve; });
+    return { data: [activities[2]] };
+  } },
+  { async getSpuListByIds() { return { data: spus }; } },
+  { POINT: { type: 4 } }, mergePointActivitiesWithSpus,
+);
+await refreshBlock();
+assert.deepEqual(reads, []);
+ready.value = true;
+const pendingBlock = refreshBlock();
+props.data.activityIds = [8];
+await refreshBlock();
+finishOldRequest({ data: [activities[0]] });
+await pendingBlock;
+assert.deepEqual(reads, ['7', '8']);
+assert.deepEqual(block.spuList.map((item) => item.activityId), [8]);

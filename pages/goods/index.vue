@@ -135,7 +135,10 @@
               </view>
             </view>
             <view v-if="preSaleLabel" class="presale-label">{{ preSaleLabel }}</view>
-            <view class="title-text ss-line-2 ss-m-b-6">{{ state.goodsInfo.name }}</view>
+            <view class="ss-flex ss-row-between ss-col-center">
+              <view class="title-text ss-flex-1 ss-line-2 ss-m-b-6">{{ state.goodsInfo.name }}</view>
+              <detail-share-button />
+            </view>
             <view v-if="state.goodsInfo.brandName" class="ss-m-y-16">品牌：{{ state.goodsInfo.brandName }}</view>
             <view class="subtitle-text ss-line-1">{{ state.goodsInfo.introduction }}</view>
           </view>
@@ -150,7 +153,7 @@
                     {{ state.deliveryAddress ? `${state.deliveryAddress.areaName} ${state.deliveryAddress.detailAddress}` : '请选择收货地址' }}
                   </text>
                 </view>
-                <text class="delivery-shipping">快递包邮</text>
+                <text class="delivery-shipping">运费以结算为准</text>
               </view>
               <text class="_icon-forward detail-info-arrow" />
             </view>
@@ -161,6 +164,7 @@
             <detail-cell-sku
               v-model="state.selectedSku.goods_sku_text"
               :sku="state.selectedSku"
+              label="规格"
               @tap="state.showSelectSku = true"
             />
           </view>
@@ -201,7 +205,7 @@
             </button>
             <button
               class="ss-reset-button buy-btn ui-Shadow-Main"
-              @tap="state.showSelectSku = true"
+              @tap="onBuyTap"
             >
               立即购买
             </button>
@@ -227,7 +231,7 @@
   import SCountDown from './components/s-count-down.vue';
   import SSelectSku from './components/s-select-sku.vue';
   import SActivityPop from './components/s-activity-pop.vue';
-  import { reactive, computed } from 'vue';
+  import { reactive, computed, watch } from 'vue';
   import { onLoad, onPageScroll } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import CouponApi from '@/sheep/api/promotion/coupon';
@@ -243,6 +247,7 @@
   } from '@/sheep/hooks/useGoods';
   import detailNavbar from './components/detail/detail-navbar.vue';
   import detailCellSku from './components/detail/detail-cell-sku.vue';
+  import DetailShareButton from './components/detail/detail-share-button.vue';
   import detailTabbar from './components/detail/detail-tabbar.vue';
   import detailSkeleton from './components/detail/detail-skeleton.vue';
   import detailCommentCard from './components/detail/detail-comment-card.vue';
@@ -251,6 +256,8 @@
   import { isEmpty } from '@/sheep/helper/lodash';
   import SpuApi from '@/sheep/api/product/spu';
   import AddressApi from '@/sheep/api/member/address';
+  import { createDeliveryAddressLoader } from '@/sheep/helper/deliveryAddress.mjs';
+  import { isCurrentSession, sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
   import { getPreSaleLabel, getRemainingStock } from '@/sheep/helper/productDetail.mjs';
   import { showAuthModal } from '@/sheep/hooks/useModal';
 
@@ -279,7 +286,6 @@
     rewardActivity: {}, // 【满减送】活动
     activityList: [], // 【秒杀/拼团/砍价】可参与的 Activity 营销活动的列表
     deliveryAddress: null,
-    deliveryAddressLoaded: false,
   });
 
   const remainingStock = computed(() => getRemainingStock(state.selectedSku, state.goodsInfo));
@@ -300,13 +306,29 @@
     sheep.$store('cart').add(e);
   }
 
+  function onBuyTap() {
+    const { specType, skus } = state.goodsInfo;
+    if (specType !== false || skus?.length !== 1) {
+      state.showSelectSku = true;
+      return;
+    }
+    const [sku] = skus;
+    if (!sku.id || !(sku.stock > 0)) {
+      sheep.$helper.toast('库存不足');
+      return;
+    }
+    return onBuy({ ...sku, goods_num: state.selectedSku.goods_num || 1 });
+  }
+
   // 立即购买
   async function onBuy(e) {
     if (!e.id) {
       sheep.$helper.toast('请选择商品规格');
       return;
     }
+    const epoch = sessionEpoch();
     await loadDeliveryAddress();
+    if (!isCurrentSession(epoch)) return;
     sheep.$router.go('/pages/order/confirm', {
       data: JSON.stringify({
         items: [
@@ -321,30 +343,26 @@
     });
   }
 
-  async function loadDeliveryAddress() {
-    if (!isLogin.value || state.deliveryAddressLoaded) return;
-    try {
+  const deliveryAddress = createDeliveryAddressLoader({
+    getSession: () => ({ isLogin: isLogin.value, epoch: sessionEpoch() }),
+    fetchAddresses: async () => {
       const { code, data } = await AddressApi.getAddressList();
-      if (code === 0 && Array.isArray(data)) {
-        state.deliveryAddress = data.find((item) => item.defaultStatus) || data[0] || null;
-      }
-    } catch (error) {
-      state.deliveryAddress = null;
-    } finally {
-      state.deliveryAddressLoaded = true;
-    }
-  }
+      return code === 0 && Array.isArray(data) ? data : [];
+    },
+    applyAddress: (address) => {
+      state.deliveryAddress = address;
+    },
+  });
+  const loadDeliveryAddress = deliveryAddress.load;
 
   function onChooseDeliveryAddress() {
     if (!isLogin.value) {
       showAuthModal();
       return;
     }
+    const epoch = sessionEpoch();
     uni.$once('SELECT_ADDRESS', ({ addressInfo } = {}) => {
-      if (addressInfo) {
-        state.deliveryAddress = addressInfo;
-        state.deliveryAddressLoaded = true;
-      }
+      if (addressInfo && isCurrentSession(epoch)) deliveryAddress.select(addressInfo);
     });
     sheep.$router.go('/pages/user/address/list', { type: 'select' });
   }
@@ -438,6 +456,8 @@
       state.rewardActivity.endTime = data.endTime;
     }
   }
+
+  watch([isLogin, sessionEpoch], loadDeliveryAddress);
 
   onLoad((options) => {
     // 非法参数

@@ -89,6 +89,7 @@
       default: () => ({}),
     },
   });
+  const emit = defineEmits(['eligibility-change']);
   const columns = computed(() => props.data.columns || 1);
   const SIZE_LIST = ['lg', 'md', 'xs'];
   const couponBg = computed(() => ({
@@ -170,6 +171,11 @@
     return `满${floatToFixed2(item.usePrice)}元打${formatDiscountPercent(item.discountPercent)}折`;
   }
 
+  function refreshAfterClaim() {
+    if (props.refreshKey === undefined) return getCouponTemplateList();
+    emit('eligibility-change');
+  }
+
   async function claimNewcomer(item) {
     if ((!item?.canTake && item?.reasonCode !== 'LOGIN_REQUIRED') || claimingId.value) return;
     claimingId.value = item.templateId;
@@ -178,7 +184,7 @@
         const result = await CouponApi.takeNewcomerCoupon(item.templateId);
         if (result?.code === 0) {
           uni.showToast({ title: result.data?.reason || '暂不可领取', icon: 'none' });
-          await getCouponTemplateList();
+          await refreshAfterClaim();
         } else if (result?.data?.reason) {
           uni.showToast({ title: result.data.reason, icon: 'none' });
         }
@@ -196,7 +202,7 @@
         uni.showToast({ title: msg || '领取失败', icon: 'none' });
         return;
       }
-      await getCouponTemplateList();
+      await refreshAfterClaim();
     });
   }
   const templateIds = computed(() => props.newcomerOnly
@@ -217,7 +223,7 @@
         const result = await CouponApi.getCouponTemplateListByIds(ids.join(','));
         if (!current() || result?.code !== 0) return;
         const templates = result.data || [];
-        couponList.value = templates.filter((item) => item.newcomerOnly === false);
+        couponList.value = templates.filter((item) => item.newcomerOnly !== true && item.canTake !== false);
         newcomerIds = templates.filter((item) => item.newcomerOnly === true).map((item) => item.id);
       }
       const visible = await getVisibleNewcomerCoupons(newcomerIds, {

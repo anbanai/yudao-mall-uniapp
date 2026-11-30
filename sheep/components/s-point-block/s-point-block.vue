@@ -10,7 +10,7 @@
       <view
         class="goods-box"
         v-for="item in state.spuList"
-        :key="item.id"
+        :key="item.activityId"
         :style="[{ marginBottom: data.space * 2 + 'rpx' }]"
       >
         <s-goods-column
@@ -44,7 +44,7 @@
         class="goods-box"
         :style="[{ marginBottom: data.space + 'px' }]"
         v-for="item in state.spuList"
-        :key="item.id"
+        :key="item.activityId"
       >
         <s-goods-column
           class="goods-card"
@@ -56,7 +56,7 @@
           :subTitleColor="data.fields.introduction.color"
           :topRadius="data.borderRadiusTop"
           :bottomRadius="data.borderRadiusBottom"
-          @tap="sheep.$router.go('/pages/goods/point', { id: item.activityId })"
+          @click="sheep.$router.go('/pages/goods/point', { id: item.activityId })"
         >
           <!-- 购买按钮 -->
           <template v-slot:cart>
@@ -78,7 +78,7 @@
           class="left-list"
           :style="[{ paddingRight: data.space + 'rpx', marginBottom: data.space + 'rpx' }]"
           v-for="item in state.leftSpuList"
-          :key="item.id"
+          :key="item.activityId"
         >
           <s-goods-column
             class="goods-md-box goods-md-box--point"
@@ -109,7 +109,7 @@
           class="right-list"
           :style="[{ paddingLeft: data.space + 'rpx', marginBottom: data.space + 'rpx' }]"
           v-for="item in state.rightSpuList"
-          :key="item.id"
+          :key="item.activityId"
         >
           <s-goods-column
             class="goods-md-box goods-md-box--point"
@@ -143,10 +143,11 @@
   /**
    * 商品卡片
    */
-  import { computed, onMounted, reactive } from 'vue';
+  import { computed, reactive, watch } from 'vue';
   import sheep from '@/sheep';
   import SpuApi from '@/sheep/api/product/spu';
   import PointApi from '@/sheep/api/promotion/point';
+  import { tenantReady } from '@/sheep/store/app';
   import { PromotionActivityTypeEnum } from '@/sheep/helper/const';
   import { mergePointActivitiesWithSpus } from './point-block.mjs';
 
@@ -176,23 +177,25 @@
     },
   });
 
-  const { layoutType, btnBuy, activityIds } = props.data || {};
-  const { marginLeft, marginRight } = props.styles || {};
+  const layoutType = computed(() => props.data.layoutType);
+  const btnBuy = computed(() => props.data.btnBuy || {});
+  const marginLeft = computed(() => props.styles?.marginLeft || 0);
+  const marginRight = computed(() => props.styles?.marginRight || 0);
 
   // 购买按钮样式
   const buyStyle = computed(() => {
-    if (btnBuy.type === 'text') {
+    if (btnBuy.value.type === 'text') {
       // 文字按钮：线性渐变背景颜色
       return {
-        background: `linear-gradient(to right, ${btnBuy.bgBeginColor}, ${btnBuy.bgEndColor})`,
+        background: `linear-gradient(to right, ${btnBuy.value.bgBeginColor}, ${btnBuy.value.bgEndColor})`,
       };
     }
-    if (btnBuy.type === 'img') {
+    if (btnBuy.value.type === 'img') {
       // 图片按钮
       return {
         width: '54rpx',
         height: '54rpx',
-        background: `url(${sheep.$url.cdn(btnBuy.imgUrl)}) no-repeat`,
+        background: `url(${sheep.$url.cdn(btnBuy.value.imgUrl)}) no-repeat`,
         backgroundSize: '100% 100%',
       };
     }
@@ -252,14 +255,22 @@
     return Array.isArray(data) ? data : [];
   }
 
-  // 初始化
-  onMounted(async () => {
-    if (!Array.isArray(activityIds) || activityIds.length === 0) {
-      return;
-    }
+  const activityIds = computed(() => Array.isArray(props.data?.activityIds) ? props.data.activityIds.join(',') : '');
+  watch([tenantReady, activityIds, layoutType], async ([ready, ids, layout], _, onCleanup) => {
+    let current = true;
+    onCleanup(() => { current = false; });
+    state.spuList = [];
+    state.leftSpuList = [];
+    state.rightSpuList = [];
+    count = 0;
+    leftHeight = 0;
+    rightHeight = 0;
+    if (!ready || !ids) return;
     try {
-      const activityList = await getPointActivityDetailList(activityIds.join(','));
+      const activityList = await getPointActivityDetailList(ids);
+      if (!current) return;
       const spuList = await getSpuList(activityList.map((activity) => activity.spuId));
+      if (!current) return;
       state.spuList = mergePointActivitiesWithSpus(
         activityList,
         spuList,
@@ -267,14 +278,14 @@
       );
 
       // 只有双列布局时需要
-      if (layoutType === LayoutTypeEnum.TWO_COL) {
+      if (layout === LayoutTypeEnum.TWO_COL) {
         // 分列
         calculateGoodsColumn();
       }
     } catch (error) {
       console.error('加载积分商城装修组件失败', error);
     }
-  });
+  }, { immediate: true });
 </script>
 
 <style lang="scss" scoped>

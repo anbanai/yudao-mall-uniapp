@@ -75,11 +75,12 @@
           <s-goods-column
             class="goods-md-box"
             size="md"
+            :fixedImage="true"
+            :imageWidth="345"
             :data="item"
             :topRadius="10"
             :bottomRadius="10"
             @click="sheep.$router.go('/pages/goods/index', { id: item.id })"
-            @getHeight="mountMasonry($event, 'left')"
           >
             <template v-slot:cart>
               <button class="ss-reset-button cart-btn" />
@@ -92,11 +93,12 @@
           <s-goods-column
             class="goods-md-box"
             size="md"
+            :fixedImage="true"
+            :imageWidth="345"
             :topRadius="10"
             :bottomRadius="10"
             :data="item"
             @click="sheep.$router.go('/pages/goods/index', { id: item.id })"
-            @getHeight="mountMasonry($event, 'right')"
           >
             <template v-slot:cart>
               <button class="ss-reset-button cart-btn" />
@@ -118,14 +120,17 @@
 </template>
 
 <script setup>
-  import { reactive, ref } from 'vue';
+  import { reactive } from 'vue';
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
-  import { concat } from '@/sheep/helper/lodash';
   import { resetPagination } from '@/sheep/helper/utils';
   import SpuApi from '@/sheep/api/product/spu';
   import OrderApi from '@/sheep/api/trade/order';
   import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
+  import {
+    appendGoodsToColumns,
+    appendUniqueGoods,
+  } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
 
   const sys_navBar = sheep.$platform.navbar;
   const emits = defineEmits(['close', 'change']);
@@ -171,54 +176,34 @@
       },
       {
         name: '新品优先',
-        value: 'createTime',
+        sort: 'createTime',
         order: false,
       },
     ],
     loadStatus: '',
     leftGoodsList: [], // 双列布局 - 左侧商品
     rightGoodsList: [], // 双列布局 - 右侧商品
+    isLoading: false,
   });
 
   // 加载瀑布流
-  let count = 0;
-  let leftHeight = 0;
-  let rightHeight = 0;
-
-  // 处理双列布局 leftGoodsList + rightGoodsList
-  function mountMasonry(height = 0, where = 'left') {
-    if (where === 'left') {
-      leftHeight += height;
-    } else {
-      rightHeight += height;
-    }
-    if (!state.pagination.list[count]) {
-      return;
-    }
-
-    if (leftHeight <= rightHeight) {
-      state.leftGoodsList.push(state.pagination.list[count]);
-    } else {
-      state.rightGoodsList.push(state.pagination.list[count]);
-    }
-    count++;
-  }
+  let requestGeneration = 0;
 
   // 清空列表
   function emptyList() {
     resetPagination(state.pagination);
     state.leftGoodsList = [];
     state.rightGoodsList = [];
-    count = 0;
-    leftHeight = 0;
-    rightHeight = 0;
+    state.loadStatus = '';
+    state.isLoading = false;
   }
 
   // 搜索
   function onSearch(e) {
     state.keyword = e;
+    requestGeneration += 1;
     emptyList();
-    getList(state.currentSort, state.currentOrder);
+    getList();
   }
 
   // 点击
@@ -239,8 +224,9 @@
     state.currentTab = e.index;
     state.currentSort = e.sort;
     state.currentOrder = e.order;
+    requestGeneration += 1;
     emptyList();
-    getList(e.sort, e.order);
+    getList();
   }
 
   // 点击 tab 的 list 筛选项
@@ -262,49 +248,70 @@
     state.currentSort = state.tabList[0].list[val].sort;
     state.currentOrder = state.tabList[0].list[val].order;
     // 清空 + 加载数据
+    requestGeneration += 1;
     emptyList();
     getList();
   };
 
-  async function getList() {
+  async function getList(pageNo = state.pagination.pageNo) {
+    const generation = requestGeneration;
     state.loadStatus = 'loading';
-    const { code, data } = await SpuApi.getSpuPage({
-      pageNo: state.pagination.pageNo,
-      pageSize: state.pagination.pageSize,
-      sortField: state.currentSort,
-      sortAsc: state.currentOrder,
-      categoryId: state.categoryId,
-      keyword: state.keyword,
-    });
-    if (code !== 0) {
-      return;
-    }
-    // 拼接结算信息（营销）
-    await OrderApi.getSettlementProduct(data.list.map((item) => item.id).join(',')).then((res) => {
-      if (res.code !== 0) {
+    state.isLoading = true;
+    try {
+      const { code, data } = await SpuApi.getSpuPage({
+        pageNo,
+        pageSize: state.pagination.pageSize,
+        sortField: state.currentSort,
+        sortAsc: state.currentOrder,
+        categoryId: state.categoryId,
+        keyword: state.keyword,
+      });
+      if (generation !== requestGeneration) return;
+      if (code !== 0) {
+        state.loadStatus = 'more';
         return;
       }
-      appendSettlementProduct(data.list, res.data);
-    });
-    state.pagination.list = concat(state.pagination.list, data.list);
-    state.pagination.total = data.total;
-    state.loadStatus = state.pagination.list.length < state.pagination.total ? 'more' : 'noMore';
-    mountMasonry();
+      const pageList = appendUniqueGoods(
+        state.pagination.list,
+        Array.isArray(data.list) ? data.list : [],
+      );
+      state.pagination.pageNo = pageNo;
+      state.pagination.total = data.total;
+      appendGoodsToColumns(state.leftGoodsList, state.rightGoodsList, pageList);
+      state.loadStatus = pageNo * state.pagination.pageSize < data.total && data.list?.length ? 'more' : 'noMore';
+
+      if (pageList.length) {
+        const reactivePageList = state.pagination.list.slice(-pageList.length);
+        void OrderApi.getSettlementProduct(pageList.map((item) => item.id).join(','))
+          .then((res) => {
+            if (generation !== requestGeneration || res?.code !== 0) return;
+            appendSettlementProduct(reactivePageList, res.data);
+          })
+          .catch(() => {});
+      }
+    } catch {
+      if (generation !== requestGeneration) return;
+      state.loadStatus = 'more';
+    } finally {
+      if (generation === requestGeneration) state.isLoading = false;
+    }
   }
 
   // 加载更多
   function loadMore() {
-    if (state.loadStatus === 'noMore') {
+    if (state.isLoading || state.loadStatus === 'noMore') {
       return;
     }
-    state.pagination.pageNo++;
-    getList(state.currentSort, state.currentOrder);
+    const pageNo = state.pagination.list.length
+      ? state.pagination.pageNo + 1
+      : state.pagination.pageNo;
+    void getList(pageNo);
   }
 
   onLoad((options) => {
     state.categoryId = options.categoryId;
     state.keyword = options.keyword;
-    getList(state.currentSort, state.currentOrder);
+    getList();
   });
 
   // 上拉加载更多

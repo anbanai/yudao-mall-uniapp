@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import dayjs from 'dayjs';
 import $url from '@/sheep/url';
+import { orderAfterSaleLabel } from '@/sheep/helper/orderStatus.mjs';
 import { formatDate } from '@/sheep/helper/utils';
 
 /**
@@ -117,7 +118,9 @@ export function formatOrderColor(order) {
  *
  * @param order 订单
  */
-export function formatOrderStatus(order) {
+export function formatOrderStatus(order, items = order.items) {
+  const label = orderAfterSaleLabel(order.status, items);
+  if (label) return label;
   if (order.status === 0) {
     return '待付款';
   }
@@ -145,6 +148,10 @@ export function formatOrderStatus(order) {
  * @param order 订单
  */
 export function formatOrderStatusDescription(order) {
+  const label = orderAfterSaleLabel(order.status, order.items);
+  if (label === '已退款') return '退款已完成，可查看商品的售后详情';
+  if (label === '售后中') return '可在售后详情查看处理进度';
+  if (label === '部分已发货') return '可在履约单中查看已发货商品';
   if (order.status === 0) {
     return `请在 ${formatDate(order.payExpireTime)} 前完成支付`;
   }

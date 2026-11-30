@@ -30,12 +30,17 @@
             :skuText="item.properties.map((property) => property.valueName).join(' ')"
             :price="item.price"
             :num="item.count"
-          />
+          >
+            <template #tool>
+              <text v-if="item.afterSaleStatus === 10">售后中</text>
+              <text v-if="item.afterSaleStatus === 20">已退款</text>
+            </template>
+          </s-goods-item>
         </view>
         <view class="pay-box ss-m-t-30 ss-flex ss-row-right ss-p-r-20">
           <view class="ss-flex ss-col-center">
             <view class="discounts-title pay-color"
-              >共 {{ order.productCount }} 件商品,总金额:</view
+              >整单共 {{ order.productCount }} 件商品，总金额：</view
             >
             <view class="discounts-money pay-color"> ￥{{ fen2yuan(order.payPrice) }} </view>
           </view>

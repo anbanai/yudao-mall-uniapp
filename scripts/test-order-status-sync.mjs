@@ -10,6 +10,16 @@ const orderStatus = await import('../sheep/helper/orderStatus.mjs').catch(() => 
 assert.ok(orderMenu, 'order menu mapping must be available as a testable module');
 assert.ok(orderStatus, 'order status synchronization helpers must be available');
 
+for (const [status, items, label] of [
+  [10, [{ afterSaleStatus: 10 }], '售后中'],
+  [10, [{ afterSaleStatus: 10 }, { afterSaleStatus: 0 }], ''],
+  [10, [{ afterSaleStatus: 0 }], ''],
+  [40, [{ afterSaleStatus: 20 }], '已退款'],
+  [10, [{ afterSaleStatus: 20 }, { subOrderId: 1, subOrderStatus: 20 }], '部分已发货'],
+]) {
+  assert.equal(orderStatus.orderAfterSaleLabel(status, items), label);
+}
+
 const pendingShipment = orderMenu.ORDER_MENU.find((item) => item.title === '待发货');
 assert.deepEqual(pendingShipment, {
   title: '待发货',

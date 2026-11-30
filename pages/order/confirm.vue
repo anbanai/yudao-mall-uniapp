@@ -102,7 +102,7 @@
             <checkbox-group @change="changeIntegral">
               <checkbox
                 value="point"
-                :checked="state.pointStatus"
+                :checked="state.pointStatus && !pointView.disabled"
                 :disabled="pointView.disabled || state.settling"
               />
             </checkbox-group>
@@ -208,7 +208,7 @@
           共{{ state.orderInfo.items.reduce((acc, item) => acc + item.count, 0) }}件
         </view>
         <view>合计：</view>
-        <view class="total-num text-red"> ￥{{ fen2yuan(state.orderInfo.price.payPrice) }}</view>
+        <view class="total-num text-red"> {{ state.quoteValid ? `￥${fen2yuan(state.orderInfo.price.payPrice)}` : '待计价' }}</view>
       </view>
     </view>
 
@@ -233,16 +233,16 @@
       <view class="footer-box border-top ss-flex ss-row-between ss-p-x-20 ss-col-center">
         <view class="total-box-footer ss-flex ss-col-center">
           <view class="total-num ss-font-30 text-red">
-            ￥{{ fen2yuan(state.orderInfo.price.payPrice) }}
+            {{ state.quoteValid ? `￥${fen2yuan(state.orderInfo.price.payPrice)}` : '待计价' }}
           </view>
         </view>
         <button
           class="ss-reset-button ui-BG-Main-Gradient ss-r-40 submit-btn ui-Shadow-Main"
-          :disabled="state.submitting"
+          :disabled="state.submitting || state.settling"
           :loading="state.submitting"
           @tap="onConfirm"
         >
-          {{ state.submitting ? '提交中' : '提交订单' }}
+          {{ state.submitting ? '提交中' : state.quoteValid ? '提交订单' : '重新计价' }}
         </button>
       </view>
     </su-fixed>
@@ -280,6 +280,7 @@
     // ========== 积分 ==========
     pointStatus: false, //是否使用积分
     settling: false,
+    quoteValid: false,
     submitting: false,
   });
 
@@ -332,20 +333,31 @@
     };
   }
 
+  async function requestSettlement(couponIds) {
+    const payload = buildSettlementPayload();
+    if (couponIds) {
+      payload.couponIds = couponIds;
+      payload.couponId = couponIds[0];
+    }
+    const response = await OrderApi.settlementOrder(payload);
+    if (response?.code === 0 && !Array.isArray(response.data.effectiveCouponIds)) {
+      // 旧版结算接口只支持单券，优惠金额可用于确认是否生效。
+      const effective = payload.couponId && response.data.price?.couponPrice > 0;
+      response.data.effectiveCouponIds = effective ? [payload.couponId] : [];
+    }
+    return response;
+  }
+
   function applySettlement(data) {
     state.orderInfo = data;
     const exclusions = data.couponExclusionReasons || {};
     state.couponInfo = (data.coupons || []).map((coupon) => ({
       ...coupon,
-      match: coupon.match || Boolean(exclusions[coupon.id]),
+      match: coupon.match === true && !exclusions[coupon.id],
       mismatchReason: exclusions[coupon.id] || coupon.mismatchReason,
     }));
-    if (Array.isArray(data.effectiveCouponIds)) {
-      state.orderPayload.couponIds = [...data.effectiveCouponIds];
-      state.orderPayload.couponId = data.effectiveCouponIds[0];
-    } else {
-      state.orderPayload.couponIds = state.orderPayload.couponId ? [state.orderPayload.couponId] : [];
-    }
+    state.orderPayload.couponIds = [...(data.effectiveCouponIds || [])];
+    state.orderPayload.couponId = state.orderPayload.couponIds[0];
     if (data.address) {
       addressState.value.addressInfo = data.address;
     }
@@ -357,8 +369,11 @@
       state.pointStatus = value;
     },
     getSettlement: () => state.orderInfo,
-    applySettlement,
-    requestSettlement: () => OrderApi.settlementOrder(buildSettlementPayload()),
+    applySettlement(data) {
+      applySettlement(data);
+      state.quoteValid = data.price?.payPrice != null;
+    },
+    requestSettlement,
   });
 
   async function runSettlement(action) {
@@ -376,16 +391,19 @@
 
   // 选择优惠券
   async function onSelectCoupon(couponIds) {
-    state.orderPayload.couponIds = couponIds || [];
-    state.orderPayload.couponId = state.orderPayload.couponIds[0];
-    await getOrderInfo();
-    state.showCoupon = false;
+    const result = await runSettlement(() =>
+      pointFlow.refresh(undefined, () => requestSettlement(couponIds || [])),
+    );
+    if (result.ok) state.showCoupon = false;
   }
 
   // 提交订单
   function onConfirm() {
-    if (state.submitting) {
+    if (state.submitting || state.settling) {
       return;
+    }
+    if (!state.quoteValid) {
+      return getOrderInfo();
     }
     if (addressState.value.deliveryType === 1 && !addressState.value.addressInfo.id) {
       sheep.$helper.toast('请选择收货地址');
@@ -414,6 +432,7 @@
 
   // 创建订单&跳转
   async function submitOrderOnce() {
+    if (!state.quoteValid || state.settling) return;
     const { code, data } = await OrderApi.createOrder({
       items: state.orderPayload.items,
       couponId: state.orderPayload.couponId,
@@ -424,7 +443,7 @@
       pickUpStoreId: addressState.value.pickUpInfo.id, //自提门店编号
       receiverName: addressState.value.receiverName, // 选择门店自提时，该字段为联系人名
       receiverMobile: addressState.value.receiverMobile, // 选择门店自提时，该字段为联系人手机
-      pointStatus: state.pointStatus,
+      pointStatus: state.pointStatus && state.orderInfo.usePoint > 0,
       combinationActivityId: state.orderPayload.combinationActivityId,
       combinationHeadId: state.orderPayload.combinationHeadId,
       seckillActivityId: state.orderPayload.seckillActivityId,
@@ -471,8 +490,8 @@
 
   // 检查库存 & 计算订单价格
   async function getOrderInfo() {
-    const result = await runSettlement(() => pointFlow.refresh());
-    return result.response?.code ?? -1;
+    state.quoteValid = false;
+    return runSettlement(() => pointFlow.refresh());
   }
 
   onLoad(async (options) => {
@@ -493,15 +512,15 @@
     // 价格计算
     // 情况一：先自动选择“快递物流”
     addressState.value.deliveryType = DeliveryTypeEnum.EXPRESS.type;
-    let orderCode = await getOrderInfo();
-    if (orderCode === 0) {
+    const express = await getOrderInfo();
+    if (express.ok || express.stale) {
       return;
     }
     // 情况二：失败，再自动选择“门店自提”
     if (addressState.value.isPickUp) {
       addressState.value.deliveryType = DeliveryTypeEnum.PICK_UP.type;
-      let orderCode = await getOrderInfo();
-      if (orderCode === 0) {
+      const pickup = await getOrderInfo();
+      if (pickup.ok || pickup.stale) {
         return;
       }
     }
@@ -515,11 +534,12 @@
     // 如果收货地址或配送方式有变化，则重新计算价格
     if (
       newAddress.addressInfo.id !== oldAddress.addressInfo.id ||
-      newAddress.deliveryType !== oldAddress.deliveryType
+      newAddress.deliveryType !== oldAddress.deliveryType ||
+      newAddress.pickUpInfo.id !== oldAddress.pickUpInfo.id
     ) {
       await getOrderInfo();
     }
-  });
+  }, { flush: 'sync' });
 </script>
 
 <style lang="scss" scoped>

@@ -38,3 +38,16 @@ export function createOrderCountRefresher({ fetchOrderCount, applyOrderCount }) 
     return { ok: true };
   };
 }
+
+export function orderAfterSaleLabel(status, items) {
+  if (!items?.length) return '';
+  if (items.every((item) => item.afterSaleStatus === 20)) return '已退款';
+  if (items.every((item) => [10, 20].includes(item.afterSaleStatus ?? 0))) return '售后中';
+  if (status === 10) {
+    const pending = items.filter((item) => item.subOrderId == null || item.subOrderStatus === 10);
+    if (pending.some((item) => !item.afterSaleStatus)) return '';
+    if (pending.some((item) => item.afterSaleStatus === 10)) return '售后中';
+    return '部分已发货';
+  }
+  return '';
+}

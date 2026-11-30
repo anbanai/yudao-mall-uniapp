@@ -1,7 +1,7 @@
 // Multiple coupon blocks can enter the homepage together. Share only the in-flight
 // WeChat lookup, so returning after checkout always checks the order history again.
 let visitorLookup;
-function canShowVisitorEntry(api, getCode, epoch, refreshKey) {
+export function canShowVisitorEntry(api, getCode, epoch, refreshKey) {
   if (visitorLookup && visitorLookup.epoch === epoch && visitorLookup.refreshKey === refreshKey) return visitorLookup.promise;
   const lookup = { epoch, refreshKey };
   lookup.promise = getCode().then(async (code) => {
@@ -28,5 +28,5 @@ export async function getVisibleNewcomerCoupons(ids, { api, hasToken, weixin, ge
   const needsIdentity = coupons.some((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED');
   const visitorVisible = weixin && needsIdentity && await canShowVisitorEntry(api, getCode, epoch, refreshKey);
   if (!current()) return [];
-  return coupons.filter((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED' ? visitorVisible : coupon.showEntry === true);
+  return coupons.filter((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED' ? visitorVisible : coupon.showEntry === true && coupon.reasonCode !== 'ALREADY_TAKEN');
 }

@@ -18,7 +18,7 @@
               <view class="price-text">
                 {{
                   fen2yuan(
-                    state.selectedSku.promotionPrice || state.selectedSku.price || goodsInfo.price,
+                    state.selectedSku.promotionPrice || (state.selectedSku.price ?? goodsInfo.price),
                   )
                 }}
                 <text v-if="state.selectedSku.promotionType > 0">
@@ -35,7 +35,7 @@
               </view>
             </view>
             <view class="stock-text ss-m-l-20">
-              {{ formatStock('exact', state.selectedSku.stock || goodsInfo.stock) }}
+              {{ formatStock('exact', state.selectedSku.stock ?? goodsInfo.stock) }}
             </view>
           </view>
         </view>
@@ -119,15 +119,29 @@
     currentPropertyArray: {}, // 当前选中的属性，实际是个 Map。key 是 property 编号，value 是 value 编号
   });
 
-  const propertyList = convertProductPropertyList(props.goodsInfo.skus);
-  // SKU 列表
-  const skuList = computed(() => {
-    let skuPrices = props.goodsInfo.skus;
-    for (let price of skuPrices) {
-      price.value_id_array = (price.properties || []).map((item) => item.valueId);
+  const skuList = computed(() => props.goodsInfo.skus || []);
+  const propertyList = computed(() => {
+    if (props.goodsInfo.specType === false && skuList.value.length === 1) return [];
+    const properties = convertProductPropertyList(skuList.value);
+    for (const property of properties) {
+      const availableValues = new Set();
+      for (const sku of skuList.value) {
+        if (sku.stock > 0 && matchesSelection(sku, property.id)) {
+          const value = sku.properties?.find((item) => item.propertyId === property.id);
+          if (value) availableValues.add(value.valueId);
+        }
+      }
+      for (const value of property.values) value.disabled = !availableValues.has(value.id);
     }
-    return skuPrices;
+    return properties;
   });
+
+  function matchesSelection(sku, exceptPropertyId) {
+    return Object.entries(state.currentPropertyArray).every(([propertyId, valueId]) =>
+      valueId === '' || propertyId === String(exceptPropertyId) ||
+      sku.properties?.some((item) => String(item.propertyId) === propertyId && item.valueId === valueId),
+    );
+  }
 
   watch(
     () => state.selectedSku,
@@ -149,7 +163,7 @@
 
   // 加入购物车
   function onAddCart() {
-    if (state.selectedSku.id <= 0) {
+    if (!state.selectedSku.id) {
       sheep.$helper.toast('请选择规格');
       return;
     }
@@ -163,7 +177,7 @@
 
   // 立即购买
   function onBuy() {
-    if (state.selectedSku.id <= 0) {
+    if (!state.selectedSku.id) {
       sheep.$helper.toast('请选择规格');
       return;
     }
@@ -174,143 +188,23 @@
     emits('buy', state.selectedSku);
   }
 
-  // 改变禁用状态：计算每个 property 属性值的按钮，是否禁用
-  function changeDisabled(isChecked = false, propertyId = 0, valueId = 0) {
-    let newSkus = []; // 所有可以选择的 sku 数组
-    if (isChecked) {
-      // 情况一：选中 property
-      // 获得当前点击选中 property 的、所有可用 SKU
-      for (let price of skuList.value) {
-        if (price.stock <= 0) {
-          continue;
-        }
-        if (price.value_id_array.indexOf(valueId) >= 0) {
-          newSkus.push(price);
-        }
-      }
-    } else {
-      // 情况二：取消选中 property
-      // 当前所选 property 下，所有可以选择的 SKU
-      newSkus = getCanUseSkuList();
-    }
-
-    // 所有存在并且有库存未选择的 SKU 的 value 属性值 id
-    let noChooseValueIds = [];
-    for (let price of newSkus) {
-      noChooseValueIds = noChooseValueIds.concat(price.value_id_array);
-    }
-    noChooseValueIds = Array.from(new Set(noChooseValueIds)); // 去重
-
-    if (isChecked) {
-      // 去除当前选中的 value 属性值 id
-      let index = noChooseValueIds.indexOf(valueId);
-      noChooseValueIds.splice(index, 1);
-    } else {
-      // 循环去除当前已选择的 value 属性值 id
-      Object.entries(state.currentPropertyArray).forEach(([propertyId, currentPropertyId]) => {
-        if (currentPropertyId.toString() !== '') {
-          return;
-        }
-        // currentPropertyId 为空是反选 填充的
-        let index = noChooseValueIds.indexOf(currentPropertyId);
-        if (index >= 0) {
-          // currentPropertyId 存在于 noChooseValueIds
-          noChooseValueIds.splice(index, 1);
-        }
-      });
-    }
-
-    // 当前已选择的 property 数组
-    let choosePropertyIds = [];
-    if (!isChecked) {
-      // 当前已选择的 property
-      Object.entries(state.currentPropertyArray).forEach(([propertyId, currentValueId]) => {
-        if (currentValueId !== '') {
-          // currentPropertyId 为空是反选 填充的
-          choosePropertyIds.push(currentValueId);
-        }
-      });
-    } else {
-      // 当前点击选择的 property
-      choosePropertyIds = [propertyId];
-    }
-
-    for (let propertyIndex in propertyList) {
-      // 当前点击的 property、或者取消选择时候，已选中的 property 不进行处理
-      if (choosePropertyIds.indexOf(propertyList[propertyIndex]['id']) >= 0) {
-        continue;
-      }
-      // 如果当前 property id 不存在于有库存的 SKU 中，则禁用
-      for (let valueIndex in propertyList[propertyIndex]['values']) {
-        propertyList[propertyIndex]['values'][valueIndex]['disabled'] =
-          noChooseValueIds.indexOf(propertyList[propertyIndex]['values'][valueIndex]['id']) < 0; // true 禁用 or false 不禁用
-      }
-    }
-  }
-
-  // 当前所选属性下，获取所有有库存的 SKU 们
-  function getCanUseSkuList() {
-    let newSkus = [];
-    for (let sku of skuList.value) {
-      if (sku.stock <= 0) {
-        continue;
-      }
-      let isOk = true;
-      Object.entries(state.currentPropertyArray).forEach(([propertyId, valueId]) => {
-        // valueId 不为空，并且，这个 条 sku 没有被选中，则排除
-        if (valueId.toString() !== '' && sku.value_id_array.indexOf(valueId) < 0) {
-          isOk = false;
-        }
-      });
-      if (isOk) {
-        newSkus.push(sku);
-      }
-    }
-    return newSkus;
-  }
-
-  // 选择规格
   function onSelectSku(propertyId, valueId) {
-    // 清空已选择
-    let isChecked = true; // 选中 or 取消选中
-    if (
-      state.currentPropertyArray[propertyId] !== undefined &&
-      state.currentPropertyArray[propertyId] === valueId
-    ) {
-      // 点击已被选中的，清空当前属性值
-      isChecked = false;
+    if (state.currentPropertyArray[propertyId] === valueId) {
       state.currentPropertyArray[propertyId] = '';
     } else {
-      // 选中
       state.currentPropertyArray[propertyId] = valueId;
     }
-
-    // 选中的 property 大类
-    let choosePropertyId = [];
-    Object.entries(state.currentPropertyArray).forEach(([propertyId, currentPropertyId]) => {
-      if (currentPropertyId !== '') {
-        // currentPropertyId 为空是反选 填充的
-        choosePropertyId.push(currentPropertyId);
-      }
-    });
-
-    // 当前所选 property 下，所有可以选择的 SKU 们
-    let newSkuList = getCanUseSkuList();
-
-    // 判断所有 property 大类是否选择完成
-    if (choosePropertyId.length === propertyList.length && newSkuList.length) {
-      newSkuList[0].goods_num = state.selectedSku.goods_num || 1;
-      state.selectedSku = newSkuList[0];
-    } else {
-      state.selectedSku = {};
+    const complete = propertyList.value.every(({ id }) =>
+      state.currentPropertyArray[id] !== undefined && state.currentPropertyArray[id] !== '',
+    );
+    const sku = complete && skuList.value.find((item) => item.stock > 0 && matchesSelection(item));
+    if (sku) {
+      sku.goods_num = Math.min(sku.stock, state.selectedSku.goods_num || 1);
     }
-
-    // 改变 property 禁用状态
-    changeDisabled(isChecked, propertyId, valueId);
+    state.selectedSku = sku || {};
   }
 
-  changeDisabled(false);
-  if (propertyList.length === 0) {
+  if (propertyList.value.length === 0) {
     // 单规格商品没有属性值，直接选中默认 SKU。
     const defaultSku = getDefaultSku(skuList.value);
     if (defaultSku) {

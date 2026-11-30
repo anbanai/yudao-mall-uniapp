@@ -11,12 +11,18 @@ const [goodsPage, pointPage, tabbar, goodsPoster, detailCellSku] = await Promise
 ]);
 const orderConfirm = await read('pages/order/confirm.vue');
 
-assert.match(goodsPage, /open-type="share"[\s\S]*cicon-reply[\s\S]*>分享</);
-assert.match(pointPage, /open-type="share"[\s\S]*cicon-reply[\s\S]*>分享</);
+const shareButton = await read('pages/goods/components/detail/detail-share-button.vue');
+for (const page of [goodsPage, pointPage]) {
+  assert.match(page, /<detail-share-button/);
+  assert.match(page, /:onShareAppMessage="shareInfo"/);
+}
+assert.match(shareButton, /open-type="share"/);
+assert.match(shareButton, /cicon-reply/);
+assert.match(shareButton, />分享</);
 assert.match(tabbar, /cicon-home-o[\s\S]*首页/);
 assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
-assert.match(goodsPage, /getPreSaleDeliveryLabel\(state\.goodsInfo\)/);
+assert.match(goodsPage, /getPreSaleLabel\(state\.goodsInfo\)/);
 assert.match(goodsPage, /运费以结算为准/);
 assert.doesNotMatch(goodsPage, /快递包邮/);
 assert.match(goodsPage, /createDeliveryAddressLoader/);
@@ -60,29 +66,22 @@ assert.match(
 assert.match(orderConfirm, /addressId:\s*addressState\.value\.addressInfo\.id/);
 assert.match(
   pointPage,
-  /<detail-cell-sku[\s\S]*label="规格"[\s\S]*@tap="state\.showSelectSku = true"/,
+  /<detail-cell-sku[\s\S]*label="规格"[\s\S]*@tap="openSkuSelector"/,
 );
 assert.match(detailCellSku, /if \(!props\.sku\?\.id\) \{\s*return '选择';/);
 assert.match(goodsPage, /price:\s*fen2yuan\(state\.goodsInfo\.price\)/);
-assert.match(
-  goodsPage,
-  /已售\{\{ state\.goodsInfo\.salesCount \|\| 0 \}\} · 剩余库存\{\{\s*state\.selectedSku\.stock \?\? state\.goodsInfo\.stock \?\? 0\s*\}\}/,
-);
+assert.match(goodsPage, /已售\s*\{\{ state\.goodsInfo\.salesCount \|\| 0 \}\}/);
+assert.match(pointPage, /已兑换\s*\{\{ redeemedCount \}\}/);
+for (const page of [goodsPage, pointPage]) {
+  assert.match(page, /剩余库存\s*\{\{ remainingStock \}\}/);
+}
 assert.match(pointPage, /point:\s*getShowPrice\.value\.point/);
 assert.match(pointPage, /title:\s*state\.goodsInfo\.name/);
-assert.match(goodsPage, /title-card detail-card ss-p-y-30 ss-p-x-20/);
-assert.match(pointPage, /title-card detail-card ss-p-y-30 ss-p-x-20/);
-assert.match(goodsPage, /ss-flex ss-row-between ss-col-center ss-m-b-26/);
-assert.match(pointPage, /ss-flex ss-row-between ss-col-center ss-m-b-26/);
-assert.match(
-  pointPage,
-  /已兑换\{\{ redeemedCount \}\} · 剩余库存\{\{\s*state\.selectedSku\.stock \?\? state\.goodsInfo\.stock \?\? 0\s*\}\}/,
-);
 assert.doesNotMatch(goodsPage, /已售数量/);
 assert.doesNotMatch(pointPage, /已售数量/);
 assert.match(goodsPoster, /poster\.shareInfo\.poster\.point/);
-assert.doesNotMatch(tabbar, /收藏/);
-assert.doesNotMatch(tabbar, /分享/);
+assert.match(tabbar, /v-if="collectIcon && !commerceNav"/);
+assert.match(tabbar, /v-if="shareIcon && !commerceNav"/);
 
 const coloricon = await read('sheep/scss/icon/_coloricon.scss');
 assert.match(coloricon, /\.cicon-cart:before\s*\{\s*content: '\\e70b';/);

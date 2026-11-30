@@ -57,6 +57,16 @@ assert.equal(page.shareInfo.value.image, product.picUrl);
 assert.equal(page.shareInfo.value.title, product.name);
 assert.equal(page.state.goodsSwiper[0]?.src, product.picUrl);
 
+availableActivity = { ...activity, products: null };
+await page.getActivity(activity.id);
+assert.equal(page.state.skeletonLoading, false);
+assert.equal(page.state.goodsInfo, null);
+availableActivity = { ...activity, products: [{ ...activity.products[0], skuId: '1' }] };
+product.sliderPicUrls = 'legacy-image';
+await page.getActivity(activity.id);
+assert.equal(page.state.goodsSwiper[0].src, 'goods.png');
+assert.equal(page.state.goodsInfo.stock, 3);
+availableActivity = activity;
 product.sliderPicUrls = ['slide.jpg'];
 product.skus = [{ id: 1, stock: 0 }, { id: 2, stock: 5 }];
 await page.getActivity(activity.id);

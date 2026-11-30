@@ -577,7 +577,7 @@ for (const page of [
     `${page} 必须处理商品详情加载失败，避免未处理 Promise rejection`,
   );
 }
-for (const component of ['s-groupon-block', 's-seckill-block', 's-point-card']) {
+for (const component of ['s-groupon-block', 's-seckill-block']) {
   const source = read(`../sheep/components/${component}/${component}.vue`);
   assert.match(
     source,

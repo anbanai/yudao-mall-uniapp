@@ -71,7 +71,8 @@ const goods = async (poster) => {
       type: 'text',
       text:
         poster.shareInfo.poster.point != null
-          ? poster.shareInfo.poster.point + ' 积分'
+          ? `${poster.shareInfo.poster.point} 积分` +
+            (Number(poster.shareInfo.poster.price) > 0 ? ` + ￥${poster.shareInfo.poster.price}` : '')
           : '￥' + poster.shareInfo.poster.price,
       css: {
         position: 'fixed',

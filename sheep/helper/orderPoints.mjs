@@ -16,6 +16,15 @@ export function getPointView(orderInfo = {}, selected = false) {
   const maxPointPrice = hasMaximum ? nonNegativeInteger(orderInfo.maxPointPrice) : 0;
   const disabled = hasMaximum ? maxUsePoint === 0 : totalPoint === 0;
 
+  if (orderInfo.allowPointStack === false) {
+    return {
+      disabled: true,
+      summary: '所选优惠券不能与积分抵扣叠加',
+      remainingText: '',
+      maxUsePoint: 0,
+      maxPointPrice: 0,
+    };
+  }
   if (disabled) {
     return {
       disabled,
@@ -76,10 +85,10 @@ export function createOrderPointFlow({
 }) {
   const gate = createRequestGate();
 
-  async function refresh(rollback) {
+  async function refresh(rollback, fetchSettlement = requestSettlement) {
     const request = gate.begin();
     try {
-      const response = await requestSettlement();
+      const response = await fetchSettlement();
       if (!gate.isLatest(request)) {
         return { stale: true, response };
       }
@@ -111,7 +120,6 @@ export function createOrderPointFlow({
     setSelected(nextSelected);
     return refresh(() => {
       setSelected(previousSelected);
-      applySettlement(previousSettlement);
     });
   }
 

@@ -50,3 +50,19 @@ export function mergePointActivitiesWithSpus(activities, spus, activityType) {
     ];
   });
 }
+
+// The app page already returns the title, cover and exchange price for each activity.
+export function pointActivityCard(activity, activityType) {
+  return {
+    id: activity.spuId,
+    activityId: activity.id,
+    activityType,
+    name: activity.spuName,
+    picUrl: activity.picUrl,
+    marketPrice: activity.marketPrice,
+    pointStock: activity.stock,
+    pointTotalStock: activity.totalStock,
+    point: activity.point,
+    pointPrice: activity.price,
+  };
+}

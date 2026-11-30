@@ -19,8 +19,8 @@
         <!--可使用的优惠券区域-->
         <view class="subtitle ss-m-l-20">可使用优惠券</view>
         <view
-          v-for="(item, index) in state.couponInfo.filter((coupon) => coupon.match)"
-          :key="index"
+          v-for="item in state.couponInfo.filter((coupon) => coupon.match)"
+          :key="item.id"
         >
           <s-coupon-list :data="item" type="user" :disabled="false">
             <template #default>
@@ -86,9 +86,13 @@
     couponIds: [...props.selectedIds],
   });
 
-  watch(() => props.selectedIds, (ids) => {
-    state.couponIds = [...(ids || [])];
-  }, { deep: true });
+  watch(
+    [() => props.selectedIds, () => props.show],
+    ([ids, show]) => {
+      if (show) state.couponIds = [...ids];
+    },
+    { deep: true },
+  );
 
   function toggleCoupon(couponId) {
     if (state.couponIds.includes(couponId)) {

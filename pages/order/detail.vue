@@ -85,7 +85,7 @@
         </view>
       </view>
       <!-- 订单信 -->
-      <view class="order-list" v-for="item in state.orderInfo.items" :key="item.goods_id">
+      <view class="order-list" v-for="item in state.orderInfo.items" :key="item.id">
         <view class="order-card">
           <s-goods-item
             @tap="onGoodsDetail(item.spuId)"
@@ -118,7 +118,7 @@
                     })
                   "
                 >
-                  退款中
+                  售后中
                 </button>
                 <button
                   class="ss-reset-button apply-btn"
@@ -441,6 +441,9 @@
     }
     if (res.code === 0) {
       state.orderInfo = res.data;
+      for (const subOrder of state.orderInfo.subOrders || []) {
+        subOrder.items = (state.orderInfo.items || []).filter((item) => item.subOrderId === subOrder.id);
+      }
       handleOrderButtons(state.orderInfo);
       // 配送方式：门店自提
       if (res.data.pickUpStoreId) {

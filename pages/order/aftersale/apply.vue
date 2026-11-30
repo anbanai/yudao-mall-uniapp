@@ -246,7 +246,7 @@
     state.item = data.items.find((item) => item.id === state.itemId) || {};
 
     // 设置选项
-    if (state.order.status === 10) {
+    if ((state.item.subOrderStatus ?? state.order.status) === 10) {
       state.wayList.splice(1, 1);
     }
 
