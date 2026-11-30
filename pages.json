@@ -245,7 +245,7 @@
 				{
 					"path": "aftersale/list",
 					"style": {
-						"navigationBarTitleText": "售后"
+						"navigationBarTitleText": "退款/售后"
 					},
 					"meta": {
 						"auth": true,

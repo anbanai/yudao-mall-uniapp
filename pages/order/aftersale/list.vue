@@ -1,6 +1,6 @@
 <!-- 售后列表 -->
 <template>
-  <s-layout title="售后">
+  <s-layout title="退款/售后">
     <!-- tab -->
     <su-sticky bgColor="#fff">
       <su-tabs

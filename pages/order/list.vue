@@ -171,7 +171,7 @@
       value: 30,
     },
     {
-      name: '售后',
+      name: '退款/售后',
       path: '/pages/order/aftersale/list',
     },
   ];
