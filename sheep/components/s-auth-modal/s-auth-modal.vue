@@ -263,11 +263,17 @@
     }
     state.isSubmitting = true;
     try {
-      const result = await authorizePhoneNumber(e.detail);
+      const result = authType.value === 'wechatLogin'
+        ? await sheep.$platform.useProvider().mobileLogin(e.detail)
+        : await authorizePhoneNumber(e.detail);
       if (result) {
         closeAuthModal();
         sheep.$router.resumeFormalAuthNavigation();
+      } else if (authType.value === 'wechatLogin') {
+        sheep.$helper.toast('微信登录未完成，请重试');
       }
+    } catch {
+      sheep.$helper.toast('暂时无法完成手机号授权，请稍后再试');
     } finally {
       state.isSubmitting = false;
     }

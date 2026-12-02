@@ -1125,6 +1125,8 @@ assert.ok(
 
 const protocolState = { protocol: null, isSubmitting: false };
 const toastMessages = [];
+const phoneModalType = { value: 'phoneAuthorization' };
+let mobileLogins = 0;
 let phoneAuthorizationCalls = 0;
 let closeCalls = 0;
 let resumeCalls = 0;
@@ -1134,6 +1136,7 @@ const getPhoneNumber = new Function(
   'closeAuthModal',
   'showAuthModal',
   'authorizePhoneNumber',
+  'authType',
   `${setupSource.slice(getPhoneNumberStart, getPhoneNumberEnd)}\nreturn getPhoneNumber;`,
 )(
   protocolState,
@@ -1141,7 +1144,7 @@ const getPhoneNumber = new Function(
     $helper: { toast: (message) => toastMessages.push(message) },
     $platform: {
       useProvider: () => ({
-        mobileLogin: async () => true,
+        mobileLogin: async () => { mobileLogins++; return true; },
         bindUserPhoneNumber: async () => true,
       }),
     },
@@ -1159,6 +1162,7 @@ const getPhoneNumber = new Function(
     phoneAuthorizationCalls += 1;
     return true;
   },
+  phoneModalType,
 );
 
 const phoneNumberEvent = { detail: { errMsg: 'getPhoneNumber:ok', code: 'phone-code' } };
@@ -1175,6 +1179,11 @@ await getPhoneNumber(phoneNumberEvent);
 assert.equal(phoneAuthorizationCalls, 1, 'accepted users should be able to authorize their phone');
 assert.equal(closeCalls, 1, 'successful phone authorization should close the modal');
 assert.equal(resumeCalls, 1, 'successful phone authorization should resume pending navigation once');
+
+phoneModalType.value = 'wechatLogin';
+await getPhoneNumber(phoneNumberEvent);
+assert.equal(mobileLogins, 1, 'explicit recovery login must obtain a fresh session');
+assert.equal(phoneAuthorizationCalls, 1, 'explicit login must bypass ordinary phone binding');
 
 function findWechatLoginButton(node) {
   if (node.type === NodeTypes.ELEMENT && node.tag === 'button') {

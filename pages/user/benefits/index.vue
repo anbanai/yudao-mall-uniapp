@@ -13,23 +13,28 @@
         </view>
         <!-- #ifdef MP-WEIXIN -->
         <view class="asset-recovery">
-          <button v-if="!user.isFormalLogin" @tap="loginForRecovery">微信登录，查看旧资产</button>
-          <button v-else-if="recoveryState.needsRefresh" :disabled="recoveryState.busy" @tap="refreshOnly">
-            资产显示未更新，重新刷新
+          <view v-if="user.isFormalLogin && recoveryState.message" class="recovery-message" aria-live="polite">
+            {{ recoveryState.message }}
+          </view>
+          <button v-if="!user.isFormalLogin || recoveryState.action === 'login'" @tap="loginForRecovery">
+            微信手机号登录
           </button>
+          <button v-else-if="recoveryState.needsRefresh" :disabled="recoveryState.busy" @tap="refreshOnly">
+            会员卡暂未更新，点击刷新
+          </button>
+          <button v-else-if="recoveryState.action === 'done'" @tap="openPoints">查看积分明细</button>
           <button
-            v-else
+            v-else-if="recoveryState.action !== 'review'"
             open-type="getPhoneNumber"
             :disabled="recoveryState.busy"
             :loading="recoveryState.busy"
             @getphonenumber="recover"
           >
-            授权微信手机号，恢复旧资产
+            {{ recoveryButtonText }}
           </button>
-          <text class="recovery-note">按本人微信授权手机号匹配，旧积分累加、等级取高</text>
-          <view v-if="user.isFormalLogin && recoveryState.message" class="recovery-message" aria-live="polite">
-            {{ recoveryState.message }}
-          </view>
+          <button v-if="user.isFormalLogin && recoveryState.action && recoveryState.action !== 'done'"
+            class="contact-button" @tap="showKefuModal({}, sheep.$router)">联系客服</button>
+          <text v-if="!recoveryState.message" class="recovery-note">按本人微信授权手机号匹配，旧积分累加、等级取高</text>
         </view>
         <!-- #endif -->
       </s-member-center>
@@ -77,7 +82,7 @@
   // #ifdef MP-WEIXIN
   import UserApi from '@/sheep/api/member/user';
   import { createRecovery } from '@/sheep/helper/member.mjs';
-  import { showAuthModal } from '@/sheep/hooks/useModal';
+  import { showAuthModal, showKefuModal } from '@/sheep/hooks/useModal';
   // #endif
 
   const tabs = [{ key: 'mine', name: '我的权益' }, { key: 'levels', name: '等级对比' }];
@@ -90,7 +95,13 @@
   const multiplierText = computed(() => ((state.overview?.pointTradeGiveMultiplier || 1000) / 1000).toFixed(1));
 
   // #ifdef MP-WEIXIN
-  const recoveryState = reactive({ busy: false, needsRefresh: false, message: '' });
+  const recoveryState = reactive({ busy: false, needsRefresh: false, action: '', message: '' });
+  const recoveryButtonText = computed(() => {
+    if (recoveryState.busy) return '正在核对旧资产…';
+    if (recoveryState.action === 'noMatch') return '重新选择原会员手机号';
+    if (recoveryState.action === 'retry') return '重新授权并核对结果';
+    return '授权微信手机号，恢复旧资产';
+  });
   const loginForRecovery = () => showAuthModal('wechatLogin');
   const { recover, refreshOnly } = createRecovery(recoveryState, {
     formal: () => user.isFormalLogin,
@@ -109,6 +120,7 @@
     state.loading = false;
     state.error = false;
     // #ifdef MP-WEIXIN
+    recoveryState.action = '';
     recoveryState.message = '';
     recoveryState.needsRefresh = false;
     // #endif
@@ -167,7 +179,8 @@
   .asset-recovery { margin-top: 24rpx; }
   .asset-recovery button { background: #e2eee6; color: #1f4a38; font-size: 26rpx; }
   .recovery-note, .recovery-message { display: block; margin-top: 12rpx; color: #65756a; font-size: 23rpx; line-height: 1.5; }
-  .recovery-message { color: #1f4a38; }
+  .recovery-message { margin-bottom: 16rpx; padding: 18rpx; background: #f2f6f2; border-radius: 8rpx; color: #25362c; font-size: 26rpx; }
+  .asset-recovery .contact-button { margin-top: 10rpx; background: white; }
   .section-title { font-size: 32rpx; font-weight: 600; }
   .section-note { color: #65756a; font-size: 22rpx; }
   .benefit-row { display: flex; align-items: center; gap: 20rpx; padding: 24rpx 0; border-bottom: 1px solid #e5e9e3; }

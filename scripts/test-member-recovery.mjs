@@ -204,3 +204,29 @@ test('原地换号立即清空旧概览，并忽略旧账号未完成的请求',
 test('商品详情品牌无 ID 时仍显示品牌名', () => {
   assert.match(source('pages/goods/index.vue'), /v-if="state\.goodsInfo\.brandName"[^>]*>品牌：{{ state\.goodsInfo\.brandName }}/);
 });
+
+test('只恢复等级时显示等级名，收到回执后不能再提交', async () => {
+  let submissions = 0;
+  const member = harness({ submit: async () => {
+    submissions++;
+    return { code: 0, data: { status: 'RESTORED', addedPoint: 0, recoveredPoint: 0, upgradedLevelName: '金卡' } };
+  } });
+  await member.recover(authorized('first'));
+  assert.match(member.state.message, /金卡/);
+  await member.recover(authorized('second'));
+  assert.equal(submissions, 1);
+});
+
+test('重复领取显示历史到账数额，失败按原因提供下一步', async () => {
+  const receipt = getRecoveryMessage({ status: 'ALREADY_RESTORED', addedPoint: 0, recoveredPoint: 35, upgradedLevelName: '金卡' });
+  assert.match(receipt, /35/);
+  assert.match(receipt, /金卡/);
+  for (const [result, action] of [[{ code: 401 }, 'login'], [{ code: 403 }, 'login'],
+    [{ code: 1004013000 }, 'login'], [{ code: 1004013001 }, 'review'], [{ code: 1004011000 }, 'review'], [{ code: 1004013002 }, 'retry'],
+    [{ code: 0, data: { status: 'NOT_FOUND' } }, 'noMatch'], [false, 'retry']]) {
+    const member = harness({ submit: async () => result });
+    await member.recover(authorized('fresh'));
+    assert.equal(member.state.action, action);
+    assert.equal(member.calls.refresh, 0);
+  }
+});

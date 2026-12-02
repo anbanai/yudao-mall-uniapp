@@ -37,27 +37,16 @@ const login = async (silent = false) => {
 
 // 微信小程序手机号授权登陆
 const mobileLogin = async (e) => {
-  return new Promise(async (resolve, reject) => {
-    if (e.errMsg !== 'getPhoneNumber:ok') {
-      return resolve(false);
-    }
+  if (e.errMsg !== 'getPhoneNumber:ok') return false;
 
-    const epoch = sessionEpoch();
-    // 1. 获得微信 code
-    const codeResult = await uni.login();
-    if (!isCurrentSession(epoch) || codeResult.errMsg !== 'login:ok') {
-      return resolve(false);
-    }
+  const epoch = sessionEpoch();
+  const codeResult = await uni.login();
+  if (!isCurrentSession(epoch) || codeResult.errMsg !== 'login:ok') return false;
 
-    // 2. 一键登录
-    const loginResult = await AuthUtil.weixinMiniAppLogin(e.code, codeResult.code, 'default');
-    if (isCurrentSession(loginResult.sessionEpoch ?? epoch) && loginResult.code === 0) {
-      setOpenid(loginResult.data.openid);
-      return resolve(true);
-    } else {
-      return resolve(false);
-    }
-  });
+  const result = await AuthUtil.weixinMiniAppLogin(e.code, codeResult.code, 'default');
+  if (result?.code !== 0 || !isCurrentSession(result.sessionEpoch ?? epoch)) return false;
+  setOpenid(result.data.openid);
+  return true;
 };
 
 // 微信小程序绑定
