@@ -39,6 +39,9 @@ export function getRecoveryMessage(result) {
 
 export function createRecovery(state, { formal, login, epoch, submit, refresh }) {
   let lastCode;
+  function present(action, title, message, rows = []) {
+    Object.assign(state, { action, resultTitle: title, message, rows, resultOpen: true });
+  }
   async function readAssets(owner) {
     try {
       await refresh();
@@ -53,8 +56,7 @@ export function createRecovery(state, { formal, login, epoch, submit, refresh })
       if (!formal()) return login();
       const detail = event?.detail;
       if (detail?.errMsg !== 'getPhoneNumber:ok' || typeof detail.code !== 'string' || !detail.code.trim()) {
-        state.action = 'retry';
-        state.message = '未授权手机号，尚未开始恢复。要查询旧资产，请授权原会员手机号。';
+        present('retry', '尚未授权手机号', '未授权手机号，尚未开始恢复。要查询旧资产，请授权原会员手机号。');
         return;
       }
       if (detail.code === lastCode) return;
@@ -65,37 +67,46 @@ export function createRecovery(state, { formal, login, epoch, submit, refresh })
         const result = await submit(detail.code);
         if (epoch() !== owner) return;
         if (!result || result.code !== 0) {
-          if (result?.code === 1004013002) {
-            state.action = 'retry';
-            state.message = '未能核实微信手机号。请重新授权原会员使用的中国大陆手机号。';
+          if (result?.code === 500) {
+            present('review', '恢复服务暂时不可用', '系统处理恢复请求时发生错误。请联系客服核对到账记录，并提供本次操作时间。');
+          } else if (result?.code === 1004013002) {
+            present('retry', '手机号验证失败', '请重新授权原会员使用的中国大陆手机号。');
           } else if ([1004013001, 1004011000].includes(result?.code)) {
-            state.action = 'review';
-            state.message = '这笔旧资产暂时无法领取。请联系客服核对会员记录。';
+            present('review', '旧资产需要核对', '这笔旧资产暂时无法领取。请联系客服核对会员记录。');
           } else if (result?.code === 1004013000) {
-            state.action = 'login';
-            state.message = '授权手机号与会员账号不一致。请用原会员手机号登录，再选择同一号码恢复。';
+            present('login', '手机号与会员账号不一致', '请用原会员手机号登录，再选择同一号码恢复。');
           } else if ([401, 403, 'PHONE_AUTH_REQUIRED'].includes(result?.code)) {
-            state.action = 'login';
-            state.message = result.code === 403
+            present('login', '请重新验证会员身份', result.code === 403
               ? '恢复验证未通过。请用微信手机号重新登录，并选择本账号绑定的手机号。仍有问题可联系客服。'
-              : '请重新登录会员账号，再授权原会员手机号查询旧资产。';
+              : '请重新登录会员账号，再授权原会员手机号查询旧资产。');
           } else {
-            state.action = 'retry';
-            state.message = '恢复结果未确认。请稍后重新授权核对，已到账的积分不会重复发放。';
+            present('retry', '尚未取得到账回执', '恢复结果未确认。请稍后重新授权核对，已到账的积分不会重复发放。');
           }
           return;
         }
-        state.message = getRecoveryMessage(result.data);
-        if (['RESTORED', 'ALREADY_RESTORED'].includes(result.data?.status)) {
-          state.action = 'done';
+        const data = result.data;
+        const message = getRecoveryMessage(data);
+        if (data?.status === 'RESTORED' || data?.status === 'ALREADY_RESTORED') {
+          const repeat = data.status === 'ALREADY_RESTORED';
+          const rows = [];
+          if (repeat && data.recoveredPoint != null) {
+            rows.push({ label: '此前已到账', value: `${data.recoveredPoint} 积分` });
+          }
+          rows.push({ label: '本次到账', value: data.addedPoint > 0 ? `+${data.addedPoint} 积分` : '0 积分' });
+          let level = '见当前会员卡';
+          if (data.upgradedLevelName) level = (repeat ? '领取时升至' : '已升至') + data.upgradedLevelName;
+          else if (!repeat && data.recoveredPoint != null) level = '保留原等级';
+          rows.push({ label: '会员等级', value: level });
+          present('done', repeat ? '旧资产已领取' : '旧资产恢复成功', message, rows);
           await readAssets(owner);
+        } else if (data?.status === 'NOT_FOUND') {
+          present('noMatch', '未找到旧会员资产', message);
         } else {
-          state.action = result.data?.status === 'NOT_FOUND' ? 'noMatch' : 'retry';
+          present('retry', '尚未取得到账回执', message);
         }
       } catch {
         if (epoch() === owner) {
-          state.action = 'retry';
-          state.message = '暂时无法确认恢复结果，请稍后重新授权核对，或联系客服。';
+          present('retry', '尚未取得到账回执', '暂时无法确认恢复结果，请稍后重新授权核对，或联系客服。');
         }
       } finally {
         state.busy = false;

@@ -230,3 +230,18 @@ test('重复领取显示历史到账数额，失败按原因提供下一步', as
     assert.equal(member.calls.refresh, 0);
   }
 });
+
+test('成功、未匹配和服务器故障都立即弹出结果；按回执列出积分和等级', async () => {
+  for (const [response, title, rows] of [
+    [{ code: 0, data: { status: 'RESTORED', addedPoint: 23, recoveredPoint: 23, upgradedLevelName: '金卡' } }, '旧资产恢复成功', ['+23 积分', '已升至金卡']],
+    [{ code: 0, data: { status: 'ALREADY_RESTORED', addedPoint: 0, recoveredPoint: 23, upgradedLevelName: '金卡' } }, '旧资产已领取', ['23 积分', '0 积分', '领取时升至金卡']],
+    [{ code: 0, data: { status: 'NOT_FOUND' } }, '未找到旧会员资产', []],
+    [{ code: 500 }, '恢复服务暂时不可用', []],
+  ]) {
+    const member = harness({ submit: async () => response });
+    await member.recover(authorized('phone-code'));
+    assert.equal(member.state.resultOpen, true);
+    assert.equal(member.state.resultTitle, title);
+    assert.deepEqual(member.state.rows.map(row => row.value), rows);
+  }
+});

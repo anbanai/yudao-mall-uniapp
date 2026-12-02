@@ -14,7 +14,11 @@
         <!-- #ifdef MP-WEIXIN -->
         <view class="asset-recovery">
           <view v-if="user.isFormalLogin && recoveryState.message" class="recovery-message" aria-live="polite">
-            {{ recoveryState.message }}
+            <text class="result-title">{{ recoveryState.resultTitle }}</text>
+            <view v-for="row in recoveryState.rows" :key="row.label" class="receipt-row">
+              <text>{{ row.label }}</text><text class="receipt-value">{{ row.value }}</text>
+            </view>
+            <text v-if="!recoveryState.rows.length">{{ recoveryState.message }}</text>
           </view>
           <button v-if="!user.isFormalLogin || recoveryState.action === 'login'" @tap="loginForRecovery">
             微信手机号登录
@@ -70,6 +74,18 @@
         <view class="explain">折扣按会员等级生效。当前升级条件以成长值为准。</view>
       </view>
     </view>
+    <!-- #ifdef MP-WEIXIN -->
+    <su-popup :show="recoveryState.resultOpen" type="center" round="16" @close="recoveryState.resultOpen = false">
+      <view class="result-dialog" role="alert">
+        <text class="result-title" :class="{ 'result-success': recoveryState.action === 'done' }">{{ recoveryState.resultTitle }}</text>
+        <view v-for="row in recoveryState.rows" :key="row.label" class="receipt-row">
+          <text>{{ row.label }}</text><text class="receipt-value">{{ row.value }}</text>
+        </view>
+        <text v-if="!recoveryState.rows.length" class="result-detail">{{ recoveryState.message }}</text>
+        <button class="result-confirm" @tap="recoveryState.resultOpen = false">我知道了</button>
+      </view>
+    </su-popup>
+    <!-- #endif -->
   </s-layout>
 </template>
 
@@ -95,7 +111,7 @@
   const multiplierText = computed(() => ((state.overview?.pointTradeGiveMultiplier || 1000) / 1000).toFixed(1));
 
   // #ifdef MP-WEIXIN
-  const recoveryState = reactive({ busy: false, needsRefresh: false, action: '', message: '' });
+  const recoveryState = reactive({ busy: false, needsRefresh: false, action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
   const recoveryButtonText = computed(() => {
     if (recoveryState.busy) return '正在核对旧资产…';
     if (recoveryState.action === 'noMatch') return '重新选择原会员手机号';
@@ -120,6 +136,9 @@
     state.loading = false;
     state.error = false;
     // #ifdef MP-WEIXIN
+    recoveryState.resultOpen = false;
+    recoveryState.rows = [];
+    recoveryState.resultTitle = '';
     recoveryState.action = '';
     recoveryState.message = '';
     recoveryState.needsRefresh = false;
@@ -181,6 +200,14 @@
   .recovery-note, .recovery-message { display: block; margin-top: 12rpx; color: #65756a; font-size: 23rpx; line-height: 1.5; }
   .recovery-message { margin-bottom: 16rpx; padding: 18rpx; background: #f2f6f2; border-radius: 8rpx; color: #25362c; font-size: 26rpx; }
   .asset-recovery .contact-button { margin-top: 10rpx; background: white; }
+  .result-dialog { box-sizing: border-box; width: 82vw; max-height: 75vh; overflow-y: auto; padding: 44rpx 36rpx 32rpx; color: #25362c; }
+  .result-title { display: block; margin-bottom: 16rpx; font-size: 34rpx; font-weight: 700; }
+  .result-dialog .result-title { font-size: 38rpx; color: #783e19; }
+  .result-dialog .result-success { color: #205a3e; }
+  .receipt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20rpx; padding: 14rpx 0; border-top: 1px solid #d6ded7; font-size: 27rpx; }
+  .receipt-value { max-width: 65%; overflow-wrap: anywhere; text-align: right; font-weight: 600; }
+  .result-detail { display: block; font-size: 28rpx; line-height: 1.6; }
+  .result-confirm { margin-top: 30rpx; background: #20523c; color: #fff; font-size: 30rpx; }
   .section-title { font-size: 32rpx; font-weight: 600; }
   .section-note { color: #65756a; font-size: 22rpx; }
   .benefit-row { display: flex; align-items: center; gap: 20rpx; padding: 24rpx 0; border-bottom: 1px solid #e5e9e3; }
