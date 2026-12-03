@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { compile, createSSRApp, computed, nextTick, reactive, ref, watch } from 'vue';
 import { createRecovery, discountText, getMemberProgress, getRecoveryMessage } from '../sheep/helper/member.mjs';
 
 const source = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -145,7 +146,7 @@ function setupBenefits(user, getOverview, epoch = ref(1)) {
   const setup = source('pages/user/benefits/index.vue')
     .split('<script setup>')[1].split('</script>')[0].replace(/^\s*import .*$/gm, '');
   let showPage;
-  const page = runInNewContext(setup + '\n;({ state })', {
+  const page = runInNewContext(setup + '\n;({ state, recoveryState, multiplierText })', {
     computed, reactive, watch, createRecovery,
     sheep: { $store: () => user },
     UserApi: { recoverYouzanAssets() {} },
@@ -156,6 +157,48 @@ function setupBenefits(user, getOverview, epoch = ref(1)) {
   });
   return { ...page, showPage };
 }
+
+test('重新进入时根据服务端回执显示积分明细，未领取或概览失败保留授权入口', async () => {
+  const page = source('pages/user/benefits/index.vue');
+  const controls = page.match(/<button v-if="!user.isFormalLogin[\s\S]*?(?=<button v-if="user.isFormalLogin)/)[0];
+  const render = compile(controls, { isCustomElement: () => true });
+  for (const [overview, loading, showPhone, action = ''] of [
+    [{ youzanAssetsRecovered: true }, false, false],
+    [{ youzanAssetsRecovered: false }, false, true],
+    [{}, false, false, 'done'],
+    [null, false, true],
+    [null, true, false],
+  ]) {
+    const html = await renderToString(createSSRApp({
+      setup: () => ({
+        user: { isFormalLogin: true }, recoveryState: { action }, state: { overview, loading },
+        loginForRecovery() {}, refreshOnly() {}, openPoints() {}, recover() {}, recoveryButtonText: '恢复',
+      }),
+      render,
+    }));
+    assert.equal(html.includes('getPhoneNumber'), showPhone);
+  }
+});
+
+test('概览重新确认需要核对时可再次授权', async () => {
+  const page = setupBenefits({ isFormalLogin: true, async getInfo() {} }, async () => ({
+    code: 0,
+    data: { youzanAssetsRecovered: false },
+  }));
+  Object.assign(page.recoveryState, { action: 'done', message: '此前已到账', resultOpen: true });
+  await page.showPage();
+  assert.equal(page.recoveryState.action, '');
+  assert.equal(page.recoveryState.message, '');
+  assert.equal(page.recoveryState.resultOpen, false);
+});
+
+test('倍率按千分比显示，保留有效小数和零倍率', () => {
+  const page = setupBenefits({}, async () => ({}));
+  for (const [configured, display] of [[undefined, '1.0'], [0, '0.0'], [1250, '1.25'], [1, '0.001']]) {
+    page.state.overview = { pointTradeGiveMultiplier: configured };
+    assert.equal(page.multiplierText.value, display);
+  }
+});
 
 test('重新显示权益页时刷新会员卡的积分、等级和成长值', async () => {
   let profile = { point: 100, level: { level: 1 }, experience: 10 };

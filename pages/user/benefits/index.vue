@@ -26,9 +26,9 @@
           <button v-else-if="recoveryState.needsRefresh" :disabled="recoveryState.busy" @tap="refreshOnly">
             会员卡暂未更新，点击刷新
           </button>
-          <button v-else-if="recoveryState.action === 'done'" @tap="openPoints">查看积分明细</button>
+          <button v-else-if="recoveryState.action === 'done' || state.overview?.youzanAssetsRecovered" @tap="openPoints">查看积分明细</button>
           <button
-            v-else-if="recoveryState.action !== 'review'"
+            v-else-if="recoveryState.action !== 'review' && (state.overview || !state.loading)"
             open-type="getPhoneNumber"
             :disabled="recoveryState.busy"
             :loading="recoveryState.busy"
@@ -38,7 +38,7 @@
           </button>
           <button v-if="user.isFormalLogin && recoveryState.action && recoveryState.action !== 'done'"
             class="contact-button" @tap="showKefuModal({}, sheep.$router)">联系客服</button>
-          <text v-if="!recoveryState.message" class="recovery-note">按本人微信授权手机号匹配，旧积分累加、等级取高</text>
+          <text v-if="!recoveryState.message && !state.overview?.youzanAssetsRecovered" class="recovery-note">按本人微信授权手机号匹配，旧积分累加、等级取高</text>
         </view>
         <!-- #endif -->
       </s-member-center>
@@ -108,7 +108,10 @@
   let overviewRequestId = 0;
   const selectedLevel = computed(() => state.overview?.levels.find((item) => item.level === state.selectedLevel));
   const visibleBenefits = computed(() => (state.view === 'mine' ? state.overview?.benefits : selectedLevel.value?.benefits) || []);
-  const multiplierText = computed(() => ((state.overview?.pointTradeGiveMultiplier || 1000) / 1000).toFixed(1));
+  const multiplierText = computed(() => {
+    const multiplier = (state.overview?.pointTradeGiveMultiplier ?? 1000) / 1000;
+    return Number.isInteger(multiplier) ? multiplier.toFixed(1) : String(multiplier);
+  });
 
   // #ifdef MP-WEIXIN
   const recoveryState = reactive({ busy: false, needsRefresh: false, action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
@@ -167,6 +170,11 @@
       if (!isCurrent()) return;
       if (result?.code !== 0) throw new Error('权益加载失败');
       state.overview = result.data || { benefits: [], levels: [] };
+      // #ifdef MP-WEIXIN
+      if (state.overview.youzanAssetsRecovered === false && recoveryState.action === 'done') {
+        Object.assign(recoveryState, { action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
+      }
+      // #endif
       state.selectedLevel = state.overview.level || 1;
       state.error = false;
     } catch (error) {

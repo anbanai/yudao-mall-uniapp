@@ -52,7 +52,13 @@
           class="order-item"
           @tap="openOrderShortcut(item)"
         >
-          <image class="shortcut-icon" :src="item.icon" mode="aspectFit" />
+          <uni-badge
+            :text="isFormalLogin ? userStore.numData.orderCount[item.count] : 0"
+            absolute="rightTop"
+            size="small"
+          >
+            <image class="shortcut-icon" :src="item.icon" mode="aspectFit" />
+          </uni-badge>
           <text>{{ item.title }}</text>
         </view>
         <view
@@ -131,13 +137,14 @@
     ),
   );
   const orderShortcuts = [
-    { title: '待付款', value: 1, icon: memberCenterAsset('icons/waiting-payment.png') },
-    { title: '待发货', value: 2, icon: memberCenterAsset('icons/waiting-shipment.png') },
-    { title: '待收货', value: 3, icon: memberCenterAsset('icons/waiting-receipt.png') },
-    { title: '待/已评价', value: 4, icon: memberCenterAsset('icons/review.png') },
+    { title: '待付款', value: 1, count: 'unpaidCount', icon: memberCenterAsset('icons/waiting-payment.png') },
+    { title: '待发货', value: 2, count: 'undeliveredCount', icon: memberCenterAsset('icons/waiting-shipment.png') },
+    { title: '待收货', value: 3, count: 'deliveredCount', icon: memberCenterAsset('icons/waiting-receipt.png') },
+    { title: '待/已评价', value: 4, count: 'uncommentedCount', icon: memberCenterAsset('icons/review.png') },
     {
       title: '退款/售后',
       path: '/pages/order/aftersale/list',
+      count: 'afterSaleCount',
       icon: memberCenterAsset('icons/refund.png'),
     },
   ];

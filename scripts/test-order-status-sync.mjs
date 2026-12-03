@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { compile, createSSRApp } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { runInNewContext } from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +32,23 @@ assert.deepEqual(pendingShipment, {
   type: 'nosend',
   count: 'undeliveredCount',
 });
+
+const memberCenter = await readFile(resolve(projectRoot, 'pages/index/user.vue'), 'utf8');
+const shortcuts = runInNewContext(memberCenter.match(/const orderShortcuts = ([\s\S]*?);/)[1], {
+  memberCenterAsset: (file) => file,
+});
+const orderGrid = memberCenter.match(/<view class="order-grid">([\s\S]*?)<view\s+v-for="item in accountShortcuts"/)[1];
+const render = compile(orderGrid, { isCustomElement: () => true });
+const orderCount = { unpaidCount: 1, undeliveredCount: 7, deliveredCount: 3, uncommentedCount: 0, afterSaleCount: 4 };
+for (const isFormalLogin of [true, false]) {
+  const html = await renderToString(createSSRApp({
+    setup: () => ({ orderShortcuts: shortcuts, userStore: { numData: { orderCount } }, isFormalLogin, openOrderShortcut() {} }),
+    render,
+  }));
+  const badges = [...html.matchAll(/<uni-badge[^>]* text="(\d+)"/g)].map(([, count]) => Number(count));
+  assert.deepEqual(badges, isFormalLogin ? [1, 7, 3, 0, 4] : [0, 0, 0, 0, 0],
+    '会员中心应向各订单入口传入当前账号的对应角标数量');
+}
 
 const normalized = orderStatus.normalizeOrderCount({
   allCount: 8,
