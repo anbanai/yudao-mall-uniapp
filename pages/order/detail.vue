@@ -266,7 +266,7 @@
         <button
           class="ss-reset-button cancel-btn"
           v-if="state.orderInfo.buttons?.includes('confirm')"
-          @tap="onConfirm(state.orderInfo.id)"
+          @tap="onConfirm(state.orderInfo)"
         >
           确认收货
         </button>
@@ -287,7 +287,9 @@
   import sheep from '@/sheep';
   import { onLoad, onShow } from '@dcloudio/uni-app';
   import { reactive, ref, watch } from 'vue';
-  import { isEmpty } from '@/sheep/helper/lodash';
+  // #ifdef MP-WEIXIN
+  import { startWechatReceipt } from '@/sheep/helper/wechatOrderReceipt.mjs';
+  // #endif
   import {
     fen2yuan,
     formatOrderStatus,
@@ -353,19 +355,28 @@
   }
 
   // 确认收货
-  async function onConfirm(orderId, ignore = false) {
-    // 需开启确认收货组件
-    // todo: 芋艿：【微信物流】待接入微信 https://gitee.com/sheepjs/shopro-uniapp/commit/a6bbba49b84dd418b84c5fefc8b7463df8f4901f
-    // 1.怎么检测是否开启了发货组件功能？如果没有开启的话就不能在这里return出去
-    // 2.如果开启了走mpConfirm方法,需要在App.vue的show方法中拿到确认收货结果
-    let isOpenBusinessView = true;
-    if (
-      sheep.$platform.name === 'WechatMiniProgram' &&
-      !isEmpty(state.orderInfo.wechat_extra_data) &&
-      isOpenBusinessView &&
-      !ignore
-    ) {
-      mpConfirm(orderId);
+  async function onConfirm(order) {
+    async function refreshAfterReceipt() {
+      await sheep.$store('user').refreshOrderCount();
+      await getOrderDetail(order.id);
+    }
+
+    async function receiveAndRefresh() {
+      const { code, data } = await OrderApi.receiveOrder(order.id);
+      if (code === 0 && data === true) {
+        await refreshAfterReceipt();
+      }
+    }
+
+    if (order.wechatReceipt?.required) {
+      // #ifdef MP-WEIXIN
+      if (startWechatReceipt(order, wx, refreshAfterReceipt, () => {
+        sheep.$helper.toast('无法打开微信收货组件，请从微信服务通知确认收货');
+      })) {
+        return;
+      }
+      // #endif
+      await receiveAndRefresh();
       return;
     }
 
@@ -376,47 +387,10 @@
         if (!res.confirm) {
           return;
         }
-        // 正常的确认收货流程
-        const { code } = await OrderApi.receiveOrder(orderId);
-        if (code === 0) {
-          await sheep.$store('user').refreshOrderCount();
-          await getOrderDetail(orderId);
-        }
+        await receiveAndRefresh();
       },
     });
   }
-
-  // #ifdef MP-WEIXIN
-  // 小程序确认收货组件
-  function mpConfirm(orderId) {
-    if (!wx.openBusinessView) {
-      sheep.$helper.toast(`请升级微信版本`);
-      return;
-    }
-    wx.openBusinessView({
-      businessType: 'weappOrderConfirm',
-      extraData: {
-        merchant_trade_no: state.orderInfo.wechat_extra_data.merchant_trade_no,
-        transaction_id: state.orderInfo.wechat_extra_data.transaction_id,
-      },
-      success(response) {
-        console.log('success:', response);
-        if (response.errMsg === 'openBusinessView:ok') {
-          if (response.extraData.status === 'success') {
-            onConfirm(orderId, true);
-          }
-        }
-      },
-      fail(error) {
-        console.log('error:', error);
-      },
-      complete(result) {
-        console.log('result:', result);
-      },
-    });
-  }
-
-  // #endif
 
   // 评价
   function onComment(id) {
@@ -426,8 +400,10 @@
   }
 
   const pickUpVerifyRef = ref();
+  let orderDetailRequest = 0;
 
   async function getOrderDetail(id) {
+    const request = ++orderDetailRequest;
     // 对详情数据进行适配
     let res;
     if (state.comeinType === 'wechat') {
@@ -438,6 +414,9 @@
     } else {
       // 主动同步服务端可能异步更新的支付、发货状态
       res = await OrderApi.getOrderDetail(id, true);
+    }
+    if (request !== orderDetailRequest) {
+      return;
     }
     if (res.code === 0) {
       state.orderInfo = res.data;
