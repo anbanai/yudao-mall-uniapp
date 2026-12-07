@@ -1,8 +1,8 @@
 <template>
   <view class="category-section">
-    <view v-if="category?.picUrl" class="category-banner" @tap="openCategory">
-      <image :src="sheep.$url.cdn(category.picUrl)" mode="aspectFill" lazy-load />
-      <view class="category-banner-shade" />
+    <view class="category-banner" @tap="openCategory">
+      <image v-if="category?.picUrl" :src="sheep.$url.cdn(category.picUrl)" mode="aspectFill" lazy-load />
+      <view v-if="category?.picUrl" class="category-banner-shade" />
       <view class="category-banner-title">{{ category.name }}</view>
     </view>
     <view class="category-title" @tap="openCategory">{{ category?.name }}</view>
@@ -18,11 +18,13 @@
         @tap="openProduct(product.id)"
       >
         <image
+          v-if="product.image || product.picUrl"
           class="product-image"
           :src="sheep.$url.cdn(product.image || product.picUrl)"
           mode="aspectFit"
           lazy-load
         />
+        <view v-else class="product-image product-image-placeholder" />
         <view class="product-name ss-line-2">{{ product.name || product.title }}</view>
       </view>
     </view>
@@ -130,6 +132,11 @@
     width: 100%;
     height: 190rpx;
     background: #fff;
+  }
+
+  .product-image-placeholder {
+    border-radius: 8rpx;
+    background: #f5f5f5;
   }
 
   .product-name {

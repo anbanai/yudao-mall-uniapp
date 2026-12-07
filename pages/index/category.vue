@@ -322,7 +322,7 @@
   .side-menu-wrap {
     position: fixed;
     left: 0;
-    width: 200rpx;
+    width: 164rpx;
     height: 100%;
     padding-left: 12rpx;
     background: #f6f6f6;
@@ -372,9 +372,9 @@
   }
 
   .goods-list-box {
-    width: calc(100vw - 200rpx);
+    width: calc(100vw - 164rpx);
     min-height: 100%;
-    margin-left: 200rpx;
+    margin-left: 164rpx;
     padding: 20rpx 20rpx 40rpx;
     box-sizing: border-box;
     background: #fff;

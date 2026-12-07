@@ -34,7 +34,8 @@ export function getTopLevelCategories(categories = []) {
 export function findInitialCategoryIndex(categories = [], requestedId, allCategories = categories) {
   const id = Number(requestedId);
   if (!Number.isInteger(id) || id <= 0) {
-    return 0;
+    const firstTeaCategory = categories.findIndex((category) => category?.name !== '产品上新');
+    return firstTeaCategory >= 0 ? firstTeaCategory : 0;
   }
 
   const categoryIndex = categories.findIndex((category) => Number(category.id) === id);
