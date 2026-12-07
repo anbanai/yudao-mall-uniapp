@@ -17,7 +17,7 @@ for (const page of [goodsPage, pointPage]) {
   assert.match(page, /:onShareAppMessage="shareInfo"/);
 }
 assert.match(shareButton, /open-type="share"/);
-assert.match(shareButton, /cicon-reply/);
+assert.match(shareButton, /cicon-share-line-o/);
 assert.match(shareButton, />分享</);
 assert.match(tabbar, /cicon-home-o[\s\S]*首页/);
 assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);
@@ -70,11 +70,10 @@ assert.match(
 );
 assert.match(detailCellSku, /if \(!props\.sku\?\.id\) \{\s*return '选择';/);
 assert.match(goodsPage, /price:\s*fen2yuan\(state\.goodsInfo\.price\)/);
-assert.match(goodsPage, /已售\s*\{\{ state\.goodsInfo\.salesCount \|\| 0 \}\}/);
 assert.match(pointPage, /已兑换\s*\{\{ redeemedCount \}\}/);
-for (const page of [goodsPage, pointPage]) {
-  assert.match(page, /剩余库存\s*\{\{ remainingStock \}\}/);
-}
+assert.doesNotMatch(goodsPage, /已售\s*\{\{ state\.goodsInfo\.salesCount \|\| 0 \}\}/);
+assert.doesNotMatch(goodsPage, /剩余库存\s*\{\{ remainingStock \}\}/);
+assert.match(pointPage, /剩余库存\s*\{\{ remainingStock \}\}/);
 assert.match(pointPage, /point:\s*getShowPrice\.value\.point/);
 assert.match(pointPage, /title:\s*state\.goodsInfo\.name/);
 assert.doesNotMatch(goodsPage, /已售数量/);
@@ -88,7 +87,7 @@ assert.match(coloricon, /\.cicon-cart:before\s*\{\s*content: '\\e70b';/);
 assert.match(coloricon, /\.cicon-home:before\s*\{\s*content: '\\e70d';/);
 assert.match(coloricon, /\.cicon-cart-o:before\s*\{\s*content: '\\e708';/);
 assert.match(coloricon, /\.cicon-home-o:before\s*\{\s*content: '\\e70a';/);
-assert.match(coloricon, /\.cicon-reply:before\s*\{\s*content: '\\e618';/);
+assert.match(coloricon, /\.cicon-share-line-o:before\s*\{\s*content: '\\e74d';/);
 assert.match(coloricon, /\.cicon-place-o:before\s*\{\s*content: '\\e650';/);
 
 console.log('product detail sharing checks passed');

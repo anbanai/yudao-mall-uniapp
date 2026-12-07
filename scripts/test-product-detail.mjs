@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
+  getGoodsDisplayPrice,
   getPointExchangeStatus,
   getPreSaleLabel,
   getRedeemedCount,
@@ -9,6 +10,25 @@ import {
 
 assert.equal(getRemainingStock({}, { stock: 12 }), 12);
 assert.equal(getRemainingStock({ id: 4, stock: 3 }, { stock: 12 }), 3);
+const product = { price: 4800 };
+let selectedSku = {};
+let settlementSku = {};
+assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
+  label: '正常价格',
+  price: 4800,
+});
+selectedSku = { id: 4, price: 5200, promotionPrice: 4500 };
+settlementSku = selectedSku;
+assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
+  label: '活动价',
+  price: 4500,
+});
+selectedSku = { id: 5, price: 3900 };
+settlementSku = selectedSku;
+assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
+  label: '正常价格',
+  price: 3900,
+});
 assert.equal(getRedeemedCount({ totalStock: 20, stock: 7 }), 13);
 assert.equal(getRedeemedCount({ totalStock: 4, stock: 8 }), 0);
 assert.equal(getPreSaleLabel({ isPreSale: true, deliveryDays: 5 }), '预售 · 付款后5天发货');
@@ -30,7 +50,8 @@ const [goodsPage, pointPage, tabbar, selector, orderConfirm] = await Promise.all
   read('pages/order/confirm.vue'),
 ]);
 
-assert.match(goodsPage, /剩余库存 \{\{ remainingStock \}\}/);
+assert.doesNotMatch(goodsPage, /剩余库存 \{\{ remainingStock \}\}/);
+assert.match(goodsPage, /function onSkuChange\(e\)\s*\{\s*state\.selectedSku = e;\s*state\.settlementSku = e;/);
 assert.match(goodsPage, /AddressApi\.getAddressList\(\)/);
 assert.match(goodsPage, /addressInfo: state\.deliveryAddress/);
 assert.match(pointPage, /已兑换 \{\{ redeemedCount \}\}/);

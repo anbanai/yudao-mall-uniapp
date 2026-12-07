@@ -7,6 +7,17 @@ export function getRemainingStock(selectedSku, product) {
   return toCount(selectedSku?.id ? selectedSku.stock : product?.stock);
 }
 
+export function getGoodsDisplayPrice(selectedSku, settlementSku, product) {
+  const promotionPrice = Number(settlementSku?.promotionPrice);
+  if (settlementSku?.id && promotionPrice > 0) {
+    return { label: '活动价', price: promotionPrice };
+  }
+  return {
+    label: '正常价格',
+    price: selectedSku?.price ?? product?.price,
+  };
+}
+
 export function getPointSkuQuantityLimit(sku) {
   return Math.min(toCount(sku?.stock), toCount(sku?.limitCount ?? 1));
 }

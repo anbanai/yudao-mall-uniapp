@@ -23,14 +23,10 @@
             isPreview
             :list="formatGoodsSwiper(state.goodsInfo.sliderPicUrls)"
             otStyle="tag"
-            imageMode="widthFix"
+            imageMode="aspectFit"
             dotCur="bg-mask-40"
-            :seizeHeight="750"
+            :height="560"
           />
-          <view class="detail-count-row ss-flex ss-row-between">
-            <text>已售 {{ state.goodsInfo.salesCount || 0 }}</text>
-            <text>剩余库存 {{ remainingStock }}</text>
-          </view>
           <!-- 限时折扣/会员价的优惠信息 -->
           <view
             class="discount"
@@ -42,13 +38,7 @@
             <view class="discountCont">
               <view class="disContT">
                 <view class="disContT1">
-                  <view class="disContT1P">
-                    ￥{{ fen2yuan(state.settlementSku.promotionPrice) }}
-                  </view>
-                  <view class="disContT1End">
-                    直降￥
-                    {{ fen2yuan(state.settlementSku.price - state.settlementSku.promotionPrice) }}
-                  </view>
+                  <view class="disContT1P">活动优惠</view>
                 </view>
                 <view class="disContT2" v-if="state.settlementSku.promotionType === 4">
                   限时折扣
@@ -58,10 +48,6 @@
                 </view>
               </view>
               <view class="disContB">
-                <view class="disContB1">
-                  价格：￥{{ fen2yuan(state.settlementSku.price) }} 丨 剩余：
-                  {{ state.settlementSku.stock }}
-                </view>
                 <view class="disContB2" v-if="state.settlementSku.promotionEndTime > 0">
                   距结束仅剩
                   <s-count-down
@@ -80,18 +66,11 @@
           </view>
           <!-- 价格+标题 -->
           <view class="title-card detail-card ss-p-y-30 ss-p-x-20">
-            <!-- 没有限时折扣/会员价的优惠信息时，展示的价格信息 -->
-            <view class="ss-flex ss-row-between ss-col-center ss-m-b-26" v-if="!state.settlementSku.promotionPrice">
+            <!-- 统一展示当前实际购买价格 -->
+            <view class="ss-flex ss-row-between ss-col-center ss-m-b-26">
               <view class="price-box ss-flex ss-col-bottom">
-                <view class="price-text ss-m-r-16">
-                  {{ fen2yuan(state.selectedSku.price || state.goodsInfo.price) }}
-                </view>
-                <view
-                  class="origin-price-text"
-                  v-if="state.goodsInfo.marketPrice > state.goodsInfo.price"
-                >
-                  {{ fen2yuan(state.selectedSku.marketPrice || state.goodsInfo.marketPrice) }}
-                </view>
+                <view class="price-label">{{ displayPrice.label }}</view>
+                <view class="price-text">{{ fen2yuan(displayPrice.price) }}</view>
               </view>
             </view>
             <view class="discounts-box ss-flex ss-row-between ss-m-b-28">
@@ -258,7 +237,7 @@
   import AddressApi from '@/sheep/api/member/address';
   import { createDeliveryAddressLoader } from '@/sheep/helper/deliveryAddress.mjs';
   import { isCurrentSession, sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
-  import { getPreSaleLabel, getRemainingStock } from '@/sheep/helper/productDetail.mjs';
+  import { getGoodsDisplayPrice, getPreSaleLabel } from '@/sheep/helper/productDetail.mjs';
   import { showAuthModal } from '@/sheep/hooks/useModal';
 
   onPageScroll(() => {});
@@ -288,8 +267,10 @@
     deliveryAddress: null,
   });
 
-  const remainingStock = computed(() => getRemainingStock(state.selectedSku, state.goodsInfo));
   const preSaleLabel = computed(() => getPreSaleLabel(state.goodsInfo));
+  const displayPrice = computed(() =>
+    getGoodsDisplayPrice(state.selectedSku, state.settlementSku, state.goodsInfo),
+  );
 
   // 规格变更
   function onSkuChange(e) {
@@ -508,13 +489,6 @@
 </script>
 
 <style lang="scss" scoped>
-  .detail-count-row {
-    margin: 0 24rpx 14rpx;
-    color: $dark-9;
-    font-size: 24rpx;
-    line-height: 36rpx;
-  }
-
   .presale-label {
     display: inline-flex;
     margin-bottom: 10rpx;
@@ -599,6 +573,15 @@
   // 价格标题卡片
   .title-card {
     .price-box {
+      align-items: baseline;
+
+      .price-label {
+        margin-right: 10rpx;
+        color: $dark-9;
+        font-size: 24rpx;
+        line-height: 1;
+      }
+
       .price-text {
         font-size: 42rpx;
         font-weight: 500;
@@ -612,23 +595,6 @@
         }
       }
 
-      .origin-price-text {
-        font-size: 26rpx;
-        font-weight: 400;
-        text-decoration: line-through;
-        color: $gray-c;
-        font-family: OPPOSANS;
-
-        &::before {
-          content: '￥';
-        }
-      }
-    }
-
-    .sales-text {
-      font-size: 26rpx;
-      font-weight: 500;
-      color: $gray-c;
     }
 
     .discounts-box {
@@ -736,7 +702,7 @@
 
   // 限时折扣
   .discount {
-    width: 750rpx;
+    width: 100%;
     height: 100rpx;
     // background-color: red;
     overflow: hidden;
@@ -744,7 +710,7 @@
   }
 
   .disImg {
-    width: 750rpx;
+    width: 100%;
     height: 100rpx;
     position: absolute;
     top: 0;
@@ -752,14 +718,14 @@
   }
 
   .discountCont {
-    width: 680rpx;
+    width: calc(100% - 70rpx);
     height: 90rpx;
     margin: 10rpx auto 0 auto;
     // background-color: gold;
   }
 
   .disContT {
-    width: 680rpx;
+    width: 100%;
     height: 50rpx;
     display: flex;
     justify-content: space-between;
@@ -808,19 +774,13 @@
   }
 
   .disContB {
-    width: 680rpx;
+    width: 100%;
     height: 40rpx;
     display: flex;
     justify-content: space-between;
     font-size: 20rpx;
     color: white;
     align-items: center;
-  }
-
-  .disContB1 {
-    width: 300rpx;
-    height: 40rpx;
-    line-height: 40rpx;
   }
 
   .disContB2 {

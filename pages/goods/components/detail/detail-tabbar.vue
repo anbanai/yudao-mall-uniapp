@@ -52,11 +52,7 @@
           class="detail-tabbar-item ss-flex ss-flex-col ss-row-center ss-col-center"
           @tap="showShareModal"
         >
-          <image
-            class="item-icon"
-            :src="sheep.$url.static('/static/img/shop/goods/share.png')"
-            mode="aspectFit"
-          />
+          <text class="cicon-share-line-o item-icon" />
           <view class="item-title">分享</view>
         </view>
         <slot></slot>
@@ -174,6 +170,8 @@
       .item-icon {
         width: 40rpx;
         height: 40rpx;
+        font-size: 40rpx;
+        line-height: 40rpx;
       }
 
       .item-title {
