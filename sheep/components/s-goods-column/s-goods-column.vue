@@ -32,7 +32,7 @@
           {{ data.merchantName }}
         </view>
         <!-- 活动信息 -->
-        <view class="iconBox" v-if="data.promotionType > 0 || data.rewardActivity">
+        <view class="iconBox" v-if="discountText || data.rewardActivity">
           <view class="card" v-if="discountText">{{ discountText }}</view>
           <view
             class="card2"
@@ -67,10 +67,18 @@
           </view>
           <template v-else>
             <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-            <text v-if="data.promotionPrice > 0">{{ fen2yuan(data.promotionPrice) }}</text>
+            <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
+              fen2yuan(data.promotionPrice)
+            }}</text>
             <text v-else>
               {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
             </text>
+            <view
+              v-if="data.promotionPrice > 0 && data.promotionType === 6"
+              class="member-price-note"
+            >
+              会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+            </view>
           </template>
         </view>
       </view>
@@ -108,7 +116,7 @@
           {{ data.merchantName }}
         </view>
         <!-- 活动信息 -->
-        <view class="iconBox" v-if="data.promotionType > 0 || data.rewardActivity">
+        <view class="iconBox" v-if="discountText || data.rewardActivity">
           <view class="card" v-if="discountText">{{ discountText }}</view>
           <view
             class="card2"
@@ -143,10 +151,18 @@
           </view>
           <template v-else>
             <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-            <text v-if="data.promotionPrice > 0">{{ fen2yuan(data.promotionPrice) }}</text>
+            <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
+              fen2yuan(data.promotionPrice)
+            }}</text>
             <text v-else>
               {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
             </text>
+            <view
+              v-if="data.promotionPrice > 0 && data.promotionType === 6"
+              class="member-price-note"
+            >
+              会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+            </view>
           </template>
         </view>
       </view>
@@ -218,7 +234,7 @@
           </view>
         </slot>
         <!-- 活动信息 -->
-        <view class="iconBox" v-if="data.promotionType > 0 || data.rewardActivity">
+        <view class="iconBox" v-if="discountText || data.rewardActivity">
           <view class="card" v-if="discountText">{{ discountText }}</view>
           <view
             class="card2"
@@ -301,10 +317,18 @@
               </view>
               <template v-else>
                 <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-                <text v-if="data.promotionPrice > 0">{{ fen2yuan(data.promotionPrice) }}</text>
+                <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
+                  fen2yuan(data.promotionPrice)
+                }}</text>
                 <text v-else>
                   {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
                 </text>
+                <view
+                  v-if="data.promotionPrice > 0 && data.promotionType === 6"
+                  class="member-price-note"
+                >
+                  会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+                </view>
               </template>
             </view>
             <view
@@ -320,10 +344,6 @@
             </view>
           </view>
         </template>
-
-        <view class="ss-m-t-16 ss-flex ss-col-center ss-flex-wrap">
-          <view class="sales-text">{{ salesAndStock }}</view>
-        </view>
       </view>
 
       <slot name="cart" v-if="variant !== 'point'">
@@ -385,7 +405,7 @@
             </view>
           </slot>
           <!-- 活动信息 -->
-          <view class="iconBox" v-if="data.promotionType > 0 || data.rewardActivity">
+          <view class="iconBox" v-if="discountText || data.rewardActivity">
             <view class="card" v-if="discountText">{{ discountText }}</view>
             <view
               class="card2"
@@ -419,10 +439,18 @@
               </view>
               <template v-else>
                 <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-                <text v-if="data.promotionPrice > 0">{{ fen2yuan(data.promotionPrice) }}</text>
+                <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
+                  fen2yuan(data.promotionPrice)
+                }}</text>
                 <text v-else>
                   {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
                 </text>
+                <view
+                  v-if="data.promotionPrice > 0 && data.promotionType === 6"
+                  class="member-price-note"
+                >
+                  会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+                </view>
               </template>
             </view>
             <view
@@ -436,9 +464,6 @@
               <text class="price-unit ss-font-20">{{ priceUnit }}</text>
               <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
             </view>
-          </view>
-          <view class="ss-m-t-8 ss-flex ss-col-center ss-flex-wrap">
-            <view class="sales-text">{{ salesAndStock }}</view>
           </view>
         </view>
       </view>
@@ -491,7 +516,7 @@
             </view>
           </slot>
           <!-- 活动信息 -->
-          <view class="iconBox" v-if="data.promotionType > 0 || data.rewardActivity">
+          <view class="iconBox" v-if="discountText || data.rewardActivity">
             <view class="card" v-if="discountText">{{ discountText }}</view>
             <view
               class="card2"
@@ -525,10 +550,18 @@
               </view>
               <template v-else>
                 <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-                <text v-if="data.promotionPrice > 0">{{ fen2yuan(data.promotionPrice) }}</text>
+                <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
+                  fen2yuan(data.promotionPrice)
+                }}</text>
                 <text v-else>
                   {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
                 </text>
+                <view
+                  v-if="data.promotionPrice > 0 && data.promotionType === 6"
+                  class="member-price-note"
+                >
+                  会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+                </view>
               </template>
             </view>
             <view
@@ -542,9 +575,6 @@
               <text class="price-unit ss-font-20">{{ priceUnit }}</text>
               <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
             </view>
-          </view>
-          <view class="ss-m-t-16 ss-flex ss-flex-wrap">
-            <view class="sales-text">{{ salesAndStock }}</view>
           </view>
         </view>
       </view>
@@ -587,13 +617,7 @@
    */
   import { computed, ref, reactive, getCurrentInstance, nextTick, onMounted } from 'vue';
   import sheep from '@/sheep';
-  import {
-    fen2yuan,
-    formatExchange,
-    formatSales,
-    formatStock,
-    getRewardActivityRuleItemDescriptions,
-  } from '@/sheep/hooks/useGoods';
+  import { fen2yuan, getRewardActivityRuleItemDescriptions } from '@/sheep/hooks/useGoods';
   import { isArray } from '@/sheep/helper/lodash';
   import { PromotionActivityTypeEnum } from '@/sheep/helper/const';
   import {
@@ -752,8 +776,6 @@
     const promotionType = props.data.promotionType;
     if (promotionType === 4) {
       return '限时优惠';
-    } else if (promotionType === 6) {
-      return '会员价';
     }
     return undefined;
   });
@@ -767,37 +789,6 @@
       'border-bottom-left-radius': props.bottomRadius + 'px',
       'border-bottom-right-radius': props.bottomRadius + 'px',
     };
-  });
-
-  // 格式化销量、库存信息
-  const salesAndStock = computed(() => {
-    let text = [];
-    if (props.goodsFields.salesCount?.show) {
-      if (
-        props.data.activityType &&
-        props.data.activityType === PromotionActivityTypeEnum.POINT.type
-      ) {
-        text.push(
-          formatExchange(
-            props.data.sales_show_type,
-            (props.data.pointTotalStock || 0) - (props.data.pointStock || 0),
-          ),
-        );
-      } else {
-        text.push(formatSales(props.data.sales_show_type, props.data.salesCount));
-      }
-    }
-    if (props.goodsFields.stock?.show) {
-      if (
-        props.data.activityType &&
-        props.data.activityType === PromotionActivityTypeEnum.POINT.type
-      ) {
-        text.push(formatStock(props.data.stock_show_type, props.data.pointTotalStock));
-      } else {
-        text.push(formatStock(props.data.stock_show_type, props.data.stock));
-      }
-    }
-    return text.join(' | ');
   });
 
   // 返回事件
@@ -902,12 +893,11 @@
     margin-right: 4rpx;
   }
 
-  .sales-text {
-    display: table;
-    font-size: 24rpx;
-    transform: scale(0.8);
-    margin-left: 0rpx;
-    color: #c4c4c4;
+  .member-price-note {
+    margin-top: 4rpx;
+    color: #999999;
+    font-size: 20rpx;
+    line-height: 28rpx;
   }
 
   .activity-tag {
