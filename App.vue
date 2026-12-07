@@ -1,6 +1,10 @@
 <script setup>
   import { onLaunch, onShow, onError } from '@dcloudio/uni-app';
   import { ShoproInit } from './sheep';
+  // #ifdef MP-WEIXIN
+  import OrderApi from './sheep/api/trade/order';
+  import { handleWechatReceiptReturn } from './sheep/helper/wechatOrderReceipt.mjs';
+  // #endif
 
   onLaunch(() => {
     void ShoproInit();
@@ -13,7 +17,13 @@
 
   });
 
-  onShow(() => {
+  onShow((options) => {
+    // #ifdef MP-WEIXIN
+    void handleWechatReceiptReturn(options, OrderApi.receiveOrder).catch(() => {
+      // 请求失败提示由请求层处理，用户可重新确认或刷新订单。
+    });
+    // #endif
+
     // #ifdef APP-PLUS
     // 获取urlSchemes参数
     const args = plus.runtime.arguments;
