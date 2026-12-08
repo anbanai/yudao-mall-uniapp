@@ -55,10 +55,10 @@
         <view class="newcomer-copy">
           <text class="newcomer-title">{{ newcomerOnly && data.title ? data.title : item.name }}</text>
           <text class="newcomer-desc">{{ item.description || newcomerOffer(item) }}</text>
-          <text v-if="!item.canTake && item.reason" class="newcomer-reason">{{ item.reason }}</text>
+          <text v-if="!item.canTake && !item.claimed && item.reason" class="newcomer-reason">{{ item.reason }}</text>
         </view>
-        <button class="newcomer-button" :disabled="claimingId === item.templateId" @tap="claimNewcomer(item)">
-          {{ claimingId === item.templateId ? '领取中' : item.reasonCode === 'LOGIN_REQUIRED' ? '登录领取' : item.canTake ? (newcomerOnly && data.buttonText || '立即领取') : '暂不可领' }}
+        <button class="newcomer-button" :disabled="claimingId === item.templateId" @tap="onNewcomerAction(item)">
+          {{ claimingId === item.templateId ? '领取中' : item.claimed ? '去使用' : item.reasonCode === 'LOGIN_REQUIRED' ? '登录领取' : item.canTake ? (newcomerOnly && data.buttonText || '立即领取') : '暂不可领' }}
         </button>
       </view>
     </scroll-view>
@@ -165,6 +165,8 @@
   const newcomerCoupons = ref([]);
   let latestRequest = 0;
   const claimingId = ref(null);
+  const claimedCoupons = new Map();
+  let claimedSessionEpoch = sessionEpoch();
 
   function newcomerOffer(item) {
     if (item.discountType === 1) return `满${floatToFixed2(item.usePrice)}元减${floatToFixed2(item.discountPrice)}元`;
@@ -176,6 +178,14 @@
     emit('eligibility-change');
   }
 
+  function onNewcomerAction(item) {
+    if (item.claimed) {
+      sheep.$router.go('/pages/goods/list');
+      return;
+    }
+    return claimNewcomer(item);
+  }
+
   async function claimNewcomer(item) {
     if ((!item?.canTake && item?.reasonCode !== 'LOGIN_REQUIRED') || claimingId.value) return;
     claimingId.value = item.templateId;
@@ -183,6 +193,15 @@
       await sheep.$router.requireFormalAuth(async () => {
         const result = await CouponApi.takeNewcomerCoupon(item.templateId);
         if (result?.code === 0) {
+          if (result.data?.reasonCode === 'CLAIMED') {
+            item.claimed = true;
+            item.canTake = false;
+            item.reason = null;
+            claimedCoupons.set(String(item.templateId), { ...item });
+            uni.showToast({ title: '领取成功', icon: 'success' });
+            await refreshAfterClaim();
+            return;
+          }
           uni.showToast({ title: result.data?.reason || '暂不可领取', icon: 'none' });
           await refreshAfterClaim();
         } else if (result?.data?.reason) {
@@ -212,10 +231,15 @@
   async function getCouponTemplateList() {
     const request = ++latestRequest;
     const epoch = sessionEpoch();
+    if (epoch !== claimedSessionEpoch) {
+      claimedCoupons.clear();
+      claimedSessionEpoch = epoch;
+    }
     const current = () => tenantReady.value && request === latestRequest && isCurrentSession(epoch);
-    newcomerCoupons.value = [];
-    couponList.value = [];
     const ids = templateIds.value;
+    const retained = ids.map((id) => claimedCoupons.get(String(id))).filter(Boolean);
+    newcomerCoupons.value = retained;
+    couponList.value = [];
     if (!tenantReady.value || !ids.length) return;
     try {
       let newcomerIds = ids;
@@ -235,7 +259,13 @@
         epoch,
         refreshKey: props.refreshKey,
       });
-      if (current()) newcomerCoupons.value = visible;
+      if (current()) {
+        const retainedIds = new Set(retained.map((item) => String(item.templateId)));
+        newcomerCoupons.value = [
+          ...visible.filter((item) => !retainedIds.has(String(item.templateId))),
+          ...retained,
+        ];
+      }
     } catch (error) {
       if (current()) console.warn('[首页新人券] 无法确认展示资格', error);
     }

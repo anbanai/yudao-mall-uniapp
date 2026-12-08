@@ -23,6 +23,10 @@ assert.match(couponApi, /\/promotion\/coupon-promotion\/take/);
 assert.match(homeCoupons, /reasonCode === 'LOGIN_REQUIRED'/);
 assert.match(homeCoupons, /getVisibleNewcomerCoupons/);
 assert.match(homeCoupons, /requireFormalAuth\(async \(\) =>/);
+assert.match(homeCoupons, /reasonCode === 'CLAIMED'/);
+assert.match(homeCoupons, /'去使用'/);
+assert.match(homeCoupons, /\/pages\/goods\/list/);
+assert.match(homeCoupons, /claimedCoupons/);
 assert.match(detail, /options\.promotionCode/);
 assert.match(detail, /state\.promotion\.miniProgramPath/);
 assert.match(detail, /takeCouponPromotion\(state\.promotionCode\)/);
@@ -46,7 +50,11 @@ assert.deepEqual(events, ['eligibility-change']);
 let standaloneReloads = 0;
 afterClaim({}, assert.fail, () => standaloneReloads++);
 assert.equal(standaloneReloads, 1);
-assert.equal((homeCoupons.match(/await refreshAfterClaim\(\)/g) || []).length, 2);
+const newcomerClaim = homeCoupons.slice(
+  homeCoupons.indexOf('async function claimNewcomer('),
+  homeCoupons.indexOf('// 立即领取优惠券'),
+);
+assert.equal((newcomerClaim.match(/await refreshAfterClaim\(\)/g) || []).length, 2);
 
 // A cached CouponCard must wait for tenant resolution before requesting templates.
 const tenantReady = { value: false };
@@ -55,6 +63,7 @@ const ordinaryCoupon = { id: 5, newcomerOnly: false };
 let templateReads = 0;
 const loadCouponTemplates = new Function(
   'tenantReady', 'couponList', 'CouponApi', 'getVisibleNewcomerCoupons',
+  'claimedCoupons', 'claimedSessionEpoch',
   `let latestRequest = 0;
   const newcomerCoupons = { value: [] };
   const templateIds = { value: [5] };
@@ -73,7 +82,7 @@ const loadCouponTemplates = new Function(
     templateReads++;
     return { code: 0, data: [ordinaryCoupon] };
   },
-}, async () => []);
+}, async () => [], new Map(), 1);
 await loadCouponTemplates();
 assert.equal(templateReads, 0, '缓存的普通券模板应等待租户解析完成');
 assert.deepEqual(couponList.value, []);
