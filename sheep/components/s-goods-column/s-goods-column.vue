@@ -74,10 +74,18 @@
               {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
             </text>
             <view
-              v-if="data.promotionPrice > 0 && data.promotionType === 6"
+              v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
               class="member-price-note"
             >
-              会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+              会员价
+              {{
+                priceUnit +
+                fen2yuan(
+                  data.promotionPrice > 0 && data.promotionType === 6
+                    ? data.promotionPrice
+                    : data.memberPrice,
+                )
+              }}
             </view>
           </template>
         </view>
@@ -158,10 +166,18 @@
               {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
             </text>
             <view
-              v-if="data.promotionPrice > 0 && data.promotionType === 6"
+              v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
               class="member-price-note"
             >
-              会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+              会员价
+              {{
+                priceUnit +
+                fen2yuan(
+                  data.promotionPrice > 0 && data.promotionType === 6
+                    ? data.promotionPrice
+                    : data.memberPrice,
+                )
+              }}
             </view>
           </template>
         </view>
@@ -324,10 +340,18 @@
                   {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
                 </text>
                 <view
-                  v-if="data.promotionPrice > 0 && data.promotionType === 6"
+                  v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
                   class="member-price-note"
                 >
-                  会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+                  会员价
+                  {{
+                    priceUnit +
+                    fen2yuan(
+                      data.promotionPrice > 0 && data.promotionType === 6
+                        ? data.promotionPrice
+                        : data.memberPrice,
+                    )
+                  }}
                 </view>
               </template>
             </view>
@@ -446,10 +470,18 @@
                   {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
                 </text>
                 <view
-                  v-if="data.promotionPrice > 0 && data.promotionType === 6"
+                  v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
                   class="member-price-note"
                 >
-                  会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+                  会员价
+                  {{
+                    priceUnit +
+                    fen2yuan(
+                      data.promotionPrice > 0 && data.promotionType === 6
+                        ? data.promotionPrice
+                        : data.memberPrice,
+                    )
+                  }}
                 </view>
               </template>
             </view>
@@ -557,10 +589,18 @@
                   {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
                 </text>
                 <view
-                  v-if="data.promotionPrice > 0 && data.promotionType === 6"
+                  v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
                   class="member-price-note"
                 >
-                  会员价 {{ priceUnit }}{{ fen2yuan(data.promotionPrice) }}
+                  会员价
+                  {{
+                    priceUnit +
+                    fen2yuan(
+                      data.promotionPrice > 0 && data.promotionType === 6
+                        ? data.promotionPrice
+                        : data.memberPrice,
+                    )
+                  }}
                 </view>
               </template>
             </view>

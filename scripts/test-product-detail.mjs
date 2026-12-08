@@ -23,6 +23,13 @@ assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
   label: '活动价',
   price: 4500,
 });
+selectedSku = { id: 6, price: 5200 };
+settlementSku = { id: 6, price: 5200, promotionPrice: 4300, promotionType: 6 };
+assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
+  label: '会员价',
+  price: 4300,
+  originalPrice: 5200,
+});
 selectedSku = { id: 5, price: 3900 };
 settlementSku = selectedSku;
 assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
@@ -42,13 +49,17 @@ assert.deepEqual(getPointExchangeStatus(99, 50, 2), {
 assert.equal(getPointExchangeStatus(100, 50, 2).canExchange, true);
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-const [goodsPage, pointPage, tabbar, selector, orderConfirm] = await Promise.all([
-  read('pages/goods/index.vue'),
-  read('pages/goods/point.vue'),
-  read('pages/goods/components/detail/detail-tabbar.vue'),
-  read('pages/goods/components/s-select-seckill-sku.vue'),
-  read('pages/order/confirm.vue'),
-]);
+const [goodsPage, pointPage, tabbar, selector, orderConfirm, goodsList, userPage, goodsColumn] =
+  await Promise.all([
+    read('pages/goods/index.vue'),
+    read('pages/goods/point.vue'),
+    read('pages/goods/components/detail/detail-tabbar.vue'),
+    read('pages/goods/components/s-select-seckill-sku.vue'),
+    read('pages/order/confirm.vue'),
+    read('pages/goods/list.vue'),
+    read('pages/index/user.vue'),
+    read('sheep/components/s-goods-column/s-goods-column.vue'),
+  ]);
 
 assert.doesNotMatch(goodsPage, /剩余库存 \{\{ remainingStock \}\}/);
 assert.match(goodsPage, /function onSkuChange\(e\)\s*\{\s*state\.selectedSku = e;\s*state\.settlementSku = e;/);
@@ -63,5 +74,9 @@ assert.match(selector, /pointShortfall/);
 assert.match(selector, /:disabled="isBuyDisabled"/);
 assert.match(orderConfirm, /addressState\.value\.addressInfo = state\.orderPayload\.addressInfo \|\| \{\}/);
 assert.match(orderConfirm, /addressId: addressState\.value\.addressInfo\.id/);
+assert.match(goodsList, /memberShop: state\.memberShop \|\| undefined/);
+assert.match(goodsList, /state\.memberShop = options\.memberShop === 'true'/);
+assert.match(userPage, /key: 'member-shop', title: '会员商城'/);
+assert.match(goodsColumn, /data\.memberPrice/);
 
 console.log('product detail checks passed');

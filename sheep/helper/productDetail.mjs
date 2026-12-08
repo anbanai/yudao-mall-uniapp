@@ -10,6 +10,13 @@ export function getRemainingStock(selectedSku, product) {
 export function getGoodsDisplayPrice(selectedSku, settlementSku, product) {
   const promotionPrice = Number(settlementSku?.promotionPrice);
   if (settlementSku?.id && promotionPrice > 0) {
+    if (settlementSku.promotionType === 6) {
+      return {
+        label: '会员价',
+        price: promotionPrice,
+        originalPrice: selectedSku?.price ?? product?.price,
+      };
+    }
     return { label: '活动价', price: promotionPrice };
   }
   return {

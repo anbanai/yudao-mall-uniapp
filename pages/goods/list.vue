@@ -149,6 +149,7 @@
     showFilter: false,
     iconStatus: false, // true - 单列布局；false - 双列布局
     keyword: '',
+    memberShop: false,
     categoryId: 0,
     tabList: [
       {
@@ -265,6 +266,7 @@
         sortAsc: state.currentOrder,
         categoryId: state.categoryId,
         keyword: state.keyword,
+        memberShop: state.memberShop || undefined,
       });
       if (generation !== requestGeneration) return;
       if (code !== 0) {
@@ -311,6 +313,8 @@
   onLoad((options) => {
     state.categoryId = options.categoryId;
     state.keyword = options.keyword;
+    state.memberShop = options.memberShop === 'true';
+    if (state.memberShop) uni.setNavigationBarTitle({ title: '会员商城' });
     getList();
   });
 

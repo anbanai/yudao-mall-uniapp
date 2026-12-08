@@ -71,6 +71,9 @@
               <view class="price-box ss-flex ss-col-bottom">
                 <view class="price-label">{{ displayPrice.label }}</view>
                 <view class="price-text">{{ fen2yuan(displayPrice.price) }}</view>
+                <view v-if="displayPrice.originalPrice" class="member-origin-price">
+                  日常价 {{ fen2yuan(displayPrice.originalPrice) }}
+                </view>
               </view>
             </view>
             <view class="discounts-box ss-flex ss-row-between ss-m-b-28">
@@ -593,6 +596,13 @@
           content: '￥';
           font-size: 30rpx;
         }
+      }
+      .member-origin-price {
+        margin-left: 16rpx;
+        padding-bottom: 5rpx;
+        color: #888;
+        font-size: 22rpx;
+        text-decoration: line-through;
       }
 
     }

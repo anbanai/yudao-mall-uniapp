@@ -135,6 +135,7 @@
     ? { backgroundImage: `url(${memberConfig.value.profileBackground})`, backgroundSize: 'cover', backgroundPosition: 'center' }
     : {});
   const defaultShortcuts = [
+    { key: 'member-shop', title: '会员商城', section: 'member', icon: '', path: '/pages/goods/list', visible: true },
     { key: 'points', title: '我的积分', section: 'member', icon: '', path: '/pages/user/wallet/score', visible: true },
     { key: 'benefits', title: '我的权益', section: 'member', icon: '', path: '/pages/user/benefits/index', visible: true },
     { key: 'coupon', title: '优惠券', section: 'member', icon: '', path: '/pages/coupon/list', visible: true },
@@ -209,6 +210,10 @@
   function openConfiguredShortcut(item) {
     if (item.key === 'benefits' && !userStore.isFormalLogin) {
       showAuthModal();
+      return;
+    }
+    if (item.key === 'member-shop') {
+      sheep.$router.go('/pages/goods/list', { memberShop: true });
       return;
     }
     if (item.path) {
