@@ -1,15 +1,35 @@
 <template>
-  <s-layout title="会员权益中心" :bgStyle="{ color: '#F7F8F3' }">
+  <s-layout title="会员中心" :bgStyle="{ color: '#FBF6E9' }">
     <view class="page">
-      <s-member-center :key="memberSession">
-        <view v-if="user.isFormalLogin" class="member-card-details">
-          <view class="member-card-actions">
-            <text v-if="state.overview">购物返积分 {{ multiplierText }} 倍</text>
-            <button class="ss-reset-button points-link" @tap="openPoints">积分明细 ›</button>
+      <view class="member-shell" :key="memberSession">
+        <view class="member-card" :style="memberCardStyle">
+          <view class="member-card-header">
+            <view class="member-profile">
+              <image v-if="displayAvatar" class="avatar" :src="assetUrl(displayAvatar)" mode="aspectFill" />
+              <view v-else class="avatar avatar-placeholder">{{ displayName.slice(0, 1) }}</view>
+              <view class="profile-copy">
+                <text class="member-name">{{ displayName }}</text>
+                <text class="member-validity">{{ levelExpireText }}</text>
+              </view>
+            </view>
+            <view class="member-rank">
+              <image v-if="state.overview?.levelIcon" class="level-badge" :src="assetUrl(state.overview.levelIcon)" mode="aspectFit" />
+              <text class="member-level">{{ state.overview?.levelName || '普通会员' }}</text>
+            </view>
           </view>
-          <text v-if="state.overview" class="card-note">
-            按确认收货后的商品实付金额计算，不含运费
-          </text>
+          <view class="member-benefit-summary">
+            <text>您已拥有</text>
+            <text class="member-benefit-count">{{ activeBenefitCount }}</text>
+            <text>项权益</text>
+          </view>
+          <view class="member-stats">
+            <text class="stat-label">会员积分</text>
+            <text class="stat-value">{{ state.overview?.point ?? 0 }}</text>
+          </view>
+          <view class="level-expire">
+            <uni-icons type="info" size="14" color="#ffffff" />
+            <text>{{ upgradeText }}</text>
+          </view>
         </view>
         <!-- #ifdef MP-WEIXIN -->
         <view class="asset-recovery">
@@ -29,6 +49,7 @@
           <button v-else-if="recoveryState.action === 'done' || state.overview?.youzanAssetsRecovered" @tap="openPoints">查看积分明细</button>
           <button
             v-else-if="recoveryState.action !== 'review' && (state.overview || !state.loading)"
+            class="recovery-button"
             open-type="getPhoneNumber"
             :disabled="recoveryState.busy"
             :loading="recoveryState.busy"
@@ -38,10 +59,10 @@
           </button>
           <button v-if="user.isFormalLogin && recoveryState.action && recoveryState.action !== 'done'"
             class="contact-button" @tap="showKefuModal({}, sheep.$router)">联系客服</button>
-          <text v-if="!recoveryState.message && !state.overview?.youzanAssetsRecovered" class="recovery-note">按本人微信授权手机号匹配，旧积分累加、等级取高</text>
+          <text v-if="!recoveryState.message && !state.overview?.youzanAssetsRecovered" class="recovery-note">按本人微信授权手机号匹配，旧积分累加，等级取高</text>
         </view>
         <!-- #endif -->
-      </s-member-center>
+      </view>
 
       <view v-if="state.loading" class="state">正在加载权益...</view>
       <view v-else-if="state.error" class="state">
@@ -49,29 +70,19 @@
         <button class="retry" @tap="load">重新加载</button>
       </view>
       <view v-else-if="state.overview">
-        <view class="section-head"><text class="section-title">我的权益</text><text class="section-note">当前等级</text></view>
-        <view class="view-tabs" role="tablist">
-          <button v-for="tab in tabs" :key="tab.key" class="view-tab" :class="{ active: state.view === tab.key }" @tap="switchView(tab.key)">{{ tab.name }}</button>
-        </view>
-        <view v-if="state.view === 'levels'" class="level-tabs">
-          <button v-for="level in state.overview.levels" :key="level.level" class="view-tab" :class="{ active: state.selectedLevel === level.level }" @tap="state.selectedLevel = level.level">V{{ level.level }}</button>
-        </view>
+        <view class="benefit-panel">
+        <view class="section-head"><text class="section-title">会员尊享以下权益</text></view>
         <view v-if="!visibleBenefits.length" class="empty">暂无权益</view>
-        <view v-else class="benefits">
-          <view v-for="item in visibleBenefits" :key="item.code" class="benefit-row">
-            <view class="benefit-icon">{{ iconText(item) }}</view>
-            <view class="benefit-main">
-              <view class="benefit-title"><text>{{ item.name }}</text></view>
-              <text class="benefit-desc">{{ item.description || '会员专属权益' }}</text>
+        <view v-else class="benefits-grid">
+          <view v-for="item in visibleBenefits" :key="item.code" class="benefit-item" :class="{ inactive: !item.active, clickable: canOpenBenefitPopup(item) }" @tap="openBenefitPopup(item)">
+            <view class="benefit-icon-frame" :class="{ 'has-icon': item.icon }">
+              <image v-if="item.icon" class="benefit-icon-image" :src="assetUrl(item.icon)" mode="aspectFit" />
+              <text v-else class="benefit-icon-fallback">{{ iconText(item) }}</text>
             </view>
+            <text class="benefit-name">{{ item.name }}</text>
           </view>
         </view>
-
-        <view v-if="state.view === 'levels' && selectedLevel" class="level-requirement">
-          {{ selectedLevel.name }} · 升级成长值 {{ selectedLevel.experience || 0 }}
         </view>
-        <view class="section-head"><text class="section-title">权益说明</text></view>
-        <view class="explain">折扣按会员等级生效。当前升级条件以成长值为准。</view>
       </view>
     </view>
     <!-- #ifdef MP-WEIXIN -->
@@ -86,11 +97,19 @@
       </view>
     </su-popup>
     <!-- #endif -->
+    <su-popup :show="!!popupBenefit" type="center" round="16" :showClose="true" @close="popupBenefit = null">
+      <image
+        v-if="popupBenefit?.popupImageUrl"
+        class="benefit-popup-image"
+        :src="assetUrl(popupBenefit.popupImageUrl)"
+        mode="widthFix"
+      />
+    </su-popup>
   </s-layout>
 </template>
 
 <script setup>
-  import { computed, reactive, watch } from 'vue';
+  import { computed, reactive, ref, watch } from 'vue';
   import { onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import BenefitApi from '@/sheep/api/member/benefit';
@@ -101,16 +120,40 @@
   import { showAuthModal, showKefuModal } from '@/sheep/hooks/useModal';
   // #endif
 
-  const tabs = [{ key: 'mine', name: '我的权益' }, { key: 'levels', name: '等级对比' }];
   const user = sheep.$store('user');
   const memberSession = computed(sessionEpoch);
-  const state = reactive({ loading: true, error: false, view: 'mine', selectedLevel: 1, overview: null });
+  const state = reactive({ loading: true, error: false, overview: null });
+  const popupBenefit = ref(null);
   let overviewRequestId = 0;
-  const selectedLevel = computed(() => state.overview?.levels.find((item) => item.level === state.selectedLevel));
-  const visibleBenefits = computed(() => (state.view === 'mine' ? state.overview?.benefits : selectedLevel.value?.benefits) || []);
-  const multiplierText = computed(() => {
-    const multiplier = (state.overview?.pointTradeGiveMultiplier ?? 1000) / 1000;
-    return Number.isInteger(multiplier) ? multiplier.toFixed(1) : String(multiplier);
+  const visibleBenefits = computed(() => state.overview?.benefits || []);
+  const activeBenefitCount = computed(() => visibleBenefits.value.filter((item) => item.active).length);
+  const displayName = computed(() => state.overview?.nickname || user.userInfo?.nickname || '会员');
+  const displayAvatar = computed(() => state.overview?.avatar || user.userInfo?.avatar || '');
+  const memberCardStyle = computed(() => {
+    const image = state.overview?.levelBackgroundUrl;
+    return image ? { backgroundImage: `url(${assetUrl(image)})` } : {};
+  });
+  const levelExpireText = computed(() => {
+    const value = state.overview?.levelExpireTime;
+    if (!value) return '会员等级有效期一年';
+    if (Array.isArray(value)) {
+      const [year, month, day] = value;
+      return `有效期至${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+    return `有效期至${String(value).slice(0, 10)}`;
+  });
+  const nextLevel = computed(() => {
+    const current = Number(state.overview?.level || 0);
+    return state.overview?.levels?.find((level) => Number(level.level) > current) || null;
+  });
+  const upgradeText = computed(() => {
+    if (!nextLevel.value) return '您已达到最高等级';
+    const threshold = Number(nextLevel.value.consumptionThreshold);
+    if (!Number.isFinite(threshold) || threshold <= 0) {
+      return `继续积累消费，即可升级为${nextLevel.value.name}`;
+    }
+    const amount = Number((threshold / 100).toFixed(2));
+    return `12个月内累计消费满 ¥${amount}，即可升级为${nextLevel.value.name}`;
   });
 
   // #ifdef MP-WEIXIN
@@ -119,7 +162,7 @@
     if (recoveryState.busy) return '正在核对旧资产…';
     if (recoveryState.action === 'noMatch') return '重新选择原会员手机号';
     if (recoveryState.action === 'retry') return '重新授权并核对结果';
-    return '授权微信手机号，恢复旧资产';
+    return '请授权微信手机号，恢复旧资产';
   });
   const loginForRecovery = () => showAuthModal('wechatLogin');
   const { recover, refreshOnly } = createRecovery(recoveryState, {
@@ -155,8 +198,12 @@
     if (item.code?.includes('QUARTER')) return '季';
     return '礼';
   }
+  function assetUrl(path) { return sheep.$url.cdn(path); }
+  function canOpenBenefitPopup(item) { return item?.popupEnabled === true && !!item.popupImageUrl; }
+  function openBenefitPopup(item) {
+    if (canOpenBenefitPopup(item)) popupBenefit.value = item;
+  }
   function openPoints() { uni.navigateTo({ url: '/pages/user/wallet/score' }); }
-  function switchView(view) { state.view = view; }
   async function loadOverview({ showLoading = false } = {}) {
     const owner = sessionEpoch();
     const requestId = ++overviewRequestId;
@@ -175,7 +222,6 @@
         Object.assign(recoveryState, { action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
       }
       // #endif
-      state.selectedLevel = state.overview.level || 1;
       state.error = false;
     } catch (error) {
       if (!isCurrent()) return;
@@ -197,17 +243,40 @@
 </script>
 
 <style lang="scss" scoped>
-  .page { padding: 28rpx 30rpx 60rpx; color: #17211b; }
-  .member-card-details { margin-top: 24rpx; font-size: 24rpx; }
-  .member-card-actions, .benefit-title { display: flex; align-items: center; justify-content: space-between; }
-  .points-link { margin-left: auto; color: #1f4a38; font-size: 24rpx; }
-  .card-note, .level-requirement { display: block; margin-top: 10rpx; color: #65756a; font-size: 21rpx; }
-  .section-head { display: flex; justify-content: space-between; align-items: baseline; margin: 44rpx 0 18rpx; }
-  .asset-recovery { margin-top: 24rpx; }
-  .asset-recovery button { background: #e2eee6; color: #1f4a38; font-size: 26rpx; }
-  .recovery-note, .recovery-message { display: block; margin-top: 12rpx; color: #65756a; font-size: 23rpx; line-height: 1.5; }
-  .recovery-message { margin-bottom: 16rpx; padding: 18rpx; background: #f2f6f2; border-radius: 8rpx; color: #25362c; font-size: 26rpx; }
-  .asset-recovery .contact-button { margin-top: 10rpx; background: white; }
+  .page { padding: 34rpx 25rpx 60rpx; color: #65482f; background-color: #fbf6e9; background-image: linear-gradient(115deg, rgba(237, 229, 187, .28) 0%, transparent 36%, rgba(255, 220, 199, .2) 64%, transparent 100%), linear-gradient(35deg, rgba(255, 255, 255, .34) 0%, transparent 46%, rgba(247, 227, 185, .24) 100%), linear-gradient(180deg, #f8f7e7 0%, #fff2df 52%, #faf6e9 100%); background-position: top center; }
+  .member-shell { display: block; padding: 18rpx; border: 2rpx solid rgba(255, 255, 255, .9); border-radius: 16rpx; background: rgba(255, 255, 255, .92); box-shadow: 0 10rpx 28rpx rgba(110, 83, 47, .06); }
+  .member-card { position: relative; box-sizing: border-box; min-height: 296rpx; padding: 28rpx 28rpx 20rpx; overflow: hidden; border-radius: 28rpx; background-color: #555a63; background-image: linear-gradient(120deg, #777d88, #42464f 52%, #777b84); background-position: center; background-size: cover; color: #fff; box-shadow: 0 8rpx 20rpx rgba(35, 37, 42, .14); }
+  .member-card::before { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(110deg, rgba(31, 34, 42, .16), rgba(255, 255, 255, .08)); content: ''; }
+  .member-card-header, .member-benefit-summary, .member-stats, .level-expire { position: relative; }
+  .member-card-header { display: flex; align-items: flex-start; justify-content: space-between; }
+  .member-profile { display: flex; min-width: 0; align-items: center; gap: 16rpx; }
+  .avatar { width: 56rpx; height: 56rpx; flex: 0 0 56rpx; border: 2rpx solid rgba(255, 255, 255, .9); border-radius: 50%; }
+  .avatar-placeholder { display: flex; align-items: center; justify-content: center; background: #8d603b; font-size: 28rpx; }
+  .profile-copy { display: flex; min-width: 0; flex-direction: column; gap: 4rpx; }
+  .member-name { overflow: hidden; max-width: 230rpx; font-size: 30rpx; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .member-validity { font-size: 18rpx; line-height: 1.35; opacity: .92; }
+  .member-rank { position: absolute; top: 0; right: 0; z-index: 1; display: flex; width: 180rpx; flex-direction: column; align-items: center; }
+  .level-badge { width: 180rpx; height: 180rpx; }
+  .member-level { margin-top: 4rpx; font-size: 32rpx; font-weight: 700; line-height: 1.3; text-align: center; }
+  .member-benefit-summary { display: flex; align-items: baseline; gap: 10rpx; margin-top: 10rpx; font-size: 30rpx; }
+  .member-benefit-count { color: #ffb650; font-size: 48rpx; font-weight: 700; line-height: 1; }
+  .member-stats { display: flex; align-items: baseline; gap: 12rpx; margin-top: 20rpx; }
+  .stat-label { font-size: 24rpx; font-weight: 600; }
+  .stat-value { color: #ffb650; font-size: 72rpx; font-weight: 700; line-height: 1; }
+  .level-expire { display: flex; align-items: center; gap: 8rpx; overflow: hidden; margin-top: 0; font-size: 18rpx; line-height: 1.35; opacity: .94; white-space: nowrap; }
+  .section-head { display: flex; justify-content: center; align-items: center; gap: 20rpx; margin: 12rpx 0 28rpx; }
+  .benefit-panel { margin-top: 32rpx; padding: 34rpx 34rpx 72rpx; border: 2rpx solid rgba(255, 255, 255, .95); border-radius: 18rpx; background: linear-gradient(180deg, #fff0dc, #fff 40%); box-shadow: 0 10rpx 28rpx rgba(110, 83, 47, .04); }
+  .section-head::before, .section-head::after { width: 58rpx; height: 10rpx; border-radius: 10rpx; background: linear-gradient(90deg, rgba(255, 190, 112, 0), #ffc078); box-shadow: 0 12rpx 10rpx rgba(255, 177, 89, .14); content: ''; }
+  .section-head::after { transform: scaleX(-1); }
+  .section-title { font-size: 36rpx; font-weight: 600; }
+  .asset-recovery { margin-top: 20rpx; }
+  .asset-recovery button { box-sizing: border-box; height: 78rpx; margin: 0; padding: 0 12rpx; border: 0; border-radius: 10rpx; background: #ff9b19; color: #fff; font-size: 30rpx; line-height: 78rpx; }
+  .asset-recovery button::after { border: 0; }
+  .asset-recovery .recovery-button { margin: 0 16rpx; box-shadow: 0 6rpx 14rpx rgba(232, 141, 22, .12); }
+  .recovery-note, .recovery-message { display: block; margin-top: 16rpx; color: #96928b; font-size: 22rpx; line-height: 1.5; text-align: center; }
+  .recovery-message { margin-bottom: 12rpx; padding: 0 16rpx; background: transparent; color: #96928b; font-size: 22rpx; text-align: center; }
+  .recovery-message .result-title { display: inline; margin-bottom: 0; color: inherit; font-size: inherit; font-weight: 400; }
+  .asset-recovery .contact-button { display: inline-block; width: auto; height: 44rpx; margin: 8rpx auto 0; padding: 0 12rpx; background: transparent; color: #65482f; font-size: 22rpx; line-height: 44rpx; }
   .result-dialog { box-sizing: border-box; width: 82vw; max-height: 75vh; overflow-y: auto; padding: 44rpx 36rpx 32rpx; color: #25362c; }
   .result-title { display: block; margin-bottom: 16rpx; font-size: 34rpx; font-weight: 700; }
   .result-dialog .result-title { font-size: 38rpx; color: #783e19; }
@@ -216,17 +285,15 @@
   .receipt-value { max-width: 65%; overflow-wrap: anywhere; text-align: right; font-weight: 600; }
   .result-detail { display: block; font-size: 28rpx; line-height: 1.6; }
   .result-confirm { margin-top: 30rpx; background: #20523c; color: #fff; font-size: 30rpx; }
-  .section-title { font-size: 32rpx; font-weight: 600; }
-  .section-note { color: #65756a; font-size: 22rpx; }
-  .benefit-row { display: flex; align-items: center; gap: 20rpx; padding: 24rpx 0; border-bottom: 1px solid #e5e9e3; }
-  .benefit-icon { width: 68rpx; height: 68rpx; border-radius: 50%; background: #e2eee6; color: #1f4a38; text-align: center; line-height: 68rpx; font-size: 28rpx; font-weight: 600; }
-  .benefit-main { flex: 1; min-width: 0; }
-  .benefit-title { justify-content: flex-start; gap: 12rpx; font-size: 28rpx; }
-  .benefit-desc { display: block; margin-top: 8rpx; color: #65756a; font-size: 22rpx; }
-  .empty, .state, .explain { padding: 50rpx 30rpx; text-align: center; color: #778279; font-size: 24rpx; }
-  .explain { padding: 24rpx 0; text-align: left; line-height: 1.7; }
-  .view-tabs, .level-tabs { display: flex; gap: 8rpx; margin: 8rpx 0 18rpx; }
-  .view-tab { flex: 1; margin: 0; padding: 0 8rpx; height: 64rpx; line-height: 64rpx; border: 0; border-radius: 4rpx; background: transparent; color: #65756a; font-size: 23rpx; }
-  .view-tab::after { border: 0; }
-  .view-tab.active { background: #e2eee6; color: #1f4a38; font-weight: 600; }
+  .benefits-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34rpx 10rpx; }
+  .benefit-item { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 12rpx; text-align: center; }
+  .benefit-icon-frame { display: flex; width: 104rpx; height: 104rpx; box-sizing: border-box; align-items: center; justify-content: center; border: 2rpx solid #896442; border-radius: 12rpx; }
+  .benefit-icon-frame.has-icon { border: 0; }
+  .benefit-icon-image { width: 88rpx; height: 88rpx; }
+  .benefit-icon-fallback { color: #896442; font-size: 48rpx; }
+  .benefit-name { width: 100%; overflow-wrap: anywhere; color: #765536; font-size: 24rpx; line-height: 1.35; }
+  .benefit-item.inactive { opacity: .45; filter: grayscale(1); }
+  .benefit-item.clickable { cursor: pointer; }
+  .benefit-popup-image { display: block; width: 78vw; max-height: 75vh; border-radius: 12rpx; }
+  .empty, .state { padding: 50rpx 30rpx; text-align: center; color: #778279; font-size: 24rpx; }
 </style>

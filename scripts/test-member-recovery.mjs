@@ -116,38 +116,32 @@ test('完整会员卡和恢复入口一同迁入会员权益中心', () => {
   const userPage = source('pages/index/user.vue');
   assert.doesNotMatch(userPage, /<s-member-center\b/);
   assert.match(userPage, /<s-block\b/);
-  const card = source('sheep/components/s-member-center/s-member-center.vue');
   const benefitsPage = source('pages/user/benefits/index.vue');
-  const memberCard = benefitsPage.match(/<s-member-center\b[^>]*>([\s\S]*?)<\/s-member-center>/)?.[1];
-  assert.ok(memberCard, '会员权益中心应挂载完整会员卡');
+  assert.match(benefitsPage, /<view class="member-card"/);
   const phoneButton = /open-type="getPhoneNumber"[^>]+@getphonenumber="recover"/;
-  assert.match(memberCard, phoneButton);
-  assert.match(memberCard, /旧积分累加、等级取高/);
-  assert.match(memberCard, /recoveryState\.message/);
-  assert.match(card, /好茶引力/);
-  assert.match(card, /可用积分/);
-  assert.match(card, /成长值/);
-  assert.match(card, /当前生效权益/);
-  assert.match(card, /<slot\s*\/>/);
+  assert.match(benefitsPage, phoneButton);
+  assert.match(benefitsPage, /旧积分累加，等级取高/);
+  assert.match(benefitsPage, /recoveryState\.message/);
+  assert.match(benefitsPage, /会员积分/);
+  assert.match(benefitsPage, /upgradeText/);
   assert.match(benefitsPage, /showAuthModal\('wechatLogin'\)/);
   assert.doesNotMatch(benefitsPage, /smsLogin|<input/);
 });
 
 test('权益概览加载失败时仍可使用恢复入口', () => {
   const template = source('pages/user/benefits/index.vue').split('</template>\n\n<script setup>')[0];
-  assert.match(
-    template,
-    /<s-member-center\b(?![^>]*v-(?:if|else))[^>]*>[\s\S]*?<view class="asset-recovery">[\s\S]*?<\/s-member-center>\s*<view v-if="state\.loading"/,
-    '恢复入口应独立于概览的加载和错误分支',
-  );
+  const recoveryIndex = template.indexOf('<view class="asset-recovery">');
+  const overviewIndex = template.indexOf('<view v-if="state.loading"');
+  assert.ok(recoveryIndex > template.indexOf('<view class="member-shell"'));
+  assert.ok(overviewIndex > recoveryIndex, '恢复入口应独立于概览的加载和错误分支');
 });
 
 function setupBenefits(user, getOverview, epoch = ref(1)) {
   const setup = source('pages/user/benefits/index.vue')
     .split('<script setup>')[1].split('</script>')[0].replace(/^\s*import .*$/gm, '');
   let showPage;
-  const page = runInNewContext(setup + '\n;({ state, recoveryState, multiplierText })', {
-    computed, reactive, watch, createRecovery,
+  const page = runInNewContext(setup + '\n;({ state, recoveryState, upgradeText, levelExpireText })', {
+    computed, reactive, ref: (value) => ({ value }), watch, createRecovery,
     sheep: { $store: () => user },
     UserApi: { recoverYouzanAssets() {} },
     BenefitApi: { getOverview },
@@ -192,12 +186,18 @@ test('概览重新确认需要核对时可再次授权', async () => {
   assert.equal(page.recoveryState.resultOpen, false);
 });
 
-test('倍率按千分比显示，保留有效小数和零倍率', () => {
+test('会员卡显示当前等级有效期和下一级消费门槛', () => {
   const page = setupBenefits({}, async () => ({}));
-  for (const [configured, display] of [[undefined, '1.0'], [0, '0.0'], [1250, '1.25'], [1, '0.001']]) {
-    page.state.overview = { pointTradeGiveMultiplier: configured };
-    assert.equal(page.multiplierText.value, display);
-  }
+  page.state.overview = {
+    level: 1,
+    levelExpireTime: '2027-12-31T23:59:59',
+    levels: [
+      { level: 1, name: '普通会员', consumptionThreshold: 0 },
+      { level: 2, name: '悦选会员', consumptionThreshold: 300000 },
+    ],
+  };
+  assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
+  assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥3000，即可升级为悦选会员');
 });
 
 test('重新显示权益页时刷新会员卡的积分、等级和成长值', async () => {

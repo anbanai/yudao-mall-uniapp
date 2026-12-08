@@ -291,8 +291,8 @@
 			"pages": [
 				{
 					"path": "benefits/index",
-					"style": { "navigationBarTitleText": "会员权益中心" },
-					"meta": { "auth": true, "formalAuth": true, "title": "会员权益中心", "group": "用户中心" }
+					"style": { "navigationBarTitleText": "会员中心" },
+					"meta": { "auth": true, "formalAuth": true, "title": "会员中心", "group": "用户中心" }
 				},
 				{
 					"path": "info",
