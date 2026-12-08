@@ -100,6 +100,7 @@
   const sideMenuTop = computed(() => `${Number(statusBarHeight + 180)}rpx`);
 
   let requestToken = 0;
+  let hasLoaded = false;
   let scrollSyncTimer;
   let scrollTargetTimer;
   let menuScrollTargetTimer;
@@ -257,6 +258,7 @@
       const response = await CategoryApi.getCategoryList();
       if (token !== requestToken || response?.code !== 0) {
         if (token === requestToken && response?.code !== 0) {
+          hasLoaded = false;
           state.categoryList = [];
           state.sections = {};
           state.activeMenu = 0;
@@ -269,6 +271,7 @@
       initMenuIndex(categories);
     } catch {
       if (token === requestToken) {
+        hasLoaded = false;
         state.categoryList = [];
         state.sections = {};
         state.activeMenu = 0;
@@ -286,6 +289,8 @@
   }
 
   onShow(() => {
+    if (hasLoaded) return;
+    hasLoaded = true;
     void getList();
   });
 
