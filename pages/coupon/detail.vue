@@ -254,6 +254,12 @@
         if (result?.msg) uni.showToast({ title: result.msg, icon: 'none' });
         return;
       }
+      if (!state.promotionCode && result.data?.reasonCode === 'CLAIMED') {
+        uni.showToast({ title: '领取成功', icon: 'success' });
+        state.newcomer = result.data;
+        state.coupon.canTake = false;
+        return;
+      }
       if (!state.promotionCode && state.newcomer?.templateId && !result.data?.canTake) {
         uni.showToast({ title: result.data?.reason || '暂不可领取', icon: 'none' });
         state.newcomer = result.data;

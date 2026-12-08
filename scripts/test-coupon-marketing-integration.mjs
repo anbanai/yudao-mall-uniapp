@@ -30,6 +30,8 @@ assert.match(homeCoupons, /claimedCoupons/);
 assert.match(detail, /options\.promotionCode/);
 assert.match(detail, /state\.promotion\.miniProgramPath/);
 assert.match(detail, /takeCouponPromotion\(state\.promotionCode\)/);
+assert.ok(detail.indexOf("reasonCode === 'CLAIMED'") < detail.indexOf('!result.data?.canTake'));
+assert.match(detail, /reasonCode === 'CLAIMED'[\s\S]*?title: '领取成功'/);
 assert.match(detail, /exchangeSkuId/);
 assert.match(detail, /couponIds: \[Number\(state\.couponId\)\]/);
 assert.match(orderApi, /couponIds\.map\(\(id\) => `couponIds=/);
