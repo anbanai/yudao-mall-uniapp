@@ -14,7 +14,16 @@ assert.equal(
   true,
   '用户中心应显示会员权益中心入口',
 );
-assert.match(userPage, /注册会员\s+尊享权益/, '会员卡主标题应与参考图一致');
+assert.match(
+  userPage,
+  /class="member-promo-title">\{\{ isFormalLogin \? '会员权益中心' : '注册会员 尊享权益' \}\}/,
+  '正式登录用户的会员入口标题应与查看权益的操作一致',
+);
+assert.match(
+  userPage,
+  /class="member-promo-description">\{\{\s*isFormalLogin \? '会员专属福利与权益' : '限时专属新人礼 \| 新人专属积分 \| 15项会员权益'\s*\}\}/,
+  '正式登录用户的会员入口不应继续显示新人专属文案',
+);
 assert.match(
   userPage,
   /限时专属新人礼 \| 新人专属积分 \| 15项会员权益/,

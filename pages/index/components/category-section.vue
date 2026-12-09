@@ -76,6 +76,7 @@
     overflow: hidden;
     width: 100%;
     height: 220rpx;
+    margin-bottom: 16rpx;
     border-radius: 20rpx;
     background: #f5f5f5;
   }

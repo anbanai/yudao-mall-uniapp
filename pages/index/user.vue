@@ -26,8 +26,10 @@
       @tap="openMembership"
     >
       <view class="member-promo-copy">
-        <text class="member-promo-title">注册会员 尊享权益</text>
-        <text class="member-promo-description">限时专属新人礼 | 新人专属积分 | 15项会员权益</text>
+        <text class="member-promo-title">{{ isFormalLogin ? '会员权益中心' : '注册会员 尊享权益' }}</text>
+        <text class="member-promo-description">{{
+          isFormalLogin ? '会员专属福利与权益' : '限时专属新人礼 | 新人专属积分 | 15项会员权益'
+        }}</text>
       </view>
       <view class="member-promo-action">
         <text>{{ isFormalLogin ? '查看权益' : '去注册' }}</text>

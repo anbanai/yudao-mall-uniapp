@@ -14,7 +14,7 @@
       </view>
 
       <view class="category-body ss-flex ss-col-top">
-        <view class="side-menu-wrap" :style="[{ top: sideMenuTop }]">
+        <view class="side-menu-wrap">
           <scroll-view
             scroll-y
             :scroll-into-view="state.menuScrollTarget"
@@ -96,9 +96,6 @@
   const { safeArea } = sheep.$platform.device;
   const pageHeight = computed(() => safeArea.height - 44 - 50 - 48);
   const lastCategoryId = computed(() => state.categoryList[state.categoryList.length - 1]?.id);
-  const statusBarHeight = sheep.$platform.device.statusBarHeight * 2;
-  const sideMenuTop = computed(() => `${Number(statusBarHeight + 180)}rpx`);
-
   let requestToken = 0;
   let hasLoaded = false;
   let scrollSyncTimer;
@@ -325,7 +322,8 @@
   }
 
   .side-menu-wrap {
-    position: fixed;
+    position: absolute;
+    top: 0;
     left: 0;
     width: 164rpx;
     height: 100%;

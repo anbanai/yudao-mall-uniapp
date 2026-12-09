@@ -34,15 +34,21 @@ assert.deepEqual(pendingShipment, {
 });
 
 const memberCenter = await readFile(resolve(projectRoot, 'pages/index/user.vue'), 'utf8');
-const shortcuts = runInNewContext(memberCenter.match(/const orderShortcuts = ([\s\S]*?);/)[1], {
+const shortcutsSource = memberCenter.match(/const defaultShortcuts = (\[[\s\S]*?\n  \];)/)[1]
+  .replace(/^const defaultShortcuts = /, '')
+  .replace(/;$/, '');
+const shortcuts = runInNewContext(shortcutsSource, {
   memberCenterAsset: (file) => file,
 });
-const orderGrid = memberCenter.match(/<view class="order-grid">([\s\S]*?)<view\s+v-for="item in accountShortcuts"/)[1];
-const render = compile(orderGrid, { isCustomElement: () => true });
+const orderPanelStart = memberCenter.indexOf('<view class="orders-panel">');
+const orderPanelEnd = memberCenter.indexOf('<view v-if="shortcutSections.app.length"', orderPanelStart);
+const orderPanel = memberCenter.slice(orderPanelStart, orderPanelEnd).trim();
+const render = compile(orderPanel, { isCustomElement: () => true });
+const orderShortcuts = shortcuts.filter((item) => item.section === 'order');
 const orderCount = { unpaidCount: 1, undeliveredCount: 7, deliveredCount: 3, uncommentedCount: 0, afterSaleCount: 4 };
 for (const isFormalLogin of [true, false]) {
   const html = await renderToString(createSSRApp({
-    setup: () => ({ orderShortcuts: shortcuts, userStore: { numData: { orderCount } }, isFormalLogin, openOrderShortcut() {} }),
+    setup: () => ({ orderShortcuts, userStore: { numData: { orderCount } }, isFormalLogin, openOrderShortcut() {} }),
     render,
   }));
   const badges = [...html.matchAll(/<uni-badge[^>]* text="(\d+)"/g)].map(([, count]) => Number(count));
