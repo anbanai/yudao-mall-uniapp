@@ -39,6 +39,13 @@
       :styles="styles"
       :refresh-key="refreshKey"
     />
+    <!-- 商品组件：会员商城 -->
+    <s-member-shop
+      v-if="type === 'MemberShop'"
+      :data="data"
+      :styles="styles"
+      :refresh-key="refreshKey"
+    />
     <!-- 商品组件：商品分类（兼容历史上使用 ProductGroup ID 的分类配置） -->
     <s-goods-category
       v-if="resolvedProductType === 'ProductCategory'"
