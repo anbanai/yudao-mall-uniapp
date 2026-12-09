@@ -11,7 +11,7 @@
       sharePage="home"
     >
       <template v-if="homeTemplateReady">
-        <template v-for="({ item, index }) in visibleComponents" :key="index">
+        <template v-for="(item, index) in homeComponents" :key="index">
           <s-coupon-block
             v-if="item.id === 'CouponCard' || item.id === 'NewcomerCoupon'"
             :data="item.property"
@@ -58,13 +58,8 @@
 </template>
 
 <script setup>
-  import { computed, ref, watch } from 'vue';
-  import { getVisibleNewcomerCoupons } from '@/sheep/helper/newcomerCoupons.mjs';
-  import GroupApi from '@/sheep/api/product/group';
-  import CouponApi from '@/sheep/api/promotion/coupon';
-  import { tenantReady } from '@/sheep/store/app';
+  import { computed, ref } from 'vue';
   import { sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
-  import { canShowHomeImage, getHomeImageTarget } from '@/sheep/helper/homeEntry.mjs';
   import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import $share from '@/sheep/platform/share';
@@ -82,43 +77,6 @@
   const productGroupRefreshKey = ref(0);
   const couponRefreshKey = ref(0);
   const groupEntryRefreshKey = computed(() => couponRefreshKey.value + sessionEpoch());
-  const allowedImages = ref({});
-  const entries = computed(() => homeComponents.value.map((item, index) => ({
-    item, index, target: getHomeImageTarget(item),
-  })));
-  const visibleComponents = computed(() => entries.value.filter(
-    ({ target, index }) => !target || allowedImages.value[index],
-  ));
-  watch([entries, tenantReady, sessionEpoch, couponRefreshKey], async (_, __, onCleanup) => {
-    let current = true;
-    onCleanup(() => { current = false; });
-    allowedImages.value = {};
-    if (!tenantReady.value) return;
-    await Promise.all(entries.value.filter(({ target }) => target).map(async ({ target, index }) => {
-      try {
-        const visible = await canShowHomeImage(target, {
-          coupons: CouponApi.getCouponTemplateListByIds,
-          groups: GroupApi.getGroupListByIds,
-          newcomer: async (id) => {
-            const epoch = sessionEpoch();
-            const visible = await getVisibleNewcomerCoupons([id], {
-              api: CouponApi,
-              hasToken: Boolean(uni.getStorageSync('token')),
-              weixin: sheep.$platform.name === 'WechatMiniProgram',
-              getCode: async () => (await uni.login({ provider: 'weixin' })).code,
-              current: () => current && sessionEpoch() === epoch,
-              epoch,
-              refreshKey: couponRefreshKey.value,
-            });
-            return visible.some((item) => item.canTake || item.reasonCode === 'LOGIN_REQUIRED');
-          },
-        });
-        if (current && visible) allowedImages.value[index] = true;
-      } catch (error) {
-        if (current) console.warn('[首页图片] 无法确认入口资格', error);
-      }
-    }));
-  }, { immediate: true });
   let hasShown = false;
   // 在此处拦截改变一下首页轮播图 此处先写死后期复活 放到启动函数里
   // (async function() {
