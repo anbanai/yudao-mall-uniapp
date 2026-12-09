@@ -17,20 +17,11 @@
             <view class="ss-flex">
               <view class="price-text">
                 {{
-                  fen2yuan(
-                    state.selectedSku.promotionPrice || (state.selectedSku.price ?? goodsInfo.price),
-                  )
+                  fen2yuan(displayPrice.price)
                 }}
-                <text v-if="state.selectedSku.promotionType > 0">
-                  <text class="iconBox" v-if="state.selectedSku.promotionType === 4">
-                    限时优惠
-                  </text>
-                  <text class="iconBox" v-else-if="state.selectedSku.promotionType === 6">
-                    会员价
-                  </text>
-                  <text class="origin-price-text">
-                    {{ fen2yuan(state.selectedSku.price) }}
-                  </text>
+                <text v-if="displayPrice.originalPrice">
+                  <text class="iconBox">{{ displayPrice.label }}</text>
+                  <text class="origin-price-text">{{ fen2yuan(displayPrice.originalPrice) }}</text>
                 </text>
               </view>
             </view>
@@ -101,6 +92,7 @@
     fen2yuan,
     getDefaultSku,
   } from '@/sheep/hooks/useGoods';
+  import { getGoodsDisplayPrice } from '@/sheep/helper/productDetail.mjs';
 
   const emits = defineEmits(['change', 'addCart', 'buy', 'close']);
   const props = defineProps({
@@ -112,6 +104,10 @@
       type: Boolean,
       default: false,
     },
+    member: {
+      type: Boolean,
+      default: false,
+    },
   });
 
   const state = reactive({
@@ -120,6 +116,9 @@
   });
 
   const skuList = computed(() => props.goodsInfo.skus || []);
+  const displayPrice = computed(() =>
+    getGoodsDisplayPrice(state.selectedSku, state.selectedSku, props.goodsInfo, props.member),
+  );
   const propertyList = computed(() => {
     if (props.goodsInfo.specType === false && skuList.value.length === 1) return [];
     const properties = convertProductPropertyList(skuList.value);
@@ -137,9 +136,13 @@
   });
 
   function matchesSelection(sku, exceptPropertyId) {
-    return Object.entries(state.currentPropertyArray).every(([propertyId, valueId]) =>
-      valueId === '' || propertyId === String(exceptPropertyId) ||
-      sku.properties?.some((item) => String(item.propertyId) === propertyId && item.valueId === valueId),
+    return Object.entries(state.currentPropertyArray).every(
+      ([propertyId, valueId]) =>
+        valueId === '' ||
+        propertyId === String(exceptPropertyId) ||
+        sku.properties?.some(
+          (item) => String(item.propertyId) === propertyId && item.valueId === valueId,
+        ),
     );
   }
 
@@ -194,8 +197,9 @@
     } else {
       state.currentPropertyArray[propertyId] = valueId;
     }
-    const complete = propertyList.value.every(({ id }) =>
-      state.currentPropertyArray[id] !== undefined && state.currentPropertyArray[id] !== '',
+    const complete = propertyList.value.every(
+      ({ id }) =>
+        state.currentPropertyArray[id] !== undefined && state.currentPropertyArray[id] !== '',
     );
     const sku = complete && skuList.value.find((item) => item.stock > 0 && matchesSelection(item));
     if (sku) {

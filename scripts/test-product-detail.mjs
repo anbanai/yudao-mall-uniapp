@@ -37,15 +37,28 @@ assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
   label: '正常价格',
   price: 3900,
 });
-assert.deepEqual(getGoodsPriceRange({ skus: [
-  { price: 4800, memberPrice: 4500, stock: 2 },
-  { price: 5200, memberPrice: 4900, stock: 1 },
-  { price: 6000, memberPrice: 5500, stock: 0 },
-] }), { min: 4800, max: 5200 });
-assert.deepEqual(getGoodsPriceRange({ skus: [
-  { price: 4800, memberPrice: 4500, stock: 2 },
-  { price: 5200, memberPrice: 4900, stock: 1 },
-] }, true), { min: 4500, max: 4900 });
+assert.deepEqual(
+  getGoodsPriceRange({
+    skus: [
+      { price: 4800, memberPrice: 4500, stock: 2 },
+      { price: 5200, memberPrice: 4900, stock: 1 },
+      { price: 6000, memberPrice: 5500, stock: 0 },
+    ],
+  }),
+  { min: 4800, max: 5200 },
+);
+assert.deepEqual(
+  getGoodsPriceRange(
+    {
+      skus: [
+        { price: 4800, memberPrice: 4500, stock: 2 },
+        { price: 5200, memberPrice: 4900, stock: 1 },
+      ],
+    },
+    true,
+  ),
+  { min: 4500, max: 4900 },
+);
 assert.equal(getRedeemedCount({ totalStock: 20, stock: 7 }), 13);
 assert.equal(getRedeemedCount({ totalStock: 4, stock: 8 }), 0);
 assert.equal(getPreSaleLabel({ isPreSale: true, deliveryDays: 5 }), '预售 · 付款后5天发货');
@@ -72,7 +85,10 @@ const [goodsPage, pointPage, tabbar, selector, orderConfirm, goodsList, userPage
   ]);
 
 assert.doesNotMatch(goodsPage, /剩余库存 \{\{ remainingStock \}\}/);
-assert.match(goodsPage, /function onSkuChange\(e\)\s*\{\s*state\.selectedSku = e;\s*state\.settlementSku = e;/);
+assert.match(
+  goodsPage,
+  /function onSkuChange\(e\)\s*\{\s*state\.selectedSku = e;\s*state\.settlementSku = e;/,
+);
 assert.match(goodsPage, /AddressApi\.getAddressList\(\)/);
 assert.match(goodsPage, /addressInfo: state\.deliveryAddress/);
 assert.match(pointPage, /已兑换 \{\{ redeemedCount \}\}/);
@@ -82,7 +98,10 @@ assert.match(tabbar, /cicon-home-o/);
 assert.match(tabbar, /cicon-cart-o/);
 assert.match(selector, /pointShortfall/);
 assert.match(selector, /:disabled="isBuyDisabled"/);
-assert.match(orderConfirm, /addressState\.value\.addressInfo = state\.orderPayload\.addressInfo \|\| \{\}/);
+assert.match(
+  orderConfirm,
+  /addressState\.value\.addressInfo = state\.orderPayload\.addressInfo \|\| \{\}/,
+);
 assert.match(orderConfirm, /addressId: addressState\.value\.addressInfo\.id/);
 assert.match(goodsList, /memberShop: state\.memberShop \|\| undefined/);
 assert.match(goodsList, /state\.memberShop = options\.memberShop === 'true'/);

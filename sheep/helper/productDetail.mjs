@@ -16,9 +16,7 @@ export function getGoodsDisplayPrice(selectedSku, settlementSku, product, member
       : { label: '活动价', price: promotionPrice };
   }
   const price = selectedSku?.price ?? product?.price;
-  const memberPrice = member
-    ? Number(selectedSku?.memberPrice ?? settlementSku?.memberPrice)
-    : 0;
+  const memberPrice = member ? Number(selectedSku?.memberPrice ?? settlementSku?.memberPrice) : 0;
   if (memberPrice > 0 && memberPrice < Number(price)) {
     return { label: '会员价', price: memberPrice, originalPrice: price };
   }
