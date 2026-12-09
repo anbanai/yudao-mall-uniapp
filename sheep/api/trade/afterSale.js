@@ -72,6 +72,7 @@ const AfterSaleApi = {
       url: `/trade/after-sale/${id}/return-shipment/create`,
       method: 'POST',
       data,
+      custom: { showError: false },
     });
   },
   // 查询上门取件单

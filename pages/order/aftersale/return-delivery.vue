@@ -20,7 +20,7 @@
           >运单号：{{ state.shipment.waybillNo }}</view
         >
         <view class="shipment-row" v-if="state.shipment.appointmentTime"
-          >预约时间：{{ state.shipment.appointmentTime }}</view
+          >预约时间：{{ dayjs(state.shipment.appointmentTime).format('YYYY-MM-DD HH:mm') }}</view
         >
         <view class="shipment-row"
           >费用承担：{{ feePayerText(state.shipment.feePayer)
@@ -180,6 +180,7 @@
 <script setup>
   import { onLoad, onUnload } from '@dcloudio/uni-app';
   import { computed, reactive } from 'vue';
+  import dayjs from 'dayjs';
   import sheep from '@/sheep';
   import AfterSaleApi from '@/sheep/api/trade/afterSale';
   import DeliveryApi from '@/sheep/api/trade/delivery';
@@ -202,7 +203,7 @@
     contactMobile: '',
     appointmentDate: '',
     appointmentTime: '',
-    minDate: new Date().toISOString().slice(0, 10),
+    minDate: dayjs().format('YYYY-MM-DD'),
     submitting: false,
     showManual: false,
     requestNo: '',
@@ -317,8 +318,9 @@
         }
         state.weight = String(state.preview.defaultWeight || state.preview.packageWeight || 1);
         if (state.preview.appointmentTime) {
-          state.appointmentDate = String(state.preview.appointmentTime).slice(0, 10);
-          state.appointmentTime = String(state.preview.appointmentTime).slice(11, 16);
+          const appointment = dayjs(state.preview.appointmentTime);
+          state.appointmentDate = appointment.format('YYYY-MM-DD');
+          state.appointmentTime = appointment.format('HH:mm');
         }
       }
     } catch {
@@ -358,6 +360,7 @@
   }
 
   async function createShipment() {
+    if (state.submitting) return;
     if (!selectedAddress.value.id) {
       sheep.$helper.toast('请选择取件地址');
       return;
@@ -374,6 +377,11 @@
       sheep.$helper.toast('请选择预约取件时间');
       return;
     }
+    const appointment = dayjs(`${state.appointmentDate}T${state.appointmentTime}:00`);
+    if (!appointment.isValid() || appointment.valueOf() <= Date.now()) {
+      sheep.$helper.toast('请选择晚于当前时间的取件时间');
+      return;
+    }
     state.submitting = true;
     if (!state.requestNo) {
       state.requestNo = `mini-${state.id}-${Date.now()}`;
@@ -381,7 +389,7 @@
     }
     const address = selectedAddress.value;
     try {
-      const { code, data } = await AfterSaleApi.createReturnShipment(state.id, {
+      const response = await AfterSaleApi.createReturnShipment(state.id, {
         requestNo: state.requestNo,
         addressId: address.id,
         contactName: state.contactName,
@@ -391,33 +399,43 @@
         districtName: address.districtName,
         detailAddress: address.detailAddress || address.address,
         packageWeight: Number(state.weight),
-        appointmentTime: `${state.appointmentDate}T${state.appointmentTime}:00`,
+        appointmentTime: appointment.valueOf(),
       });
-      if (code !== 0) {
+      const { code, data, msg } = response || {};
+      if (code != null && code !== 0) {
         state.showManual = true;
         state.requestNo = '';
         uni.removeStorageSync(`return-shipment-request-${state.id}`);
-        sheep.$helper.toast('上门取件创建失败，请填写其他物流单号');
+        sheep.$helper.toast(msg || '预约失败，请稍后重试');
         return;
       }
-      state.shipment = data || {};
+      if (!data?.status) {
+        sheep.$helper.toast('预约结果待确认，请查看取件状态');
+        await refreshShipment();
+        return;
+      }
+      state.shipment = data;
       if (state.shipment.status === 'CREATE_FAILED') {
         state.showManual = true;
         state.requestNo = '';
         uni.removeStorageSync(`return-shipment-request-${state.id}`);
-        sheep.$helper.toast('上门取件创建失败，请填写其他物流单号');
+        sheep.$helper.toast(state.shipment.errorMessage || '顺丰取件单创建失败，请稍后重试');
         return;
       }
-      if (state.shipment.status === 'UNKNOWN') {
+      if (['CREATING', 'UNKNOWN'].includes(state.shipment.status)) {
         sheep.$helper.toast('正在确认取件结果，请稍后查看状态');
         return;
       }
       state.requestNo = '';
       uni.removeStorageSync(`return-shipment-request-${state.id}`);
-      uni.showToast({ title: '预约成功' });
-    } catch (error) {
-      state.showManual = true;
-      sheep.$helper.toast('上门取件创建失败，请填写其他物流单号');
+      if (state.shipment.status === 'PICKUP_PENDING') {
+        uni.showToast({ title: '预约成功' });
+      } else {
+        sheep.$helper.toast(statusText(state.shipment.status));
+      }
+    } catch {
+      sheep.$helper.toast('预约结果待确认，请查看取件状态');
+      await refreshShipment();
     } finally {
       state.submitting = false;
     }
