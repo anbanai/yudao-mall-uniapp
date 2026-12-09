@@ -68,7 +68,6 @@
           <view class="title-card detail-card ss-p-y-24 ss-p-x-20">
             <view class="price-line ss-flex ss-row-between ss-col-center">
               <view class="price-range">¥{{ priceRangeText }}</view>
-              <view class="stock-summary">剩余{{ remainingStock }}</view>
             </view>
             <view v-if="memberPriceRangeText" class="member-price-line">
               <text class="member-price-badge">会员价</text>
@@ -280,12 +279,6 @@
   const preSaleLabel = computed(() => getPreSaleLabel(state.goodsInfo));
   const displayPrice = computed(() =>
     getGoodsDisplayPrice(state.selectedSku, state.settlementSku, state.goodsInfo, isLogin.value),
-  );
-  const remainingStock = computed(() =>
-    Math.max(
-      0,
-      Number(state.selectedSku?.id ? state.selectedSku.stock : state.goodsInfo?.stock || 0),
-    ),
   );
   const priceRange = computed(() => getGoodsPriceRange(state.goodsInfo));
   const memberPriceRange = computed(() =>
@@ -638,11 +631,6 @@
       font-size: 36rpx;
       font-weight: 700;
       line-height: 44rpx;
-    }
-
-    .stock-summary {
-      color: #999;
-      font-size: 24rpx;
     }
 
     .member-price-line {

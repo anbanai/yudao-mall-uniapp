@@ -116,7 +116,11 @@ const [
   read('pages/goods/components/s-select-sku.vue'),
 ]);
 
-assert.match(goodsPage, /stock-summary">剩余\{\{ remainingStock \}\}/);
+const goodsTemplate = goodsPage.split('</template>')[0];
+const cardTemplate = goodsColumn.split('<script')[0];
+assert.doesNotMatch(goodsTemplate, /stock-summary|已售(?!罄)|剩余库存|剩余\s*\{\{/);
+assert.doesNotMatch(cardTemplate, /formatSales\(|formatStock\(|data\.(?:salesCount|stock)\b/);
+assert.match(goodsList, /sort: 'salesCount'/);
 assert.match(goodsPage, /<s-select-sku[\s\S]*?:member="isLogin"/);
 assert.match(
   skuSelector,
