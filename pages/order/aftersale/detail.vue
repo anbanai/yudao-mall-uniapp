@@ -149,7 +149,7 @@
         <button
           class="ss-reset-button btn"
           v-if="state.info.buttons?.includes('delivery')"
-          @tap="sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.info.id })"
+          @tap="sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.info.id, mode: 'manual' })"
         >
           填写其他物流
         </button>

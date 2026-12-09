@@ -6,6 +6,8 @@
         <text class="shipment-row" selectable>{{ state.returnRecipient.name }} {{ state.returnRecipient.phone }}</text>
         <view class="shipment-row"><text selectable>{{ state.returnRecipient.address }}</text></view>
       </view>
+      <view v-if="state.waitingForReturn && !state.returnRecipient" class="shipment-row">请联系客服确认退货地址后再寄出。</view>
+      <button v-if="state.shipmentReadFailed" @tap="refreshShipment">重新查询取件状态</button>
       <view v-if="state.shipment && state.shipment.status" class="shipment-card borRadius14">
         <view class="shipment-title ss-flex ss-row-between">
           <text>上门取件</text>
@@ -33,9 +35,7 @@
       </view>
 
       <view
-        v-if="
-          !state.shipment || !state.shipment.status || state.shipment.status === 'CREATE_FAILED'
-        "
+        v-if="canArrangeReturn"
         class="list borRadius14"
       >
         <view class="pickup-hint">顺丰上门取件，填写信息后即可预约</view>
@@ -118,7 +118,7 @@
       </view>
 
       <view
-        v-if="state.showManual || (state.shipment && state.shipment.status === 'CREATE_FAILED')"
+        v-if="canArrangeReturn && (state.showManual || state.shipment?.status === 'CREATE_FAILED')"
         class="list borRadius14 manual-list"
       >
         <view class="manual-title">人工寄回</view>
@@ -194,6 +194,9 @@
     preview: null,
     returnRecipient: null,
     shipment: null,
+    shipmentLoaded: false,
+    shipmentReadFailed: false,
+    waitingForReturn: false,
     weight: '1',
     contactName: '',
     contactMobile: '',
@@ -206,8 +209,12 @@
   });
 
   const selectedAddress = computed(() => state.addresses[state.addressIndex] || {});
+  const canArrangeReturn = computed(() =>
+    state.waitingForReturn && state.shipmentLoaded &&
+    (!state.shipment || ['CREATE_FAILED', 'CANCELLED'].includes(state.shipment.status)),
+  );
   const canCancelShipment = computed(() =>
-    ['CREATING', 'PICKUP_PENDING'].includes(state.shipment?.status),
+    state.shipmentLoaded && ['CREATING', 'PICKUP_PENDING'].includes(state.shipment?.status),
   );
 
   function fen2yuan(value) {
@@ -224,6 +231,7 @@
         IN_TRANSIT: '运输中',
         DELIVERED: '已签收',
         CREATE_FAILED: '创建失败',
+        CANCEL_REQUESTED: '取消中',
         CANCELLED: '已取消',
         EXCEPTION: '异常',
       }[status] ||
@@ -251,9 +259,14 @@
   }
 
   async function subRefund(e) {
-    let data = {
+    const express = state.expresses[state.expressIndex];
+    if (!express) {
+      sheep.$helper.toast('请先选择物流公司');
+      return;
+    }
+    const data = {
       id: state.id,
-      logisticsId: state.expresses[state.expressIndex].id,
+      logisticsId: express.id,
       logisticsNo: e.detail.value.logisticsNo,
     };
     const { code } = await AfterSaleApi.deliveryAfterSale(data);
@@ -311,12 +324,27 @@
     } catch {
       state.preview = null;
     }
+  }
+
+  async function refreshShipment() {
+    state.shipmentLoaded = false;
+    state.shipmentReadFailed = false;
     try {
       const shipmentRes = await AfterSaleApi.getReturnShipment(state.id);
-      if (shipmentRes.code === 0) state.shipment = shipmentRes.data;
+      if (shipmentRes.code === 0) {
+        state.shipment = shipmentRes.data;
+        state.shipmentLoaded = true;
+        if (['CANCELLED', 'CREATE_FAILED'].includes(state.shipment?.status)) {
+          state.requestNo = '';
+          uni.removeStorageSync(`return-shipment-request-${state.id}`);
+        }
+        return;
+      }
     } catch {
-      state.shipment = null;
+      // The status may still be pending at the carrier.
     }
+    state.shipmentReadFailed = true;
+    sheep.$helper.toast('取件状态读取失败，请重试');
   }
 
   function bindAddressChange(e) {
@@ -400,8 +428,13 @@
     if (!result.confirm) return;
     const { code } = await AfterSaleApi.cancelReturnShipment(state.id);
     if (code === 0) {
-      state.shipment = { ...state.shipment, status: 'CANCELLED' };
-      uni.showToast({ title: '已取消' });
+      await refreshShipment();
+      if (!state.shipmentLoaded) return;
+      if (state.shipment?.status === 'CANCELLED') {
+        uni.showToast({ title: '已取消' });
+      } else {
+        sheep.$helper.toast('取件取消结果待确认');
+      }
     }
   }
 
@@ -442,12 +475,17 @@
       return;
     }
     state.id = options.id;
+    state.showManual = options.mode === 'manual';
     state.requestNo = uni.getStorageSync(`return-shipment-request-${state.id}`) || '';
     // 获得快递物流列表
     getExpressList();
     AfterSaleApi.getAfterSale(state.id).then(({ code, data }) => {
-      if (code === 0) state.returnRecipient = data?.returnRecipient;
+      if (code === 0 && data) {
+        state.returnRecipient = data.returnRecipient;
+        state.waitingForReturn = data.way === 20 && data.status === 20;
+      }
     });
+    refreshShipment();
     loadPickup();
     uni.$on('SELECT_ADDRESS', onAddressSelected);
   });
