@@ -75,8 +75,7 @@
 
 <style lang="scss" scoped>
   .img-box {
-    width: 610rpx;
-    // height: 800rpx;
+    width: 560rpx;
   }
   .modal-img {
     width: 100%;
