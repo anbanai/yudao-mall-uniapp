@@ -23,7 +23,8 @@
         </view>
       </view>
       <!-- 中 -->
-      <view class="detail-tab-card ss-flex-1" :style="[{ opacity: state.tabOpacityVal }]">
+      <view v-if="compact" class="compact-title ss-flex-1">{{ title }}</view>
+      <view v-else class="detail-tab-card ss-flex-1" :style="[{ opacity: state.tabOpacityVal }]">
         <view class="tab-box ss-flex ss-col-center ss-row-around">
           <view
             class="tab-item ss-flex-1 ss-flex ss-row-center ss-col-center"
@@ -81,6 +82,10 @@
     ],
   });
   const emits = defineEmits(['clickLeft']);
+  defineProps({
+    compact: { type: Boolean, default: false },
+    title: { type: String, default: '' },
+  });
   const hasHistory = sheep.$router.hasHistory();
 
   function onClickLeft() {
@@ -258,5 +263,15 @@
         z-index: 12;
       }
     }
+  }
+  .compact-title {
+    overflow: hidden;
+    padding: 0 18rpx;
+    color: #222;
+    font-size: 28rpx;
+    font-weight: 600;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

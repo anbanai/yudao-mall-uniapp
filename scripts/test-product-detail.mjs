@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   getGoodsDisplayPrice,
+  getGoodsPriceRange,
   getPointExchangeStatus,
   getPreSaleLabel,
   getRedeemedCount,
@@ -36,6 +37,15 @@ assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
   label: '正常价格',
   price: 3900,
 });
+assert.deepEqual(getGoodsPriceRange({ skus: [
+  { price: 4800, memberPrice: 4500, stock: 2 },
+  { price: 5200, memberPrice: 4900, stock: 1 },
+  { price: 6000, memberPrice: 5500, stock: 0 },
+] }), { min: 4800, max: 5200 });
+assert.deepEqual(getGoodsPriceRange({ skus: [
+  { price: 4800, memberPrice: 4500, stock: 2 },
+  { price: 5200, memberPrice: 4900, stock: 1 },
+] }, true), { min: 4500, max: 4900 });
 assert.equal(getRedeemedCount({ totalStock: 20, stock: 7 }), 13);
 assert.equal(getRedeemedCount({ totalStock: 4, stock: 8 }), 0);
 assert.equal(getPreSaleLabel({ isPreSale: true, deliveryDays: 5 }), '预售 · 付款后5天发货');

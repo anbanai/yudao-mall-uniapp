@@ -2,7 +2,7 @@
   <view>
     <s-layout :onShareAppMessage="shareInfo" navbar="goods">
       <!-- 标题栏 -->
-      <detailNavbar />
+      <detailNavbar compact :title="state.goodsInfo?.name || ''" />
 
       <!-- 骨架屏 -->
       <detailSkeleton v-if="state.skeletonLoading" />
@@ -22,10 +22,10 @@
             class="ss-m-b-14"
             isPreview
             :list="formatGoodsSwiper(state.goodsInfo.sliderPicUrls)"
-            otStyle="tag"
-            imageMode="aspectFit"
+            dotStyle="tag"
+            imageMode="aspectFill"
             dotCur="bg-mask-40"
-            :height="560"
+            :aspectRatio="1"
           />
           <!-- 限时折扣/会员价的优惠信息 -->
           <view
@@ -65,16 +65,14 @@
             </view>
           </view>
           <!-- 价格+标题 -->
-          <view class="title-card detail-card ss-p-y-30 ss-p-x-20">
-            <!-- 统一展示当前实际购买价格 -->
-            <view class="ss-flex ss-row-between ss-col-center ss-m-b-26">
-              <view class="price-box ss-flex ss-col-bottom">
-                <view class="price-label">{{ displayPrice.label }}</view>
-                <view class="price-text">{{ fen2yuan(displayPrice.price) }}</view>
-                <view v-if="displayPrice.originalPrice" class="member-origin-price">
-                  日常价 {{ fen2yuan(displayPrice.originalPrice) }}
-                </view>
-              </view>
+          <view class="title-card detail-card ss-p-y-24 ss-p-x-20">
+            <view class="price-line ss-flex ss-row-between ss-col-center">
+              <view class="price-range">¥{{ priceRangeText }}</view>
+              <view class="stock-summary">剩余{{ remainingStock }}</view>
+            </view>
+            <view v-if="memberPriceRangeText" class="member-price-line">
+              <text class="member-price-badge">会员价</text>
+              <text class="member-price">¥{{ memberPriceRangeText }}</text>
             </view>
             <view class="discounts-box ss-flex ss-row-between ss-m-b-28">
               <!-- 查看优惠劵的描述 -->
@@ -121,8 +119,9 @@
               <view class="title-text ss-flex-1 ss-line-2 ss-m-b-6">{{ state.goodsInfo.name }}</view>
               <detail-share-button />
             </view>
-            <view v-if="state.goodsInfo.brandName" class="ss-m-y-16">品牌：{{ state.goodsInfo.brandName }}</view>
             <view class="subtitle-text ss-line-1">{{ state.goodsInfo.introduction }}</view>
+            <view v-if="supplierName" class="supplier-line">供应商：{{ supplierName }}</view>
+            <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}</view>
           </view>
 
           <view class="detail-info-card detail-card ss-flex-col">
@@ -240,7 +239,7 @@
   import AddressApi from '@/sheep/api/member/address';
   import { createDeliveryAddressLoader } from '@/sheep/helper/deliveryAddress.mjs';
   import { isCurrentSession, sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
-  import { getGoodsDisplayPrice, getPreSaleLabel } from '@/sheep/helper/productDetail.mjs';
+  import { getGoodsDisplayPrice, getGoodsPriceRange, getPreSaleLabel } from '@/sheep/helper/productDetail.mjs';
   import { showAuthModal } from '@/sheep/hooks/useModal';
 
   onPageScroll(() => {});
@@ -274,6 +273,27 @@
   const displayPrice = computed(() =>
     getGoodsDisplayPrice(state.selectedSku, state.settlementSku, state.goodsInfo),
   );
+  const remainingStock = computed(() => Math.max(0, Number(state.selectedSku?.id ? state.selectedSku.stock : state.goodsInfo?.stock || 0)));
+  const priceRange = computed(() => getGoodsPriceRange(state.goodsInfo));
+  const memberPriceRange = computed(() => getGoodsPriceRange(state.goodsInfo, true));
+  const priceRangeText = computed(() => {
+    if (displayPrice.value?.price && state.selectedSku?.id) return fen2yuan(displayPrice.value.price);
+    if (!priceRange.value) return '0';
+    return priceRange.value.min === priceRange.value.max
+      ? fen2yuan(priceRange.value.min)
+      : `${fen2yuan(priceRange.value.min)}-${fen2yuan(priceRange.value.max)}`;
+  });
+  const memberPriceRangeText = computed(() => {
+    if (!memberPriceRange.value) return '';
+    return memberPriceRange.value.min === memberPriceRange.value.max
+      ? fen2yuan(memberPriceRange.value.min)
+      : `${fen2yuan(memberPriceRange.value.min)}起`;
+  });
+  const supplierName = computed(() => state.goodsInfo?.merchantName || state.goodsInfo?.supplierName || '');
+  const goodsRatingText = computed(() => {
+    const value = Number(state.goodsInfo?.goodCommentRate);
+    return Number.isFinite(value) && value > 0 ? `${value}%` : '';
+  });
 
   // 规格变更
   function onSkuChange(e) {
@@ -575,6 +595,45 @@
 
   // 价格标题卡片
   .title-card {
+    .price-line {
+      margin-bottom: 12rpx;
+    }
+
+    .price-range {
+      color: #222;
+      font-family: OPPOSANS;
+      font-size: 36rpx;
+      font-weight: 700;
+      line-height: 44rpx;
+    }
+
+    .stock-summary {
+      color: #999;
+      font-size: 24rpx;
+    }
+
+    .member-price-line {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16rpx;
+    }
+
+    .member-price-badge {
+      padding: 3rpx 12rpx;
+      border-radius: 4rpx;
+      background: #ff3b30;
+      color: #fff;
+      font-size: 22rpx;
+      line-height: 30rpx;
+    }
+
+    .member-price {
+      margin-left: 10rpx;
+      color: #ff3b30;
+      font-size: 30rpx;
+      font-weight: 700;
+    }
+
     .price-box {
       align-items: baseline;
 
@@ -655,6 +714,23 @@
       font-weight: 400;
       color: $dark-9;
       line-height: 42rpx;
+    }
+
+    .supplier-line {
+      margin-top: 8rpx;
+      color: #666;
+      font-size: 22rpx;
+      line-height: 34rpx;
+    }
+
+    .goods-rating {
+      display: inline-flex;
+      margin-top: 12rpx;
+      padding: 2rpx 8rpx;
+      border: 1rpx solid #d8d8d8;
+      color: #999;
+      font-size: 22rpx;
+      line-height: 28rpx;
     }
   }
 

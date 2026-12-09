@@ -7,22 +7,31 @@ export function getRemainingStock(selectedSku, product) {
   return toCount(selectedSku?.id ? selectedSku.stock : product?.stock);
 }
 
-export function getGoodsDisplayPrice(selectedSku, settlementSku, product) {
+export function getGoodsDisplayPrice(selectedSku, settlementSku, product, member = true) {
   const promotionPrice = Number(settlementSku?.promotionPrice);
   if (settlementSku?.id && promotionPrice > 0) {
-    if (settlementSku.promotionType === 6) {
-      return {
-        label: '会员价',
-        price: promotionPrice,
-        originalPrice: selectedSku?.price ?? product?.price,
-      };
-    }
-    return { label: '活动价', price: promotionPrice };
+    const originalPrice = selectedSku?.price ?? product?.price;
+    return settlementSku.promotionType === 6
+      ? { label: '会员价', price: promotionPrice, originalPrice }
+      : { label: '活动价', price: promotionPrice };
   }
-  return {
-    label: '正常价格',
-    price: selectedSku?.price ?? product?.price,
-  };
+  const price = selectedSku?.price ?? product?.price;
+  const memberPrice = member
+    ? Number(selectedSku?.memberPrice ?? settlementSku?.memberPrice)
+    : 0;
+  if (memberPrice > 0 && memberPrice < Number(price)) {
+    return { label: '会员价', price: memberPrice, originalPrice: price };
+  }
+  return { label: '正常价格', price };
+}
+
+export function getGoodsPriceRange(product, member = false) {
+  const skus = (product?.skus || []).filter((sku) => Number(sku.stock) > 0);
+  const prices = skus
+    .map((sku) => Number(member ? sku.memberPrice : sku.price))
+    .filter((price) => Number.isFinite(price) && price > 0);
+  if (!prices.length) return null;
+  return { min: Math.min(...prices), max: Math.max(...prices) };
 }
 
 export function getPointSkuQuantityLimit(sku) {
