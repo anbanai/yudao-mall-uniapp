@@ -113,6 +113,9 @@
         <view v-if="state.returnShipment.appointmentTime" class="return-shipment-row"
           >预约时间：{{ state.returnShipment.appointmentTime }}</view
         >
+        <view v-if="state.returnShipment.returnAddress" class="return-shipment-row"
+          >退货地址：{{ state.returnShipment.warehouseName ? `${state.returnShipment.warehouseName}，` : '' }}{{ state.returnShipment.returnAddress }}</view
+        >
         <view class="return-shipment-row"
           >费用承担：{{ feePayerText(state.returnShipment.feePayer) }}</view
         >
