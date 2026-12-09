@@ -46,9 +46,9 @@
           <button v-else-if="recoveryState.needsRefresh" :disabled="recoveryState.busy" @tap="refreshOnly">
             会员卡暂未更新，点击刷新
           </button>
-          <button v-else-if="recoveryState.action === 'done' || state.overview?.youzanAssetsRecovered" @tap="openPoints">查看积分明细</button>
           <button
-            v-else-if="recoveryState.action !== 'review' && (state.overview || !state.loading)"
+            v-else-if="recoveryState.action !== 'done' && !state.overview?.youzanAssetsRecovered
+              && recoveryState.action !== 'review' && (state.overview || !state.loading)"
             class="recovery-button"
             open-type="getPhoneNumber"
             :disabled="recoveryState.busy"
@@ -208,11 +208,14 @@
   function openBenefitPopup(item) {
     if (canOpenBenefitPopup(item)) popupBenefit.value = item;
   }
-  function openPoints() { uni.navigateTo({ url: '/pages/user/wallet/score' }); }
   async function loadOverview({ showLoading = false } = {}) {
     const owner = sessionEpoch();
     const requestId = ++overviewRequestId;
     const isCurrent = () => sessionEpoch() === owner && requestId === overviewRequestId;
+    // #ifdef MP-WEIXIN
+    // A read started during recovery can return an overview from before the receipt.
+    const preserveRecoveryReceipt = recoveryState.busy;
+    // #endif
     if (showLoading) {
       state.loading = true;
       state.error = false;
@@ -223,7 +226,7 @@
       if (result?.code !== 0) throw new Error('权益加载失败');
       state.overview = result.data || { benefits: [], levels: [] };
       // #ifdef MP-WEIXIN
-      if (state.overview.youzanAssetsRecovered === false && recoveryState.action === 'done') {
+      if (!preserveRecoveryReceipt && state.overview.youzanAssetsRecovered === false && recoveryState.action === 'done') {
         Object.assign(recoveryState, { action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
       }
       // #endif

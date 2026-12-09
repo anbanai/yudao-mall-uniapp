@@ -136,14 +136,14 @@ test('权益概览加载失败时仍可使用恢复入口', () => {
   assert.ok(overviewIndex > recoveryIndex, '恢复入口应独立于概览的加载和错误分支');
 });
 
-function setupBenefits(user, getOverview, epoch = ref(1)) {
+function setupBenefits(user, getOverview, epoch = ref(1), recoverYouzanAssets = () => {}) {
   const setup = source('pages/user/benefits/index.vue')
     .split('<script setup>')[1].split('</script>')[0].replace(/^\s*import .*$/gm, '');
   let showPage;
-  const page = runInNewContext(setup + '\n;({ state, recoveryState, upgradeText, levelExpireText })', {
+  const page = runInNewContext(setup + '\n;({ state, recoveryState, recover, upgradeText, levelExpireText })', {
     computed, reactive, ref: (value) => ({ value }), watch, createRecovery,
     sheep: { $store: () => user },
-    UserApi: { recoverYouzanAssets() {} },
+    UserApi: { recoverYouzanAssets },
     BenefitApi: { getOverview },
     onShow(callback) { showPage = callback; },
     sessionEpoch: () => epoch.value,
@@ -152,26 +152,62 @@ function setupBenefits(user, getOverview, epoch = ref(1)) {
   return { ...page, showPage };
 }
 
-test('重新进入时根据服务端回执显示积分明细，未领取或概览失败保留授权入口', async () => {
+test('已恢复时隐藏按钮，未领取或概览失败保留授权入口', async () => {
   const page = source('pages/user/benefits/index.vue');
   const controls = page.match(/<button v-if="!user.isFormalLogin[\s\S]*?(?=<button v-if="user.isFormalLogin)/)[0];
   const render = compile(controls, { isCustomElement: () => true });
   for (const [overview, loading, showPhone, action = ''] of [
     [{ youzanAssetsRecovered: true }, false, false],
     [{ youzanAssetsRecovered: false }, false, true],
-    [{}, false, false, 'done'],
+    [{ youzanAssetsRecovered: false }, false, false, 'done'],
     [null, false, true],
     [null, true, false],
   ]) {
     const html = await renderToString(createSSRApp({
       setup: () => ({
         user: { isFormalLogin: true }, recoveryState: { action }, state: { overview, loading },
-        loginForRecovery() {}, refreshOnly() {}, openPoints() {}, recover() {}, recoveryButtonText: '恢复',
+        loginForRecovery() {}, refreshOnly() {}, recover() {}, recoveryButtonText: '恢复',
       }),
       render,
     }));
     assert.equal(html.includes('getPhoneNumber'), showPhone);
+    assert.equal(html.includes('<button'), showPhone);
   }
+});
+
+test('恢复后的即时刷新读到旧概览时仍保留成功回执', async () => {
+  for (const status of ['RESTORED', 'ALREADY_RESTORED']) {
+    const page = setupBenefits(
+      { isFormalLogin: true, async getInfo() {} },
+      async () => ({ code: 0, data: { youzanAssetsRecovered: false } }),
+      ref(1),
+      async () => ({ code: 0, data: { status } }),
+    );
+    await page.recover(authorized('once'));
+    assert.equal(page.recoveryState.action, 'done');
+    assert.equal(page.recoveryState.resultOpen, true);
+  }
+});
+
+test('恢复中切回页面时，并发概览刷新保留成功回执', async () => {
+  const requests = [];
+  const page = setupBenefits(
+    { isFormalLogin: true, async getInfo() {} },
+    () => new Promise((resolve) => requests.push(resolve)),
+    ref(1),
+    async () => ({ code: 0, data: { status: 'RESTORED' } }),
+  );
+  const recovery = page.recover(authorized('once'));
+  await Promise.resolve();
+  const reload = page.showPage();
+  assert.equal(requests.length, 2);
+  const stale = { code: 0, data: { youzanAssetsRecovered: false } };
+  requests[0](stale);
+  await recovery;
+  requests[1](stale);
+  await reload;
+  assert.equal(page.recoveryState.action, 'done');
+  assert.equal(page.recoveryState.resultOpen, true);
 });
 
 test('概览重新确认需要核对时可再次授权', async () => {
