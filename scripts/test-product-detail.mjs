@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import {
   getGoodsDisplayPrice,
   getGoodsPriceRange,
+  getSkuMemberPrice,
   getPointExchangeStatus,
   getPreSaleLabel,
   getRedeemedCount,
@@ -11,6 +12,9 @@ import {
 
 assert.equal(getRemainingStock({}, { stock: 12 }), 12);
 assert.equal(getRemainingStock({ id: 4, stock: 3 }, { stock: 12 }), 3);
+assert.equal(getSkuMemberPrice({ price: 23900, memberPrice: 22900 }), 22900);
+assert.equal(getSkuMemberPrice({ price: 23900, promotionType: 4, promotionPrice: 10000 }), 0);
+assert.equal(getSkuMemberPrice({ price: 23900 }), 0);
 const product = { price: 4800 };
 let selectedSku = {};
 let settlementSku = {};
@@ -31,6 +35,7 @@ assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
   price: 4300,
   originalPrice: 5200,
 });
+assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product, false), { label: '正常价格', price: 5200 });
 selectedSku = { id: 5, price: 3900 };
 settlementSku = selectedSku;
 assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {

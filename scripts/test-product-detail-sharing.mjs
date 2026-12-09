@@ -17,7 +17,7 @@ for (const page of [goodsPage, pointPage]) {
   assert.match(page, /:onShareAppMessage="shareInfo"/);
 }
 assert.match(shareButton, /open-type="share"/);
-assert.match(shareButton, /cicon-share-line-o/);
+assert.match(shareButton, /type="redo-filled"/);
 assert.match(shareButton, />分享</);
 assert.match(tabbar, /cicon-home-o[\s\S]*首页/);
 assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);

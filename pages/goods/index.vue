@@ -19,7 +19,6 @@
         <view class="detail-swiper-selector">
           <!-- 商品轮播图  -->
           <su-swiper
-            class="ss-m-b-14"
             isPreview
             :list="goodsSwiper"
             dotStyle="tag"
@@ -27,11 +26,11 @@
             dotCur="bg-mask-40"
             :aspectRatio="1"
           />
-          <!-- 限时折扣/会员价的优惠信息 -->
+          <!-- 限时活动独立展示，会员价在日常价下方展示 -->
           <view
             class="discount"
             v-if="
-              state.settlementSku && state.settlementSku.id && state.settlementSku.promotionPrice
+              state.settlementSku?.promotionType === 4 && state.settlementSku.promotionPrice > 0
             "
           >
             <image class="disImg" :src="sheep.$url.static('/static/img/shop/goods/dis.png')" />
@@ -40,11 +39,8 @@
                 <view class="disContT1">
                   <view class="disContT1P">活动优惠</view>
                 </view>
-                <view class="disContT2" v-if="state.settlementSku.promotionType === 4">
+                <view class="disContT2">
                   限时折扣
-                </view>
-                <view class="disContT2" v-else-if="state.settlementSku.promotionType === 6">
-                  会员折扣
                 </view>
               </view>
               <view class="disContB">
@@ -65,15 +61,15 @@
             </view>
           </view>
           <!-- 价格+标题 -->
-          <view class="title-card detail-card ss-p-y-24 ss-p-x-20">
-            <view class="price-line ss-flex ss-row-between ss-col-center">
-              <view class="price-range">¥{{ priceRangeText }}</view>
+          <view class="title-card">
+            <view class="price-line">
+              <view class="price-range"><text class="currency">¥</text>{{ priceRangeText }}</view>
             </view>
             <view v-if="memberPriceRangeText" class="member-price-line">
               <text class="member-price-badge">会员价</text>
-              <text class="member-price">¥{{ memberPriceRangeText }}</text>
+              <text class="member-price"><text class="currency">¥</text>{{ memberPriceRangeText }}</text>
             </view>
-            <view class="discounts-box ss-flex ss-row-between ss-m-b-28">
+            <view v-if="state.couponInfo.length || rewardRules.length" class="discounts-box ss-flex ss-row-between">
               <!-- 查看优惠劵的描述 -->
               <view
                 class="tag ss-m-r-10"
@@ -92,9 +88,7 @@
                 <view class="tag-box ss-flex">
                   <!-- 最多打印 3 条，所以需要扣除优惠劵已打印的 -->
                   <view
-                    v-for="item in getRewardActivityRuleItemDescriptions(
-                      state.rewardActivity,
-                    ).slice(0, 3 - state.couponInfo.slice(0, 1).length)"
+                    v-for="item in rewardRules.slice(0, 3 - state.couponInfo.slice(0, 1).length)"
                     :key="item"
                     class="tag ss-m-r-10"
                     @tap="onOpenActivity"
@@ -114,13 +108,13 @@
               </view>
             </view>
             <view v-if="preSaleLabel" class="presale-label">{{ preSaleLabel }}</view>
-            <view class="ss-flex ss-row-between ss-col-center">
-              <view class="title-text ss-flex-1 ss-line-2 ss-m-b-6">{{
+            <view class="title-row">
+              <view class="title-text ss-flex-1 ss-line-2">{{
                 state.goodsInfo.name
               }}</view>
               <detail-share-button />
             </view>
-            <view class="subtitle-text ss-line-1">{{ state.goodsInfo.introduction }}</view>
+            <view v-if="state.goodsInfo.introduction" class="subtitle-text ss-line-1">{{ state.goodsInfo.introduction }}</view>
             <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}</view>
             <view v-if="supplierName" class="supplier-line">供应商：{{ supplierName }}</view>
           </view>
@@ -243,7 +237,7 @@
   import { createDeliveryAddressLoader } from '@/sheep/helper/deliveryAddress.mjs';
   import { isCurrentSession, sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
   import {
-    getGoodsDisplayPrice,
+    getSkuMemberPrice,
     getGoodsPriceRange,
     getPreSaleLabel,
   } from '@/sheep/helper/productDetail.mjs';
@@ -277,33 +271,24 @@
   });
 
   const preSaleLabel = computed(() => getPreSaleLabel(state.goodsInfo));
-  const displayPrice = computed(() =>
-    getGoodsDisplayPrice(state.selectedSku, state.settlementSku, state.goodsInfo, isLogin.value),
-  );
-  const priceRange = computed(() => getGoodsPriceRange(state.goodsInfo));
-  const memberPriceRange = computed(() =>
-    isLogin.value ? getGoodsPriceRange(state.goodsInfo, true) : null,
-  );
+  const rewardRules = computed(() => getRewardActivityRuleItemDescriptions(state.rewardActivity));
   const priceRangeText = computed(() => {
-    if (state.selectedSku?.id && Number(state.selectedSku.price) > 0) {
-      return fen2yuan(state.selectedSku.price);
-    }
-    if (!priceRange.value) return '0';
-    return priceRange.value.min === priceRange.value.max
-      ? fen2yuan(priceRange.value.min)
-      : `${fen2yuan(priceRange.value.min)}-${fen2yuan(priceRange.value.max)}`;
+    if (state.selectedSku?.id) return fen2yuanSimple(state.selectedSku.price);
+    const range = getGoodsPriceRange(state.goodsInfo);
+    if (!range) return fen2yuanSimple(state.goodsInfo?.price ?? 0);
+    return range.min === range.max
+      ? fen2yuanSimple(range.min)
+      : `${fen2yuanSimple(range.min)}-${fen2yuanSimple(range.max)}`;
   });
   const memberPriceRangeText = computed(() => {
-    if (displayPrice.value.label === '会员价' && state.selectedSku?.id) {
-      return fen2yuan(displayPrice.value.price);
+    if (!isLogin.value) return '';
+    if (state.selectedSku?.id) {
+      const price = getSkuMemberPrice(state.selectedSku);
+      return price ? fen2yuanSimple(price) : '';
     }
-    if (state.selectedSku?.id && Number(state.selectedSku.memberPrice) > 0) {
-      return fen2yuan(state.selectedSku.memberPrice);
-    }
-    if (!memberPriceRange.value) return '';
-    return memberPriceRange.value.min === memberPriceRange.value.max
-      ? fen2yuan(memberPriceRange.value.min)
-      : `${fen2yuan(memberPriceRange.value.min)}起`;
+    const range = getGoodsPriceRange(state.goodsInfo, true);
+    if (!range) return '';
+    return fen2yuanSimple(range.min) + (range.min < range.max ? '起' : '');
   });
   const supplierName = computed(
     () => state.goodsInfo?.merchantName || state.goodsInfo?.supplierName || '',
@@ -463,7 +448,7 @@
     });
 
     // 选择有 promotionPrice 且最小的
-    state.settlementSku = state.goodsInfo.skus
+    state.settlementSku = state.selectedSku?.id ? state.selectedSku : state.goodsInfo.skus
       .filter((sku) => sku.stock > 0 && sku.promotionPrice > 0)
       .reduce((prev, curr) => (prev.promotionPrice < curr.promotionPrice ? prev : curr), []);
 
@@ -540,17 +525,17 @@
 <style lang="scss" scoped>
   .presale-label {
     display: inline-flex;
-    margin-bottom: 10rpx;
-    padding: 4rpx 10rpx;
+    margin-top: 20rpx;
+    padding: 4rpx 8rpx;
     border-radius: 4rpx;
-    background: var(--ui-BG-Main-tag);
-    color: var(--ui-BG-Main);
+    background: #fff1f2;
+    color: #da0011;
     font-size: 22rpx;
     line-height: 30rpx;
   }
 
   .detail-info-card {
-    padding: 0 20rpx;
+    padding: 0 30rpx;
   }
 
   .detail-info-row {
@@ -614,79 +599,63 @@
 
   .detail-card {
     background-color: #ffff;
-    margin: 14rpx 20rpx;
-    border-radius: 10rpx;
+    margin: 14rpx 0;
     overflow: hidden;
   }
 
   // 价格标题卡片
   .title-card {
-    .price-line {
-      margin-bottom: 12rpx;
+    padding: 22rpx 30rpx 16rpx;
+    background: #fff;
+    color: #262626;
+
+    .price-range, .member-price {
+      font-family: "Times New Roman", "Songti SC", serif;
+      font-weight: 700;
+      font-variant-numeric: lining-nums;
     }
 
     .price-range {
-      color: #222;
-      font-family: OPPOSANS;
-      font-size: 36rpx;
-      font-weight: 700;
-      line-height: 44rpx;
+      font-size: 40rpx;
+      line-height: 46rpx;
+    }
+
+    .currency {
+      font-size: 0.8em;
+      margin-right: 2rpx;
     }
 
     .member-price-line {
       display: flex;
       align-items: center;
-      margin-bottom: 16rpx;
+      margin-top: 4rpx;
+      color: #e60012;
     }
 
     .member-price-badge {
-      padding: 3rpx 12rpx;
-      border-radius: 4rpx;
-      background: #ff3b30;
+      padding: 0 16rpx;
+      border-radius: 20rpx;
+      background: #e60012;
       color: #fff;
-      font-size: 22rpx;
-      line-height: 30rpx;
+      font-size: 21rpx;
+      font-weight: 600;
+      line-height: 34rpx;
     }
 
     .member-price {
-      margin-left: 10rpx;
-      color: #ff3b30;
-      font-size: 30rpx;
-      font-weight: 700;
+      margin-left: 8rpx;
+      font-size: 32rpx;
+      line-height: 36rpx;
     }
 
-    .price-box {
-      align-items: baseline;
-
-      .price-label {
-        margin-right: 10rpx;
-        color: $dark-9;
-        font-size: 24rpx;
-        line-height: 1;
-      }
-
-      .price-text {
-        font-size: 42rpx;
-        font-weight: 500;
-        color: #ff3000;
-        line-height: 30rpx;
-        font-family: OPPOSANS;
-
-        &::before {
-          content: '￥';
-          font-size: 30rpx;
-        }
-      }
-      .member-origin-price {
-        margin-left: 16rpx;
-        padding-bottom: 5rpx;
-        color: #888;
-        font-size: 22rpx;
-        text-decoration: line-through;
-      }
+    .title-row {
+      display: flex;
+      align-items: flex-start;
+      margin-top: 14rpx;
     }
 
     .discounts-box {
+      margin-top: 16rpx;
       .tag-content {
         flex: 1;
         min-width: 0;
@@ -725,8 +694,8 @@
 
     .title-text {
       font-size: 30rpx;
-      font-weight: bold;
-      line-height: 42rpx;
+      font-weight: 600;
+      line-height: 36rpx;
     }
 
     .subtitle-text {
@@ -738,8 +707,8 @@
 
     .supplier-line {
       margin-top: 8rpx;
-      color: #666;
-      font-size: 22rpx;
+      color: #444;
+      font-size: 20rpx;
       line-height: 34rpx;
     }
 
