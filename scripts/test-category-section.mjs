@@ -30,8 +30,38 @@ test('找茶页搜索框显示并绑定搜索提交事件', () => {
   assert.match(categoryPage, /function onSearch\(event\)[\s\S]*?sheep\.\$router\.go\('\/pages\/goods\/list', \{ keyword: keyword\.trim\(\) \}\)/);
 });
 
-test('返回找茶页时保留当前分类和滚动位置', () => {
-  assert.match(categoryPage, /let hasLoaded = false;/);
-  assert.match(categoryPage, /onShow\(\(\) => \{\s*if \(hasLoaded\) return;\s*hasLoaded = true;\s*void getList\(\);\s*\}\)/);
-  assert.equal((categoryPage.match(/hasLoaded = false;/g) || []).length, 3);
+test('从商品返回时重复恢复离开前的滚动位置和当前分类', () => {
+  const hooks = {};
+  let categoryRequests = 0;
+  const setup = categoryPage.split('<script setup>')[1].split('</script>')[0]
+    .replace(/^  import [\s\S]*?;$/gm, '');
+  const mount = new Function(
+    'reactive', 'computed', 'getCurrentInstance', 'sheep', 'createScrollIntentTracker',
+    'CategoryApi', 'onShow', 'onHide', 'onUnload', 'setTimeout', 'clearTimeout', 'nextTick',
+    setup + '\nreturn { state, onRightScroll };',
+  );
+  const { state, onRightScroll } = mount(
+    (value) => value, () => ({}), () => ({}), { $platform: { device: {} } },
+    () => ({ invalidate() {}, capture: () => 0, isCurrent: () => true }),
+    { getCategoryList() {
+      categoryRequests += 1;
+      return new Promise(() => {});
+    } },
+    (fn) => hooks.show = fn, (fn) => hooks.hide = fn, () => {}, () => 1, () => {}, (fn) => fn(),
+  );
+  hooks.show();
+  state.categoryList = [{ id: 1 }, { id: 2 }];
+  state.activeMenu = 1;
+  const binding = categoryPage.match(/class="goods-list-scroll"[^>]*:scroll-top="state\.(\w+)"/)?.[1];
+  assert.ok(binding, '右侧滚动区应接收返回时恢复的位置');
+  for (const top of [735, 735, 960]) {
+    onRightScroll({ detail: { scrollTop: top } });
+    hooks.hide();
+    assert.equal(state[binding], undefined);
+    onRightScroll({ detail: { scrollTop: 0 } });
+    hooks.show();
+    assert.equal(state[binding], top);
+    assert.equal(state.activeMenu, 1);
+    assert.equal(categoryRequests, 1);
+  }
 });

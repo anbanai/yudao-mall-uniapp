@@ -37,6 +37,7 @@
           <scroll-view
             class="goods-list-scroll"
             scroll-y
+            :scroll-top="state.restoreScrollTop"
             :scroll-into-view="state.scrollTarget"
             :style="[{ height: pageHeight + 'px' }]"
             @scroll="onRightScroll"
@@ -68,7 +69,7 @@
 
 <script setup>
   import { computed, getCurrentInstance, nextTick, reactive } from 'vue';
-  import { onShow, onUnload } from '@dcloudio/uni-app';
+  import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 
   import sheep from '@/sheep';
   import CategoryApi from '@/sheep/api/product/category';
@@ -88,6 +89,7 @@
     activeMenu: 0,
     sections: {},
     keyword: '',
+    restoreScrollTop: undefined,
     scrollTarget: '',
     menuScrollTarget: '',
   });
@@ -102,6 +104,8 @@
   let scrollTargetTimer;
   let menuScrollTargetTimer;
   let rightScrollTop = 0;
+  let pageVisible = true;
+  let visibilityVersion = 0;
   const scrollIntentTracker = createScrollIntentTracker();
   let pendingScrollIntent = null;
 
@@ -195,6 +199,7 @@
   }
 
   function onRightScroll(event) {
+    if (!pageVisible) return;
     const eventScrollTop = Number(event?.detail?.scrollTop);
     if (Number.isFinite(eventScrollTop)) {
       rightScrollTop = eventScrollTop;
@@ -203,6 +208,7 @@
       return;
     }
     const token = requestToken;
+    const version = visibilityVersion;
     scrollSyncTimer = setTimeout(() => {
       scrollSyncTimer = undefined;
       const query = uni.createSelectorQuery().in(instance?.proxy);
@@ -212,6 +218,7 @@
         if (token !== requestToken || !scrollRect || !Array.isArray(sectionRects)) {
           return;
         }
+        if (version !== visibilityVersion) return;
         const firstVisibleIndex = findActiveCategoryIndex(
           sectionRects,
           scrollRect,
@@ -286,9 +293,28 @@
   }
 
   onShow(() => {
-    if (hasLoaded) return;
+    pageVisible = true;
+    if (hasLoaded) {
+      if (state.categoryList.length) {
+        state.restoreScrollTop = rightScrollTop;
+        syncActiveMenu(state.activeMenu);
+        nextTick(onRightScroll);
+      }
+      return;
+    }
     hasLoaded = true;
     void getList();
+  });
+
+  onHide(() => {
+    pageVisible = false;
+    visibilityVersion += 1;
+    clearTimeout(scrollSyncTimer);
+    scrollSyncTimer = undefined;
+    scrollIntentTracker.invalidate();
+    pendingScrollIntent = null;
+    state.scrollTarget = '';
+    state.restoreScrollTop = undefined;
   });
 
   onUnload(() => {
