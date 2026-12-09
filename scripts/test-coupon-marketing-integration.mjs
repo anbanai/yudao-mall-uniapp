@@ -40,9 +40,11 @@ assert.match(confirm, /effectiveCouponIds/);
 assert.match(confirm, /couponExclusionReasons/);
 assert.match(router, /pendingFormalAuthContinuation/);
 
-// Both ordinary and newcomer claims must invalidate sibling cards and image links on the homepage.
+// Both ordinary and newcomer claims must refresh coupon cards on the homepage.
 const homePage = await read('pages/index/index.vue');
 assert.match(homePage, /@eligibility-change="couponRefreshKey\+\+"/);
+assert.match(homePage, /v-for="\(item, index\) in homeComponents"/);
+assert.doesNotMatch(homePage, /visibleComponents/);
 const afterClaim = new Function('props', 'emit', 'getCouponTemplateList',
   homeCoupons.slice(homeCoupons.indexOf('function refreshAfterClaim()'),
     homeCoupons.indexOf('async function claimNewcomer(')) + 'return refreshAfterClaim();');
@@ -148,38 +150,14 @@ releaseLookup({ code: 0, data: true });
 assert.deepEqual(await pending, []);
 console.log('coupon marketing integration checks passed');
 
-const { getHomeImageTarget, canShowHomeImage, visibleStoreGroups } = await import('../sheep/helper/homeEntry.mjs');
-const imageTarget = (url) => getHomeImageTarget({ id: 'ImageBar', property: { url } });
-const couponTarget = imageTarget('/pages/coupon/detail?id=43');
-const groupTarget = imageTarget('/pages/goods/group-list?groupIds=447593842');
-assert.equal(imageTarget('/pages/index/page?id=48'), undefined);
-let claimed = false;
-const couponLookup = { coupons: async (ids) => {
-  assert.equal(ids, '43');
-  return { code: 0, data: [{ id: 43, canTake: !claimed }] };
-} };
-assert.equal(await canShowHomeImage(couponTarget, couponLookup), true);
-claimed = true;
-assert.equal(await canShowHomeImage(couponTarget, couponLookup), false);
+const { visibleStoreGroups } = await import('../sheep/helper/homeEntry.mjs');
 const originalGroup = { id: 447593842, name: '新人专区' };
-for (const neverOrdered of [true, false]) {
-  const groupLookup = { groups: async (ids) => {
-    assert.equal(ids, '447593842');
-    return { code: 0, data: await visibleStoreGroups([originalGroup], async () => neverOrdered) };
-  } };
-  assert.equal(await canShowHomeImage(groupTarget, groupLookup), neverOrdered);
-}
 const normalGroup = { id: 447593840, name: '品牌自营' };
 assert.deepEqual(await visibleStoreGroups([originalGroup, normalGroup], async () => false), [normalGroup]);
 assert.deepEqual(await visibleStoreGroups([normalGroup], () => assert.fail()), [normalGroup]);
 context.api.getNewcomerCoupon = async () => ({ code: 0, data: { showEntry: true, reasonCode: 'ALREADY_TAKEN' } });
 assert.deepEqual(await getVisibleNewcomerCoupons([5], context), []);
 
-assert.equal(await canShowHomeImage(couponTarget, { coupons: async () => ({ code: 0, data: [] }) }), false);
-assert.equal(await canShowHomeImage(couponTarget, {
-  coupons: async () => ({ code: 0, data: [{ id: 43, newcomerOnly: true, canTake: true }] }),
-  newcomer: async () => false,
-}), false);
 assert.deepEqual(await visibleStoreGroups([normalGroup, originalGroup], async () => {
   throw new Error('网络中断');
 }), [normalGroup]);
