@@ -146,8 +146,10 @@
 
   // 确认选择地区
   const onRegionConfirm = (e) => {
-    state.model.areaName = `${e.province_name} ${e.city_name} ${e.district_name}`;
-    state.model.areaId = e.district_id;
+    state.model.areaName = [e.province_name, e.city_name, e.district_name]
+      .filter(Boolean)
+      .join(' ');
+    state.model.areaId = e.district_id || e.city_id || e.province_id;
     state.showRegion = false;
   };
 
