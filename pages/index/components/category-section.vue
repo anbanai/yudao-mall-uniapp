@@ -68,7 +68,7 @@
 
 <style lang="scss" scoped>
   .category-section {
-    margin-bottom: 32rpx;
+    margin-bottom: 16rpx;
   }
 
   .category-banner {
@@ -98,7 +98,7 @@
 
   .product-item {
     width: calc((100% - 32rpx) / 3);
-    margin-bottom: 28rpx;
+    margin-bottom: 20rpx;
     text-align: center;
   }
 

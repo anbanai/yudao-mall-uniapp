@@ -310,7 +310,7 @@
   }
 
   .search-wrap {
-    padding: 12rpx 24rpx 20rpx;
+    padding: 12rpx 24rpx 8rpx;
     background: #f7f7f7;
   }
 
@@ -380,7 +380,7 @@
     width: calc(100vw - 164rpx);
     min-height: 100%;
     margin-left: 164rpx;
-    padding: 20rpx 20rpx 40rpx;
+    padding: 12rpx 20rpx 40rpx;
     box-sizing: border-box;
     background: #fff;
   }
