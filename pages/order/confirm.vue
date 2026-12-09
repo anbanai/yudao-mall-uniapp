@@ -257,6 +257,7 @@
   import { onLoad } from '@dcloudio/uni-app';
   import AddressSelection from '@/pages/order/addressSelection.vue';
   import sheep from '@/sheep';
+  import AddressApi from '@/sheep/api/member/address';
   import OrderApi from '@/sheep/api/trade/order';
   import TradeConfigApi from '@/sheep/api/trade/config';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
@@ -296,7 +297,7 @@
 
   const addressState = ref({
     addressInfo: {}, // 选择的收货地址
-    deliveryType: undefined, // 收货方式：1-快递配送，2-门店自提
+    deliveryType: DeliveryTypeEnum.EXPRESS.type, // 默认展示快递配送，用户可切换到门店自提
     isPickUp: true, // 门店自提是否开启
     pickUpInfo: {}, // 选择的自提门店信息
     receiverName: '', // 收件人名称
@@ -405,6 +406,14 @@
     if (!state.quoteValid) {
       return getOrderInfo();
     }
+    if (
+      ![DeliveryTypeEnum.EXPRESS.type, DeliveryTypeEnum.PICK_UP.type].includes(
+        addressState.value.deliveryType,
+      )
+    ) {
+      sheep.$helper.toast('请选择配送方式');
+      return;
+    }
     if (addressState.value.deliveryType === 1 && !addressState.value.addressInfo.id) {
       sheep.$helper.toast('请选择收货地址');
       return;
@@ -503,6 +512,19 @@
     state.orderPayload = JSON.parse(options.data);
     addressState.value.addressInfo = state.orderPayload.addressInfo || {};
 
+    // 页面进入时优先使用上游传入地址，否则自动带入默认地址。
+    if (!addressState.value.addressInfo.id) {
+      try {
+        const { code: addressCode, data: addressList } = await AddressApi.getAddressList();
+        if (addressCode === 0 && Array.isArray(addressList) && addressList.length > 0) {
+          addressState.value.addressInfo =
+            addressList.find((address) => address.defaultStatus) || addressList[0];
+        }
+      } catch {
+        // 自动回填失败时仍继续初始化，用户可以手动选择或新增地址。
+      }
+    }
+
     // 获取交易配置
     const { data, code } = await TradeConfigApi.getTradeConfig();
     if (code === 0) {
@@ -524,9 +546,7 @@
         return;
       }
     }
-    // 情况三：都失败，则不选择
-    addressState.value.deliveryType = undefined;
-    await getOrderInfo();
+    // 两种方式都无法计价时保留最后尝试的方式，让用户仍能看到并调整配送信息。
   });
 
   // 使用 watch 监听地址和配送方式的变化
