@@ -100,6 +100,14 @@
         </view>
       </view>
 
+      <view v-if="state.info.way === 20 && state.info.status === 20" class="return-shipment-box ss-m-x-20">
+        <view class="return-shipment-title">退货收件信息</view>
+        <template v-if="state.info.returnRecipient">
+          <view class="return-shipment-row" selectable>{{ state.info.returnRecipient.name }} {{ state.info.returnRecipient.phone }}</view>
+          <view class="return-shipment-row" selectable>{{ state.info.returnRecipient.address }}</view>
+        </template>
+        <view v-else class="return-shipment-row">请联系客服确认退货地址后再寄出。</view>
+      </view>
       <view v-if="state.returnShipment" class="return-shipment-box ss-m-x-20">
         <view class="return-shipment-title ss-flex ss-row-between">
           <text>上门取件</text>
@@ -113,7 +121,7 @@
         <view v-if="state.returnShipment.appointmentTime" class="return-shipment-row"
           >预约时间：{{ state.returnShipment.appointmentTime }}</view
         >
-        <view v-if="state.returnShipment.returnAddress" class="return-shipment-row"
+        <view v-if="state.info.status !== 20 && state.returnShipment.returnAddress" class="return-shipment-row"
           >退货地址：{{ state.returnShipment.warehouseName ? `${state.returnShipment.warehouseName}，` : '' }}{{ state.returnShipment.returnAddress }}</view
         >
         <view class="return-shipment-row"

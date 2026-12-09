@@ -1,6 +1,11 @@
 <template>
   <s-layout title="退货物流">
     <view class="apply-return">
+      <view v-if="state.returnRecipient" class="shipment-card borRadius14">
+        <view class="shipment-title">退货收件信息</view>
+        <text class="shipment-row" selectable>{{ state.returnRecipient.name }} {{ state.returnRecipient.phone }}</text>
+        <view class="shipment-row"><text selectable>{{ state.returnRecipient.address }}</text></view>
+      </view>
       <view v-if="state.shipment && state.shipment.status" class="shipment-card borRadius14">
         <view class="shipment-title ss-flex ss-row-between">
           <text>上门取件</text>
@@ -187,6 +192,7 @@
     addresses: [],
     addressIndex: 0,
     preview: null,
+    returnRecipient: null,
     shipment: null,
     weight: '1',
     contactName: '',
@@ -439,6 +445,9 @@
     state.requestNo = uni.getStorageSync(`return-shipment-request-${state.id}`) || '';
     // 获得快递物流列表
     getExpressList();
+    AfterSaleApi.getAfterSale(state.id).then(({ code, data }) => {
+      if (code === 0) state.returnRecipient = data?.returnRecipient;
+    });
     loadPickup();
     uni.$on('SELECT_ADDRESS', onAddressSelected);
   });
