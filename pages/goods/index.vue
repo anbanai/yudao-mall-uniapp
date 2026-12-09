@@ -160,6 +160,7 @@
           <s-select-sku
             :goodsInfo="state.goodsInfo"
             :show="state.showSelectSku"
+            :member="isLogin"
             @addCart="onAddCart"
             @buy="onBuy"
             @change="onSkuChange"
@@ -300,6 +301,9 @@
       : `${fen2yuan(priceRange.value.min)}-${fen2yuan(priceRange.value.max)}`;
   });
   const memberPriceRangeText = computed(() => {
+    if (displayPrice.value.label === '会员价' && state.selectedSku?.id) {
+      return fen2yuan(displayPrice.value.price);
+    }
     if (state.selectedSku?.id && Number(state.selectedSku.memberPrice) > 0) {
       return fen2yuan(state.selectedSku.memberPrice);
     }

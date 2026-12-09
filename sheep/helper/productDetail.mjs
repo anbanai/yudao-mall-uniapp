@@ -26,7 +26,12 @@ export function getGoodsDisplayPrice(selectedSku, settlementSku, product, member
 export function getGoodsPriceRange(product, member = false) {
   const skus = (product?.skus || []).filter((sku) => Number(sku.stock) > 0);
   const prices = skus
-    .map((sku) => Number(member ? sku.memberPrice : sku.price))
+    .map((sku) => {
+      if (!member) return Number(sku.price);
+      const configuredMemberPrice = Number(sku.memberPrice);
+      if (configuredMemberPrice > 0) return configuredMemberPrice;
+      return sku.promotionType === 6 ? Number(sku.promotionPrice) : 0;
+    })
     .filter((price) => Number.isFinite(price) && price > 0);
   if (!prices.length) return null;
   return { min: Math.min(...prices), max: Math.max(...prices) };

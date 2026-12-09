@@ -37,6 +37,16 @@ assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
   label: '正常价格',
   price: 3900,
 });
+selectedSku = { id: 7, price: 5200, memberPrice: 4100 };
+assert.deepEqual(getGoodsDisplayPrice(selectedSku, selectedSku, product, true), {
+  label: '会员价',
+  price: 4100,
+  originalPrice: 5200,
+});
+assert.deepEqual(getGoodsDisplayPrice(selectedSku, selectedSku, product, false), {
+  label: '正常价格',
+  price: 5200,
+});
 assert.deepEqual(
   getGoodsPriceRange({
     skus: [
@@ -59,6 +69,18 @@ assert.deepEqual(
   ),
   { min: 4500, max: 4900 },
 );
+assert.deepEqual(
+  getGoodsPriceRange(
+    {
+      skus: [
+        { price: 5200, promotionPrice: 4300, promotionType: 6, stock: 2 },
+        { price: 6000, promotionPrice: 0, promotionType: 0, stock: 1 },
+      ],
+    },
+    true,
+  ),
+  { min: 4300, max: 4300 },
+);
 assert.equal(getRedeemedCount({ totalStock: 20, stock: 7 }), 13);
 assert.equal(getRedeemedCount({ totalStock: 4, stock: 8 }), 0);
 assert.equal(getPreSaleLabel({ isPreSale: true, deliveryDays: 5 }), '预售 · 付款后5天发货');
@@ -72,19 +94,34 @@ assert.deepEqual(getPointExchangeStatus(99, 50, 2), {
 assert.equal(getPointExchangeStatus(100, 50, 2).canExchange, true);
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-const [goodsPage, pointPage, tabbar, selector, orderConfirm, goodsList, userPage, goodsColumn] =
-  await Promise.all([
-    read('pages/goods/index.vue'),
-    read('pages/goods/point.vue'),
-    read('pages/goods/components/detail/detail-tabbar.vue'),
-    read('pages/goods/components/s-select-seckill-sku.vue'),
-    read('pages/order/confirm.vue'),
-    read('pages/goods/list.vue'),
-    read('pages/index/user.vue'),
-    read('sheep/components/s-goods-column/s-goods-column.vue'),
-  ]);
+const [
+  goodsPage,
+  pointPage,
+  tabbar,
+  selector,
+  orderConfirm,
+  goodsList,
+  userPage,
+  goodsColumn,
+  skuSelector,
+] = await Promise.all([
+  read('pages/goods/index.vue'),
+  read('pages/goods/point.vue'),
+  read('pages/goods/components/detail/detail-tabbar.vue'),
+  read('pages/goods/components/s-select-seckill-sku.vue'),
+  read('pages/order/confirm.vue'),
+  read('pages/goods/list.vue'),
+  read('pages/index/user.vue'),
+  read('sheep/components/s-goods-column/s-goods-column.vue'),
+  read('pages/goods/components/s-select-sku.vue'),
+]);
 
-assert.doesNotMatch(goodsPage, /剩余库存 \{\{ remainingStock \}\}/);
+assert.match(goodsPage, /stock-summary">剩余\{\{ remainingStock \}\}/);
+assert.match(goodsPage, /<s-select-sku[\s\S]*?:member="isLogin"/);
+assert.match(
+  skuSelector,
+  /getGoodsDisplayPrice\(state\.selectedSku, state\.selectedSku, props\.goodsInfo, props\.member\)/,
+);
 assert.match(
   goodsPage,
   /function onSkuChange\(e\)\s*\{\s*state\.selectedSku = e;\s*state\.settlementSku = e;/,
