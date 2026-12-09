@@ -140,6 +140,11 @@
       const [year, month, day] = value;
       return `有效期至${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     }
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const timestamp = value < 1e12 ? value * 1000 : value;
+      const date = new Date(timestamp);
+      return `有效期至${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
     return `有效期至${String(value).slice(0, 10)}`;
   });
   const nextLevel = computed(() => {
@@ -256,8 +261,8 @@
   .member-name { overflow: hidden; max-width: 230rpx; font-size: 30rpx; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
   .member-validity { font-size: 18rpx; line-height: 1.35; opacity: .92; }
   .member-rank { position: absolute; top: 0; right: 0; z-index: 1; display: flex; width: 180rpx; flex-direction: column; align-items: center; }
-  .level-badge { width: 180rpx; height: 180rpx; }
-  .member-level { margin-top: 4rpx; font-size: 32rpx; font-weight: 700; line-height: 1.3; text-align: center; }
+  .level-badge { width: 180rpx; height: 180rpx; margin-top: 44rpx; }
+  .member-level { position: absolute; top: 0; left: 0; z-index: 2; width: 100%; overflow: hidden; font-size: 32rpx; font-weight: 700; line-height: 1.3; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
   .member-benefit-summary { display: flex; align-items: baseline; gap: 10rpx; margin-top: 10rpx; font-size: 30rpx; }
   .member-benefit-count { color: #ffb650; font-size: 48rpx; font-weight: 700; line-height: 1; }
   .member-stats { display: flex; align-items: baseline; gap: 12rpx; margin-top: 20rpx; }

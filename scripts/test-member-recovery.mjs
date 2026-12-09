@@ -197,7 +197,19 @@ test('会员卡显示当前等级有效期和下一级消费门槛', () => {
     ],
   };
   assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
+  page.state.overview.levelExpireTime = 1830268799;
+  assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
+  page.state.overview.levelExpireTime = 1830268799000;
+  assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
+  page.state.overview.levelExpireTime = 1827305615;
+  assert.equal(page.levelExpireText.value, '有效期至2027-11-27');
   assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥3000，即可升级为悦选会员');
+});
+
+test('会员等级名称固定锚定在徽章上方，避免跨设备自然排版偏移', () => {
+  const benefitsPage = source('pages/user/benefits/index.vue');
+  assert.match(benefitsPage, /\.member-level\s*\{[^}]*position:\s*absolute/s);
+  assert.match(benefitsPage, /\.member-level\s*\{[^}]*white-space:\s*nowrap/s);
 });
 
 test('重新显示权益页时刷新会员卡的积分、等级和成长值', async () => {
