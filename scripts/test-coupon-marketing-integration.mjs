@@ -20,13 +20,17 @@ assert.match(couponApi, /\/promotion\/coupon-template\/newcomer/);
 assert.match(couponApi, /\/promotion\/coupon\/take-newcomer/);
 assert.match(couponApi, /\/promotion\/coupon-promotion\/resolve/);
 assert.match(couponApi, /\/promotion\/coupon-promotion\/take/);
-assert.match(homeCoupons, /reasonCode === 'LOGIN_REQUIRED'/);
+assert.match(homeCoupons, /reasonCode !== 'LOGIN_REQUIRED'/);
 assert.match(homeCoupons, /getVisibleNewcomerCoupons/);
 assert.match(homeCoupons, /requireFormalAuth\(async \(\) =>/);
 assert.match(homeCoupons, /reasonCode === 'CLAIMED'/);
 assert.match(homeCoupons, /'去使用'/);
 assert.match(homeCoupons, /\/pages\/goods\/list/);
-assert.match(homeCoupons, /claimedCoupons/);
+const newcomerCard = homeCoupons.slice(homeCoupons.indexOf('v-for="item in newcomerCoupons"'), homeCoupons.indexOf('</s-block>'));
+assert.match(newcomerCard, /mode="widthFix"/);
+assert.deepEqual([...newcomerCard.matchAll(/{{(.*?)}}/g)].map((match) => match[1].trim()), [
+  "item.claimed ? '去使用' : '立即领取'",
+]);
 assert.match(detail, /options\.promotionCode/);
 assert.match(detail, /state\.promotion\.miniProgramPath/);
 assert.match(detail, /takeCouponPromotion\(state\.promotionCode\)/);
@@ -58,23 +62,38 @@ const newcomerClaim = homeCoupons.slice(
   homeCoupons.indexOf('async function claimNewcomer('),
   homeCoupons.indexOf('// 立即领取优惠券'),
 );
-assert.equal((newcomerClaim.match(/await refreshAfterClaim\(\)/g) || []).length, 2);
+const claim = new Function('sheep', 'CouponApi', 'uni', 'claimingId', 'refreshAfterClaim',
+  newcomerClaim + 'return claimNewcomer;');
+for (const reasonCode of ['CLAIMED', 'ALREADY_TAKEN', 'TEMPLATE_EXHAUSTED']) {
+  const item = { templateId: 5, canTake: true };
+  const claimingId = { value: null };
+  let refreshes = 0;
+  await claim({ $router: { requireFormalAuth: (run) => run() } }, {
+    takeNewcomerCoupon: async () => ({ code: 0, data: { reasonCode } }),
+  }, { showToast() {} }, claimingId, () => refreshes++)(item);
+  assert.equal(Boolean(item.claimed), reasonCode !== 'TEMPLATE_EXHAUSTED');
+  assert.equal(claimingId.value, null);
+  assert.equal(refreshes, 1);
+}
 
 // A cached CouponCard must wait for tenant resolution before requesting templates.
 const tenantReady = { value: false };
 const couponList = { value: [] };
 const ordinaryCoupon = { id: 5, newcomerOnly: false };
 let templateReads = 0;
+let epoch = 1;
+let listedTemplates = [ordinaryCoupon];
+let qualifiedCoupons = [];
+const renderedNewcomers = { value: [] };
 const loadCouponTemplates = new Function(
-  'tenantReady', 'couponList', 'CouponApi', 'getVisibleNewcomerCoupons',
-  'claimedCoupons', 'claimedSessionEpoch',
+  'tenantReady', 'couponList', 'CouponApi', 'getVisibleNewcomerCoupons', 'newcomerCoupons', 'sessionEpoch',
   `let latestRequest = 0;
-  const newcomerCoupons = { value: [] };
+  let displayedEpoch;
   const templateIds = { value: [5] };
   const props = { newcomerOnly: false };
-  const sessionEpoch = () => 1;
+
   const isCurrentSession = () => true;
-  const uni = { getStorageSync: () => '' };
+  const uni = { getStorageSync: () => 'member-token' };
   const sheep = { $platform: { name: 'H5' } };
   ${homeCoupons.slice(
     homeCoupons.indexOf('async function getCouponTemplateList()'),
@@ -84,9 +103,9 @@ const loadCouponTemplates = new Function(
 )(tenantReady, couponList, {
   async getCouponTemplateListByIds() {
     templateReads++;
-    return { code: 0, data: [ordinaryCoupon] };
+    return { code: 0, data: listedTemplates };
   },
-}, async () => [], new Map(), 1);
+}, async (ids) => qualifiedCoupons.filter((item) => ids.includes(item.templateId)), renderedNewcomers, () => epoch);
 await loadCouponTemplates();
 assert.equal(templateReads, 0, '缓存的普通券模板应等待租户解析完成');
 assert.deepEqual(couponList.value, []);
@@ -98,6 +117,22 @@ const pendingTemplates = loadCouponTemplates();
 tenantReady.value = false;
 await pendingTemplates;
 assert.deepEqual(couponList.value, [], '重新解析租户时应丢弃尚未返回的模板');
+
+// A claimed newcomer coupon can disappear from the claimable list when stock runs out.
+tenantReady.value = true;
+listedTemplates = [];
+qualifiedCoupons = [{ templateId: 5, claimed: true }];
+await loadCouponTemplates();
+assert.deepEqual(renderedNewcomers.value, qualifiedCoupons);
+const refreshing = loadCouponTemplates();
+assert.deepEqual(renderedNewcomers.value, qualifiedCoupons);
+await refreshing;
+epoch++;
+qualifiedCoupons = [];
+const switchingAccounts = loadCouponTemplates();
+assert.deepEqual(renderedNewcomers.value, []);
+await switchingAccounts;
+assert.deepEqual(renderedNewcomers.value, []);
 
 const { getVisibleNewcomerCoupons } = await import('../sheep/helper/newcomerCoupons.mjs');
 const anonymous = { reasonCode: 'LOGIN_REQUIRED', showEntry: false };
@@ -148,16 +183,19 @@ await started;
 active = false;
 releaseLookup({ code: 0, data: true });
 assert.deepEqual(await pending, []);
-console.log('coupon marketing integration checks passed');
 
 const { visibleStoreGroups } = await import('../sheep/helper/homeEntry.mjs');
 const originalGroup = { id: 447593842, name: '新人专区' };
 const normalGroup = { id: 447593840, name: '品牌自营' };
 assert.deepEqual(await visibleStoreGroups([originalGroup, normalGroup], async () => false), [normalGroup]);
 assert.deepEqual(await visibleStoreGroups([normalGroup], () => assert.fail()), [normalGroup]);
-context.api.getNewcomerCoupon = async () => ({ code: 0, data: { showEntry: true, reasonCode: 'ALREADY_TAKEN' } });
+const claimed = { templateId: 5, showEntry: true, canTake: false, reasonCode: 'ALREADY_TAKEN' };
+context.api.getNewcomerCoupon = async () => ({ code: 0, data: claimed });
+assert.deepEqual(await getVisibleNewcomerCoupons([5], context), [{ ...claimed, claimed: true }]);
+context.api.getNewcomerCoupon = async () => ({ code: 0, data: { ...claimed, showEntry: false } });
 assert.deepEqual(await getVisibleNewcomerCoupons([5], context), []);
-
 assert.deepEqual(await visibleStoreGroups([normalGroup, originalGroup], async () => {
   throw new Error('网络中断');
 }), [normalGroup]);
+
+console.log('coupon marketing integration checks passed');

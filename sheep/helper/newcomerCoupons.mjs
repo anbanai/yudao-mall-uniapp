@@ -28,5 +28,7 @@ export async function getVisibleNewcomerCoupons(ids, { api, hasToken, weixin, ge
   const needsIdentity = coupons.some((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED');
   const visitorVisible = weixin && needsIdentity && await canShowVisitorEntry(api, getCode, epoch, refreshKey);
   if (!current()) return [];
-  return coupons.filter((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED' ? visitorVisible : coupon.showEntry === true && coupon.reasonCode !== 'ALREADY_TAKEN');
+  return coupons
+    .filter((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED' ? visitorVisible : coupon.showEntry === true)
+    .map((coupon) => coupon.reasonCode === 'ALREADY_TAKEN' ? { ...coupon, claimed: true } : coupon);
 }
