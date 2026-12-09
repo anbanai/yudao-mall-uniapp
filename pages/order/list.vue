@@ -19,7 +19,10 @@
         @tap="onOrderDetail(order.id)"
       >
         <view class="order-card-header ss-flex ss-col-center ss-row-between ss-p-x-20">
-          <view class="order-no">订单号：{{ order.no }}</view>
+          <button class="ss-reset-button order-no" @tap.stop="sheep.$helper.copyText(order.no)">
+            <text>订单号：{{ order.no }}</text>
+            <text class="copy-label">复制</text>
+          </button>
           <view class="order-state ss-font-26" :class="formatOrderColor(order)">
             {{ formatOrderStatus(order) }}
           </view>
@@ -431,8 +434,15 @@
       height: 80rpx;
 
       .order-no {
+        height: 100%;
         font-size: 26rpx;
         font-weight: 500;
+      }
+
+      .copy-label {
+        margin-left: 12rpx;
+        color: #666;
+        font-size: 22rpx;
       }
 
       .order-state {
