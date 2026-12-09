@@ -325,7 +325,7 @@
     position: absolute;
     z-index: 1;
     top: 43%;
-    right: 74rpx;
+    right: 24rpx;
     display: flex;
     align-items: center;
     gap: 10rpx;
