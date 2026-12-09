@@ -242,9 +242,22 @@ test('会员卡显示当前等级有效期和下一级消费门槛', () => {
   assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥3000，即可升级为悦选会员');
 });
 
-test('会员等级名称固定锚定在徽章上方，避免跨设备自然排版偏移', () => {
+test('最高等级会员卡使用当前等级的保级消费门槛', () => {
+  const page = setupBenefits({}, async () => ({}));
+  assert.equal(page.upgradeText.value, '');
+  page.state.overview = { level: 5, levelName: '尊选会员', consumptionThreshold: 5000000, levels: [] };
+  assert.equal(page.upgradeText.value, '');
+  page.state.overview.levels.push({ level: 5, name: '尊选会员' });
+  assert.equal(page.upgradeText.value, '12个月内累计消费满￥50000，即可保留为尊选会员');
+  page.state.overview.consumptionThreshold = 0;
+  assert.equal(page.upgradeText.value, '您已达到最高等级');
+});
+
+test('等级名称位于右下方，整卡底图不再叠加独立徽章', () => {
   const benefitsPage = source('pages/user/benefits/index.vue');
-  assert.match(benefitsPage, /\.member-level\s*\{[^}]*position:\s*absolute/s);
+  assert.match(benefitsPage, /\.member-rank\s*\{[^}]*bottom:\s*28rpx;[^}]*align-items:\s*center/s);
+  assert.doesNotMatch(benefitsPage, /\.member-level\s*\{[^}]*position:\s*absolute/s);
+  assert.match(benefitsPage, /v-if="!state\.overview\?\.levelBackgroundUrl && state\.overview\?\.levelIcon"/);
   assert.match(benefitsPage, /\.member-level\s*\{[^}]*white-space:\s*nowrap/s);
 });
 

@@ -66,10 +66,9 @@ assert.equal(
 );
 assert.match(
   benefitsPage,
-  /\.page\s*\{[^}]*background-image:\s*linear-gradient\(/s,
-  '权益页纸感背景应使用 CSS 色层',
+  /\.page\s*\{[^}]*background-image:\s*url\([^)]*paper\.jpg/s,
+  '权益页背景应只使用素材中的纸纹区域',
 );
-assert.doesNotMatch(benefitsPage, /member-benefits-paper\.jpg/, '权益页背景不应新增位图素材');
 assert.doesNotMatch(
   benefitsPage,
   /\.member-card\s*>\s*\*/,
@@ -92,7 +91,7 @@ assert.match(
 );
 assert.match(
   benefitsPage,
-  /\.member-stats\s*\{[^}]*margin-top:\s*20rpx/s,
+  /\.member-stats\s*\{[^}]*margin-top:\s*32rpx/s,
   '积分信息应与权益数量保持设计稿中的垂直间隔',
 );
 assert.match(
@@ -112,7 +111,7 @@ assert.match(
 );
 assert.match(
   benefitsPage,
-  /\.asset-recovery \.recovery-button\s*\{[^}]*margin:\s*0 16rpx/s,
+  /\.asset-recovery\s*\{[^}]*margin:\s*20rpx 20rpx 16rpx/s,
   '恢复按钮应与设计稿的左右内缩对齐',
 );
 assert.match(
@@ -125,6 +124,8 @@ assert.match(
   /\.asset-recovery \.contact-button\s*\{[^}]*color:\s*#65482f/s,
   '联系客服按钮文字不能与白色背景融在一起',
 );
+assert.match(benefitsPage, /<image v-if="displayAvatar"[^>]*>[\s\S]*?<view v-else class="avatar avatar-placeholder">茶<\/view>/, '未设置头像时显示茶');
+assert.match(benefitsPage, /<image v-if="item\.icon"[^>]*>[\s\S]*?<text v-else class="benefit-icon-fallback">茶<\/text>/, '未设置权益图标时显示茶');
 assert.match(benefitsPage, /visibleBenefits = computed\(\(\) => state\.overview\?\.benefits/, '权益页应使用后端返回的当前等级权益');
 assert.match(benefitsPage, /activeBenefitCount/, '会员卡应展示已点亮的权益数量');
 assert.match(benefitsPage, /popupEnabled === true/, '仅启用弹框且配置图片的权益可点击');

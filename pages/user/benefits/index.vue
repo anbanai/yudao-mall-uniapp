@@ -3,18 +3,12 @@
     <view class="page">
       <view class="member-shell" :key="memberSession">
         <view class="member-card" :style="memberCardStyle">
-          <view class="member-card-header">
-            <view class="member-profile">
-              <image v-if="displayAvatar" class="avatar" :src="assetUrl(displayAvatar)" mode="aspectFill" />
-              <view v-else class="avatar avatar-placeholder">{{ displayName.slice(0, 1) }}</view>
-              <view class="profile-copy">
-                <text class="member-name">{{ displayName }}</text>
-                <text class="member-validity">{{ levelExpireText }}</text>
-              </view>
-            </view>
-            <view class="member-rank">
-              <image v-if="state.overview?.levelIcon" class="level-badge" :src="assetUrl(state.overview.levelIcon)" mode="aspectFit" />
-              <text class="member-level">{{ state.overview?.levelName || '普通会员' }}</text>
+          <view class="member-profile">
+            <image v-if="displayAvatar" class="avatar" :src="assetUrl(displayAvatar)" mode="aspectFill" />
+            <view v-else class="avatar avatar-placeholder">茶</view>
+            <view class="profile-copy">
+              <text class="member-name">{{ displayName }}</text>
+              <text class="member-validity">{{ levelExpireText }}</text>
             </view>
           </view>
           <view class="member-benefit-summary">
@@ -26,9 +20,13 @@
             <text class="stat-label">会员积分</text>
             <text class="stat-value">{{ state.overview?.point ?? 0 }}</text>
           </view>
-          <view class="level-expire">
-            <uni-icons type="info" size="14" color="#ffffff" />
+          <view v-if="upgradeText" class="level-expire">
+            <text class="_icon-info-o" aria-hidden="true"></text>
             <text>{{ upgradeText }}</text>
+          </view>
+          <view class="member-rank">
+            <image v-if="!state.overview?.levelBackgroundUrl && state.overview?.levelIcon" class="level-badge" :src="assetUrl(state.overview.levelIcon)" mode="aspectFit" />
+            <text class="member-level">{{ state.overview?.levelName || '普通会员' }}</text>
           </view>
         </view>
         <!-- #ifdef MP-WEIXIN -->
@@ -77,7 +75,7 @@
           <view v-for="item in visibleBenefits" :key="item.code" class="benefit-item" :class="{ inactive: !item.active, clickable: canOpenBenefitPopup(item) }" @tap="openBenefitPopup(item)">
             <view class="benefit-icon-frame" :class="{ 'has-icon': item.icon }">
               <image v-if="item.icon" class="benefit-icon-image" :src="assetUrl(item.icon)" mode="aspectFit" />
-              <text v-else class="benefit-icon-fallback">{{ iconText(item) }}</text>
+              <text v-else class="benefit-icon-fallback">茶</text>
             </view>
             <text class="benefit-name">{{ item.name }}</text>
           </view>
@@ -152,7 +150,14 @@
     return state.overview?.levels?.find((level) => Number(level.level) > current) || null;
   });
   const upgradeText = computed(() => {
-    if (!nextLevel.value) return '您已达到最高等级';
+    if (!state.overview?.levels?.length) return '';
+    if (!nextLevel.value) {
+      const threshold = state.overview?.consumptionThreshold;
+      if (threshold > 0 && state.overview.levelName) {
+        return `12个月内累计消费满￥${threshold / 100}，即可保留为${state.overview.levelName}`;
+      }
+      return '您已达到最高等级';
+    }
     const threshold = Number(nextLevel.value.consumptionThreshold);
     if (!Number.isFinite(threshold) || threshold <= 0) {
       return `继续积累消费，即可升级为${nextLevel.value.name}`;
@@ -197,12 +202,6 @@
     if (formal) void load();
   });
 
-  function iconText(item) {
-    if (item.code === 'POINT_MULTIPLIER') return '分';
-    if (item.code?.includes('BIRTHDAY')) return '生';
-    if (item.code?.includes('QUARTER')) return '季';
-    return '礼';
-  }
   function assetUrl(path) { return sheep.$url.cdn(path); }
   function canOpenBenefitPopup(item) { return item?.popupEnabled === true && !!item.popupImageUrl; }
   function openBenefitPopup(item) {
@@ -251,37 +250,64 @@
 </script>
 
 <style lang="scss" scoped>
-  .page { padding: 34rpx 25rpx 60rpx; color: #65482f; background-color: #fbf6e9; background-image: linear-gradient(115deg, rgba(237, 229, 187, .28) 0%, transparent 36%, rgba(255, 220, 199, .2) 64%, transparent 100%), linear-gradient(35deg, rgba(255, 255, 255, .34) 0%, transparent 46%, rgba(247, 227, 185, .24) 100%), linear-gradient(180deg, #f8f7e7 0%, #fff2df 52%, #faf6e9 100%); background-position: top center; }
-  .member-shell { display: block; padding: 18rpx; border: 2rpx solid rgba(255, 255, 255, .9); border-radius: 16rpx; background: rgba(255, 255, 255, .92); box-shadow: 0 10rpx 28rpx rgba(110, 83, 47, .06); }
-  .member-card { position: relative; box-sizing: border-box; min-height: 296rpx; padding: 28rpx 28rpx 20rpx; overflow: hidden; border-radius: 28rpx; background-color: #555a63; background-image: linear-gradient(120deg, #777d88, #42464f 52%, #777b84); background-position: center; background-size: cover; color: #fff; box-shadow: 0 8rpx 20rpx rgba(35, 37, 42, .14); }
-  .member-card::before { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(110deg, rgba(31, 34, 42, .16), rgba(255, 255, 255, .08)); content: ''; }
-  .member-card-header, .member-benefit-summary, .member-stats, .level-expire { position: relative; }
-  .member-card-header { display: flex; align-items: flex-start; justify-content: space-between; }
-  .member-profile { display: flex; min-width: 0; align-items: center; gap: 16rpx; }
-  .avatar { width: 56rpx; height: 56rpx; flex: 0 0 56rpx; border: 2rpx solid rgba(255, 255, 255, .9); border-radius: 50%; }
+  .page {
+    padding: 34rpx 26rpx 60rpx;
+    color: #65482f;
+    background-color: #fbf6e9;
+    background-image: url('./paper.jpg');
+    background-size: 100% auto;
+    background-repeat: repeat-y;
+  }
+  .member-shell {
+    padding: 12rpx 14rpx 14rpx;
+    border: 2rpx solid #fff;
+    border-radius: 14rpx;
+    background: linear-gradient(180deg, #ffedd5, #fff 55%);
+  }
+  .member-card {
+    position: relative;
+    box-sizing: border-box;
+    height: 292rpx;
+    padding: 32rpx 212rpx 0 34rpx;
+    overflow: hidden;
+    border-radius: 32rpx;
+    background: #414147 center / 100% 100% no-repeat;
+    color: #fff;
+  }
+  .member-profile { display: flex; align-items: center; gap: 14rpx; }
+  .avatar { box-sizing: content-box; width: 56rpx; height: 56rpx; flex: 0 0 56rpx; border: 2rpx solid #fff; border-radius: 50%; }
   .avatar-placeholder { display: flex; align-items: center; justify-content: center; background: #8d603b; font-size: 28rpx; }
-  .profile-copy { display: flex; min-width: 0; flex-direction: column; gap: 4rpx; }
-  .member-name { overflow: hidden; max-width: 230rpx; font-size: 30rpx; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-  .member-validity { font-size: 18rpx; line-height: 1.35; opacity: .92; }
-  .member-rank { position: absolute; top: 0; right: 0; z-index: 1; display: flex; width: 180rpx; flex-direction: column; align-items: center; }
-  .level-badge { width: 180rpx; height: 180rpx; margin-top: 44rpx; }
-  .member-level { position: absolute; top: 0; left: 0; z-index: 2; width: 100%; overflow: hidden; font-size: 32rpx; font-weight: 700; line-height: 1.3; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-  .member-benefit-summary { display: flex; align-items: baseline; gap: 10rpx; margin-top: 10rpx; font-size: 30rpx; }
-  .member-benefit-count { color: #ffb650; font-size: 48rpx; font-weight: 700; line-height: 1; }
-  .member-stats { display: flex; align-items: baseline; gap: 12rpx; margin-top: 20rpx; }
-  .stat-label { font-size: 24rpx; font-weight: 600; }
-  .stat-value { color: #ffb650; font-size: 72rpx; font-weight: 700; line-height: 1; }
-  .level-expire { display: flex; align-items: center; gap: 8rpx; overflow: hidden; margin-top: 0; font-size: 18rpx; line-height: 1.35; opacity: .94; white-space: nowrap; }
+  .profile-copy { display: flex; min-width: 0; flex-direction: column; }
+  .member-name { overflow: hidden; font-size: 30rpx; font-weight: 700; line-height: 36rpx; text-overflow: ellipsis; white-space: nowrap; }
+  .member-validity { font-size: 16rpx; line-height: 22rpx; }
+  .member-rank {
+    position: absolute;
+    right: 16rpx;
+    bottom: 28rpx;
+    display: flex;
+    width: 186rpx;
+    flex-direction: column;
+    align-items: center;
+    gap: 14rpx;
+  }
+  .level-badge { width: 176rpx; height: 176rpx; }
+  .member-level { width: 100%; overflow: hidden; font-size: 34rpx; font-weight: 700; line-height: 44rpx; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+  .member-benefit-summary { display: flex; align-items: baseline; gap: 8rpx; margin-top: 10rpx; font-size: 24rpx; font-weight: 600; line-height: 1.2; }
+  .member-benefit-count { color: #ffb650; font-size: 38rpx; line-height: 42rpx; }
+  .member-stats { display: flex; align-items: baseline; gap: 12rpx; margin-top: 32rpx; }
+  .stat-label { flex-shrink: 0; font-size: 24rpx; font-weight: 600; }
+  .stat-value { color: #ffb650; font-size: 68rpx; font-weight: 700; line-height: 72rpx; }
+  .level-expire { position: absolute; left: 34rpx; right: 204rpx; bottom: 28rpx; display: flex; align-items: center; gap: 4rpx; font-size: 16rpx; line-height: 20rpx; }
+  .level-expire ._icon-info-o { flex: none; font-size: 18rpx; }
   .section-head { display: flex; justify-content: center; align-items: center; gap: 20rpx; margin: 12rpx 0 28rpx; }
-  .benefit-panel { margin-top: 32rpx; padding: 34rpx 34rpx 72rpx; border: 2rpx solid rgba(255, 255, 255, .95); border-radius: 18rpx; background: linear-gradient(180deg, #fff0dc, #fff 40%); box-shadow: 0 10rpx 28rpx rgba(110, 83, 47, .04); }
+  .benefit-panel { margin-top: 40rpx; padding: 24rpx 34rpx 72rpx; border: 2rpx solid rgba(255, 255, 255, .95); border-radius: 18rpx; background: linear-gradient(180deg, #fff0dc, #fff 40%); box-shadow: 0 10rpx 28rpx rgba(110, 83, 47, .04); }
   .section-head::before, .section-head::after { width: 58rpx; height: 10rpx; border-radius: 10rpx; background: linear-gradient(90deg, rgba(255, 190, 112, 0), #ffc078); box-shadow: 0 12rpx 10rpx rgba(255, 177, 89, .14); content: ''; }
   .section-head::after { transform: scaleX(-1); }
-  .section-title { font-size: 36rpx; font-weight: 600; }
-  .asset-recovery { margin-top: 20rpx; }
-  .asset-recovery button { box-sizing: border-box; height: 78rpx; margin: 0; padding: 0 12rpx; border: 0; border-radius: 10rpx; background: #ff9b19; color: #fff; font-size: 30rpx; line-height: 78rpx; }
+  .section-title { font-size: 32rpx; font-weight: 600; }
+  .asset-recovery { margin: 20rpx 20rpx 16rpx; }
+  .asset-recovery button { box-sizing: border-box; height: 78rpx; margin: 0; padding: 0 12rpx; border: 0; border-radius: 10rpx; background: #ffa022; color: #fff; font-size: 30rpx; font-weight: 500; line-height: 78rpx; }
   .asset-recovery button::after { border: 0; }
-  .asset-recovery .recovery-button { margin: 0 16rpx; box-shadow: 0 6rpx 14rpx rgba(232, 141, 22, .12); }
-  .recovery-note, .recovery-message { display: block; margin-top: 16rpx; color: #96928b; font-size: 22rpx; line-height: 1.5; text-align: center; }
+  .recovery-note, .recovery-message { display: block; margin-top: 12rpx; color: #999; font-size: 22rpx; line-height: 1.5; text-align: center; }
   .recovery-message { margin-bottom: 12rpx; padding: 0 16rpx; background: transparent; color: #96928b; font-size: 22rpx; text-align: center; }
   .recovery-message .result-title { display: inline; margin-bottom: 0; color: inherit; font-size: inherit; font-weight: 400; }
   .asset-recovery .contact-button { display: inline-block; width: auto; height: 44rpx; margin: 8rpx auto 0; padding: 0 12rpx; background: transparent; color: #65482f; font-size: 22rpx; line-height: 44rpx; }
