@@ -32,8 +32,8 @@ assert.equal(
   '快捷入口都应使用图片素材',
 );
 assert.match(userPage, /memberNavbarStyle/, '个人中心自定义导航栏应提供标题');
-assert.match(userPage, /memberConfig\.value\.profileBackground/, '会员顶部背景应使用后台配置素材');
-assert.match(userPage, /memberConfig\.registerBanner/, '会员卡应使用后台配置素材');
+assert.match(userPage, /:bgStyle="template\.page"/, '个人中心应使用统一的页面背景图');
+assert.doesNotMatch(userPage, /profileBackground|registerBanner/, '个人中心不应再单独配置局部背景图');
 assert.match(
   userAvatar,
   /\/static\/img\/shop\/default_avatar\.png/,

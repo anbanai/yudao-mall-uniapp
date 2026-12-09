@@ -10,7 +10,7 @@
     onShareAppMessage
     sharePage="user"
   >
-    <view class="member-hero" :style="memberHeroStyle">
+    <view class="member-hero">
       <view class="profile-row">
         <view class="profile-main" @tap="openProfile">
           <image class="avatar" :src="avatarUrl" mode="scaleToFill" @error="onAvatarError" />
@@ -29,7 +29,6 @@
         <text class="member-promo-title">注册会员 尊享权益</text>
         <text class="member-promo-description">限时专属新人礼 | 新人专属积分 | 15项会员权益</text>
       </view>
-      <image v-if="memberConfig.registerBanner" class="member-promo-background" :src="memberConfig.registerBanner" mode="aspectFill" />
       <view class="member-promo-action">
         <text>{{ isFormalLogin ? '查看权益' : '去注册' }}</text>
         <text class="member-promo-arrow">›</text>
@@ -131,9 +130,6 @@
   };
   const userStore = sheep.$store('user');
   const memberConfig = computed(() => template.value?.page?.memberCenter || {});
-  const memberHeroStyle = computed(() => memberConfig.value.profileBackground
-    ? { backgroundImage: `url(${memberConfig.value.profileBackground})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-    : {});
   const defaultShortcuts = [
     { key: 'member-shop', title: '会员商城', section: 'member', icon: '', path: '/pages/goods/list', visible: true },
     { key: 'points', title: '我的积分', section: 'member', icon: '', path: '/pages/user/wallet/score', visible: true },
@@ -264,13 +260,7 @@
     height: 181rpx;
     overflow: hidden;
   }
-  .member-promo-background {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .member-hero { background: #f4eadc; }
+  .member-hero { background: transparent; }
   .profile-row {
     z-index: 1;
     position: absolute;
@@ -316,7 +306,7 @@
     margin: 0 45rpx;
     border-radius: 24rpx;
     overflow: hidden;
-    background: linear-gradient(110deg, #ffe4bd, #f5b66e);
+    background: transparent;
   }
   .member-promo-copy { position: absolute; z-index: 1; top: 22rpx; left: 30rpx; display: flex; flex-direction: column; gap: 10rpx; color: #765035; }
   .member-promo-title { font-size: 34rpx; font-weight: 700; }
