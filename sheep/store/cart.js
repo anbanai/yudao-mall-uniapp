@@ -18,17 +18,18 @@ const cart = defineStore('cart', {
       const { data, code } = await CartApi.getCartList();
       if (!isCurrentSession(epoch)) return;
       if (code === 0) {
-        this.list = [...data.validList, ...data.invalidList];
+        this.list = [...data.validList, ...data.invalidList.map((item) => ({ ...item, unavailable: true }))];
         this.newList = data.validList;
 
         // 计算各种关联属性
         this.selectedIds = [];
-        this.isAllSelected = true;
+        const selectable = this.editMode ? this.list : this.newList;
+        this.isAllSelected = selectable.length > 0;
         this.totalPriceSelected = 0;
-        (this.editMode ? this.list : this.newList).forEach((item) => {
+        selectable.forEach((item) => {
           if (item.selected) {
             this.selectedIds.push(item.id);
-            this.totalPriceSelected += item.count * item.sku?.price;
+            if (!item.unavailable) this.totalPriceSelected += item.count * item.sku.price;
           } else {
             this.isAllSelected = false;
           }
@@ -93,8 +94,10 @@ const cart = defineStore('cart', {
 
     // 全选购物车商品
     async selectAll(flag) {
+      const rows = this.editMode ? this.list : this.newList;
+      if (!rows.length) return;
       const { code } = await CartApi.updateCartSelected({
-        ids: this.list.map((item) => item.id),
+        ids: rows.map((item) => item.id),
         selected: flag,
       });
       if (code === 0) {
