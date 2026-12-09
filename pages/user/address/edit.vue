@@ -31,12 +31,7 @@
           >
           </uni-easyinput>
         </uni-forms-item>
-        <uni-forms-item
-          name="areaName"
-          label="省市区"
-          @tap="state.showRegion = true"
-          class="form-item"
-        >
+        <uni-forms-item name="areaName" label="省市区" @tap="openRegionPicker" class="form-item">
           <uni-easyinput
             v-model="state.model.areaName"
             disabled
@@ -85,6 +80,7 @@
 
     <!-- 省市区弹窗 -->
     <su-region-picker
+      :areas="state.areas"
       :show="state.showRegion"
       @cancel="state.showRegion = false"
       @confirm="onRegionConfirm"
@@ -95,17 +91,19 @@
 <script setup>
   import SuSwitch from '../components/su-switch.vue';
   import SuRegionPicker from '../components/su-region-picker.vue';
-  import { ref, reactive, unref } from 'vue';
+  import { getCurrentInstance, ref, reactive, unref } from 'vue';
   import sheep from '@/sheep';
   import { onLoad } from '@dcloudio/uni-app';
-  import { isEmpty } from '@/sheep/helper/lodash';
+  import { resolveImportedRegion } from '@/sheep/helper/regionSelection.mjs';
   import { mobile } from '@/sheep/validate/form';
   import AreaApi from '@/sheep/api/system/area';
   import AddressApi from '@/sheep/api/member/address';
 
+  const page = getCurrentInstance().proxy;
   const addressFormRef = ref(null);
   const state = reactive({
     showRegion: false,
+    areas: [],
     model: {
       name: '',
       mobile: '',
@@ -153,16 +151,36 @@
     state.showRegion = false;
   };
 
-  // 获得地区数据
-  const getAreaData = () => {
-    if (isEmpty(uni.getStorageSync('areaData'))) {
-      AreaApi.getAreaTree().then((res) => {
-        if (res.code === 0) {
-          uni.setStorageSync('areaData', res.data);
-        }
-      });
+  let pendingAreas;
+  async function loadAreas() {
+    if (state.areas.length) return state.areas;
+    const cached = uni.getStorageSync('areaData');
+    if (Array.isArray(cached) && cached.length) {
+      state.areas = cached;
+    } else {
+      pendingAreas ??= AreaApi.getAreaTree()
+        .then((res) => {
+          if (res?.code === 0 && Array.isArray(res.data) && res.data.length) {
+            state.areas = res.data;
+            uni.setStorageSync('areaData', res.data);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          pendingAreas = undefined;
+        });
+      await pendingAreas;
     }
-  };
+    return state.areas;
+  }
+
+  async function openRegionPicker() {
+    if ((await loadAreas()).length) {
+      state.showRegion = true;
+    } else {
+      sheep.$helper.toast('地区加载失败，请点击省市区重试');
+    }
+  }
 
   // 保存收货地址
   const onSave = async () => {
@@ -206,9 +224,24 @@
     });
   };
 
+  async function fillWechatAddress(data) {
+    Object.assign(state.model, {
+      detailAddress: data.address,
+      mobile: data.mobile,
+      name: data.consignee,
+    });
+    const areas = await loadAreas();
+    const region = resolveImportedRegion(areas, data);
+    if (region) {
+      Object.assign(state.model, region);
+    } else {
+      sheep.$helper.toast(
+        areas.length ? '请手动选择对应的省市区' : '地区加载失败，请点击省市区重试',
+      );
+    }
+  }
+
   onLoad(async (options) => {
-    // 获得地区数据
-    getAreaData();
     // 情况一：基于 id 获得收件地址
     if (options.id) {
       let { code, data } = await AddressApi.getAddress(options.id);
@@ -216,29 +249,25 @@
         return;
       }
       state.model = data;
+      return;
     }
-    // 情况二：微信导入
+    if (options.from === 'wechat') {
+      page.getOpenerEventChannel().once('wechatAddress', fillWechatAddress);
+      return;
+    }
+    // 兼容旧版地址导入链接
     if (options.data) {
-      let data = JSON.parse(options.data);
-      const areaData = uni.getStorageSync('areaData');
-      const findAreaByName = (areas, name) => areas.find((item) => item.name === name);
-
-      let provinceObj = findAreaByName(areaData, data.province_name);
-      let cityObj = provinceObj ? findAreaByName(provinceObj.children, data.city_name) : undefined;
-      let districtObj = cityObj ? findAreaByName(cityObj.children, data.district_name) : undefined;
-      let areaId = (districtObj || cityObj || provinceObj).id;
-
-      state.model = {
-        ...state.model,
-        areaId,
-        areaName: [data.province_name, data.city_name, data.district_name]
-          .filter(Boolean)
-          .join(' '),
-        defaultStatus: false,
-        detailAddress: data.address,
-        mobile: data.mobile,
-        name: data.consignee,
-      };
+      let data;
+      try {
+        // H5 路由可能已解码参数，避免再次解码地址中的百分号。
+        const value = options.data;
+        data = JSON.parse(value.startsWith('{') ? value : decodeURIComponent(value));
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
+      } catch {
+        sheep.$helper.toast('地址导入失败，请重新选择');
+        return;
+      }
+      await fillWechatAddress(data);
     }
   });
 </script>

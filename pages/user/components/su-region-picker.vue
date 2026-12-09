@@ -63,6 +63,10 @@
    */
   import { computed, reactive } from 'vue';
   const props = defineProps({
+    areas: {
+      type: Array,
+      required: true,
+    },
     show: {
       type: Boolean,
       default: false,
@@ -88,7 +92,6 @@
       default: '确认',
     },
   });
-  const areaData = uni.getStorageSync('areaData');
 
   const getSizeByNameLength = (name) => {
     let length = name.length;
@@ -105,10 +108,10 @@
   });
   const emits = defineEmits(['confirm', 'cancel', 'change']);
 
-  const provinceList = areaData;
+  const provinceList = computed(() => props.areas);
 
   const cityList = computed(() => {
-    return areaData?.[state.currentIndex[0]]?.children || [];
+    return provinceList.value[state.currentIndex[0]]?.children || [];
   });
   const districtList = computed(() => {
     return cityList.value[state.currentIndex[1]]?.children || [];
@@ -157,7 +160,7 @@
     // #ifdef MP-WEIXIN
     if (state.moving) return;
     // #endif
-    const result = resolveRegionSelection(provinceList, state.currentIndex);
+    const result = resolveRegionSelection(provinceList.value, state.currentIndex);
 
     if (event) emits(event, result);
   };
