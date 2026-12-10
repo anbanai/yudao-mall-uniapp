@@ -21,13 +21,17 @@
       type: String,
       default: '规格',
     },
+    placeholder: {
+      type: String,
+      default: '选择',
+    },
   });
   const value = computed(() => {
     if (!props.sku?.id) {
-      return '选择';
+      return props.placeholder;
     }
     if (!props.sku.properties?.length) {
-      return '选择';
+      return props.placeholder;
     }
     let str = '';
     props.sku.properties.forEach((property) => {

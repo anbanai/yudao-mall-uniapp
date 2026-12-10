@@ -44,6 +44,7 @@
       default: 0,
     },
   });
+  const emit = defineEmits(['rating-change']);
 
   const state = reactive({
     commentList: [], // 评论列表，只展示最近的 3 条
@@ -51,10 +52,21 @@
   });
 
   watch([() => props.goodsId, () => props.refreshKey], async ([id], _, onCleanup) => {
-    if (!id) return;
+    emit('rating-change', null);
+    if (!id) {
+      state.commentList = [];
+      state.total = 0;
+      return;
+    }
     let active = true;
     onCleanup(() => { active = false; });
-    const result = await CommentApi.getCommentPage(id, 1, 3, 0);
+    const [result, rateResult] = await Promise.all([
+      CommentApi.getCommentPage(id, 1, 3, 0),
+      CommentApi.getCommentRate(id).catch(() => null),
+    ]);
+    if (active && rateResult?.code === 0) {
+      emit('rating-change', rateResult.data?.goodCommentRate);
+    }
     if (active && result?.code === 0) {
       state.commentList = result.data.list;
       state.total = result.data.total;
@@ -94,11 +106,13 @@
       .cicon-forward {
         font-size: 24rpx;
         line-height: normal;
-        color: var(--ui-BG-Main);
+        color: $dark-9;
         margin-top: 4rpx;
       }
+
     }
   }
+
   .comment-box {
     border-bottom: 2rpx solid #eeeeee;
     &:last-child {

@@ -122,8 +122,7 @@
               }}</view>
               <detail-share-button />
             </view>
-            <view v-if="state.goodsInfo.introduction" class="subtitle-text ss-line-1">{{ state.goodsInfo.introduction }}</view>
-            <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}</view>
+            <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}%</view>
             <view v-if="supplierName" class="supplier-line">供应商：{{ supplierName }}</view>
           </view>
 
@@ -152,7 +151,8 @@
             <detail-cell-sku
               v-model="state.selectedSku.goods_sku_text"
               :sku="state.selectedSku"
-              label="规格"
+              label="选择"
+              placeholder="产品规格"
               @tap="state.showSelectSku = true"
             />
           </view>
@@ -175,7 +175,12 @@
         </view>
 
         <!-- 评价 -->
-        <detail-comment-card class="detail-comment-selector" :goodsId="state.goodsId" :refresh-key="refreshKey" />
+        <detail-comment-card
+          class="detail-comment-selector"
+          :goodsId="state.goodsId"
+          :refresh-key="refreshKey"
+          @rating-change="onCommentRatingChange"
+        />
         <!-- 详情 -->
         <detail-content-card
           class="detail-content-selector"
@@ -320,10 +325,10 @@
   const supplierName = computed(
     () => state.goodsInfo?.merchantName || state.goodsInfo?.supplierName || '',
   );
-  const goodsRatingText = computed(() => {
-    const value = Number(state.goodsInfo?.goodCommentRate);
-    return Number.isFinite(value) && value > 0 ? `${value}%` : '';
-  });
+  const goodsRatingText = ref('');
+  function onCommentRatingChange(goodCommentRate) {
+    goodsRatingText.value = Number.isFinite(goodCommentRate) ? goodCommentRate : '';
+  }
   const goodsSwiper = computed(() => {
     const images = Array.isArray(state.goodsInfo?.sliderPicUrls) && state.goodsInfo.sliderPicUrls.length
       ? state.goodsInfo.sliderPicUrls
