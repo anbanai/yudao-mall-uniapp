@@ -17,7 +17,6 @@
           <text class="nickname">{{ nickname }}</text>
         </view>
       </view>
-      <button class="checkin-hit-area ss-reset-button" aria-label="签到" @tap="openCheckin" />
     </view>
     <view
       class="member-promo"
@@ -187,10 +186,6 @@
     sheep.$router.go('/pages/user/info');
   }
 
-  function openCheckin() {
-    sheep.$router.go('/pages/app/sign');
-  }
-
   function openMembership() {
     if (userStore.isFormalLogin) sheep.$router.go('/pages/user/benefits/index');
     else showAuthModal();
@@ -292,15 +287,6 @@
     font-size: 40rpx;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-  .checkin-hit-area {
-    position: absolute;
-    z-index: 1;
-    top: 58rpx;
-    right: 0;
-    width: 178rpx;
-    height: 90rpx;
-    background: transparent;
   }
   .member-promo {
     position: relative;
