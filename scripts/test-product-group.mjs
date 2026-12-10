@@ -560,13 +560,12 @@ assert.match(
   '商品详情业务错误必须保留真实响应并进入失败分支',
 );
 assert.match(
-  read('../pages/goods/index.vue'),
+  read('../pages/goods/components/product-detail.vue'),
   /SpuApi\.getSpuDetail\(state\.goodsId\)[\s\S]*?\.catch\([^)]*\([^)]*\) => \{\s*state\.goodsInfo = null;\s*state\.skeletonLoading = false;/,
   '商品详情接口异常时必须结束骨架屏并显示不可用状态',
 );
 for (const page of [
   '../pages/goods/groupon.vue',
-  '../pages/goods/point.vue',
   '../pages/goods/seckill.vue',
   '../pages/activity/groupon/detail.vue',
 ]) {
@@ -700,7 +699,7 @@ for (const page of ['group-list', 'group-index']) {
 }
 assert.match(
   read('../sheep/components/s-layout/s-layout.vue'),
-  /forward\.query \?\? shareInfo\.value\.forward\.path/,
+  /forward\?\.query \?\? shareInfo\.value\.forward\?\.path/,
 );
 
 console.log(

@@ -1,189 +1,127 @@
 import assert from 'node:assert/strict';
-import { runInNewContext } from 'node:vm';
-import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { readFileSync } from 'node:fs';
-import { getPointExchangeStatus, getPointSkuQuantityLimit, getRemainingStock } from '../sheep/helper/productDetail.mjs';
+import { runInNewContext } from 'node:vm';
+import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue';
+import * as helpers from '../sheep/helper/productDetail.mjs';
+import { getPointOffers } from '../sheep/helper/pointExchange.mjs';
 import { invalidateSession, isCurrentSession, sessionEpoch } from '../sheep/helper/sessionEpoch.mjs';
 import { createDeliveryAddressLoader } from '../sheep/helper/deliveryAddress.mjs';
 
-const pointPage = readFileSync(new URL('../pages/goods/point.vue', import.meta.url), 'utf8');
-// Run the page setup with controlled activity and product responses.
-const setup = pointPage.split('<script setup>')[1].split('</script>')[0]
-  .replace(/^  import .*?;$/gm, '');
-const activity = { id: 12, spuId: 34, status: 0, stock: 3, products: [{ skuId: 1, stock: 3, point: 10 }], point: 10 };
-let product = null;
-let availableActivity = activity;
-const user = reactive({ isLogin: false, userInfo: { point: 99999 } });
-let getUserInfo = async () => ({ code: 0, data: { point: 263 } });
-let getAddresses = async () => ({ code: 0, data: [{ id: 1, defaultStatus: true }] });
-let showPage;
+const read = (file) => readFileSync(new URL('../pages/goods/' + file, import.meta.url), 'utf8');
+assert.match(read('point.vue'), /<product-detail\b[^>]* point-mode/);
+assert.doesNotMatch(read('index.vue'), /point-mode/);
+assert.match(read('index.vue'), /<product-detail\b/);
+const source = read('components/product-detail.vue');
+assert.doesNotMatch(source, /已兑换|销量|salesCount/);
+const setup = source.split('<script setup>')[1].split('</script>')[0]
+  .replace(/^  import [\s\S]*? from '[^']+';/gm, '');
+const activity = { id: 12, spuId: 34, stock: 3, point: 10, products: [
+  { skuId: '1', point: 10, stock: 0 },
+  { skuId: '2', point: 200, price: 500, stock: 3, count: 2 },
+] };
+const product = { id: 34, stock: 10, name: '茶', price: 1200, picUrl: 'tea.jpg',
+  sliderPicUrls: 'legacy', skus: [1, 2, 3].map((id) => ({ id, stock: id === 2 ? 2 : 4, price: 1200 })) };
+const props = reactive({ detailId: 12, refreshKey: 1, pointMode: true });
+const user = reactive({ isLogin: false });
+let getUserInfo = async () => ({ code: 0, data: { point: 150 } });
+let addressId = 1;
 let authOpened = false;
-const navigations = [];
+const orders = [];
 const messages = [];
-const page = runInNewContext(setup + `
-;({ state, shareInfo, getActivity, exchangeLabel, exchangePriceText, isExchangeDisabled,
-  loadDeliveryAddress, onBuy, onExchangeTap, onSkuChange, openSkuSelector })
-`, {
-  computed, reactive, ref, watch, getPointExchangeStatus, getRemainingStock, isCurrentSession, sessionEpoch,
-  createDeliveryAddressLoader, getPointSkuQuantityLimit,
-  onLoad() {}, onPageScroll() {},
-  onShow(callback) { showPage = callback; },
-  PointApi: { getPointActivity: () => ({ data: availableActivity }) },
-  SpuApi: { getSpuDetail: () => ({ data: structuredClone(product) }) },
-  UserApi: { getUserInfo: () => getUserInfo() },
-  AddressApi: { getAddressList: () => getAddresses() },
-  showAuthModal() { authOpened = true; },
-  PromotionActivityTypeEnum: { POINT: { type: 'point' } },
-  SharePageEnum: { POINT: { value: 'point' } },
-  sheep: {
-    $store: () => user,
-    $url: { css: (url) => url, cdn: (url) => url },
-    $platform: { share: { getShareInfo: (info) => info } },
-    $router: { go: (path, { data }) => navigations.push({ path, order: JSON.parse(data) }) },
-    $helper: { toast: (message) => messages.push(message) },
-  },
-  formatGoodsSwiper: (urls) => (urls || []).filter(Boolean).map((src) => ({ src })),
-  fen2yuan: (price) => (price / 100).toFixed(2),
-});
-await page.getActivity(activity.id);
-assert.equal(page.state.goodsInfo, null);
-assert.equal(Object.keys(page.shareInfo.value).length, 0);
-
-product = { id: activity.spuId, name: '积分商品', picUrl: 'goods.png', stock: 5, skus: [{ id: 1, stock: 5 }] };
-await page.getActivity(activity.id);
-assert.equal(page.state.goodsInfo.id, product.id);
-assert.equal(page.state.goodsInfo.stock, activity.stock);
-assert.equal(page.shareInfo.value.image, product.picUrl);
-assert.equal(page.shareInfo.value.title, product.name);
-assert.equal(page.state.goodsSwiper[0]?.src, product.picUrl);
-
-availableActivity = { ...activity, products: null };
-await page.getActivity(activity.id);
-assert.equal(page.state.skeletonLoading, false);
-assert.equal(page.state.goodsInfo, null);
-availableActivity = { ...activity, products: [{ ...activity.products[0], skuId: '1' }] };
-product.sliderPicUrls = 'legacy-image';
-await page.getActivity(activity.id);
-assert.equal(page.state.goodsSwiper[0].src, 'goods.png');
-assert.equal(page.state.goodsInfo.stock, 3);
-availableActivity = activity;
-product.sliderPicUrls = ['slide.jpg'];
-product.skus = [{ id: 1, stock: 0 }, { id: 2, stock: 5 }];
-await page.getActivity(activity.id);
-assert.equal(page.state.goodsSwiper[0].src, 'slide.jpg');
-assert.equal(page.state.goodsInfo.stock, 0);
-assert.equal(page.isExchangeDisabled.value, true);
-
-product.skus = [{ id: 1, stock: 5 }];
-
-availableActivity = { ...activity, stock: 0 };
-await page.getActivity(activity.id);
-assert.equal(page.state.goodsInfo.id, product.id);
-assert.equal(page.isExchangeDisabled.value, true);
-assert.equal(page.state.goodsInfo.skus[0].stock, 0);
-
-availableActivity = {
-  ...activity,
-  point: 100,
-  products: [
-    { skuId: 1, stock: 0, point: 100, price: 0 },
-    { skuId: 2, stock: 2, point: 18600, price: 0 },
-    { skuId: 3, stock: 1, point: 22000, price: 0 },
-  ],
-};
-product.skus = [{ id: 1, stock: 5 }, { id: 2, stock: 2 }, { id: 3, stock: 1 }];
-await page.getActivity(activity.id);
-assert.equal(page.exchangeLabel.value, '登录后兑换');
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+async function mount({ campaign = activity, spu = product } = {}) {
+  const scope = effectScope();
+  const instance = scope.run(() => runInNewContext(setup +
+    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap })', {
+    computed, reactive, ref, watch, defineProps: () => props, ...helpers, getPointOffers,
+    isCurrentSession, sessionEpoch, createDeliveryAddressLoader,
+    isEmpty: (value) => !value || !Object.keys(value).length,
+    fen2yuanSimple: (price) => String(price / 100), fen2yuan: (price) => (price / 100).toFixed(2),
+    formatGoodsSwiper: (urls) => urls,
+    SharePageEnum: { POINT: { value: 'point' }, GOODS: { value: 'goods' } },
+    PointApi: { getPointActivity: async () => ({ data: campaign }) },
+    SpuApi: { getSpuDetail: async (id) => { assert.equal(id, 34); return { code: 0, data: structuredClone(spu) }; } },
+    OrderApi: { getSettlementProduct: async () => ({ data: [], code: 0 }) },
+    ActivityApi: { getActivityListBySpuId: async () => ({ data: [], code: 0 }) },
+    CouponApi: { getCouponTemplateList: async () => ({ data: [], code: 0 }) },
+    UserApi: { getUserInfo: () => getUserInfo() },
+    AddressApi: { getAddressList: async () => ({ code: 0, data: [{ id: addressId, defaultStatus: true }] }) },
+    showAuthModal() { authOpened = true; },
+    sheep: { $store: () => user, $url: { cdn: (url) => url },
+      $platform: { share: { getShareInfo: (info, poster) => ({ ...info, query: 'spm=test', forward: { path: 'pages/index/index?spm=test' }, poster }) } },
+      $router: { go: (path, { data }) => { assert.equal(path, '/pages/order/confirm'); orders.push(JSON.parse(data)); } },
+      $helper: { toast: (message) => messages.push(message) } },
+  }));
+  await tick();
+  return { ...instance, unmount: () => scope.stop() };
+}
+for (const fixture of [{ campaign: null }, { campaign: { ...activity, products: null } }, { spu: null }]) {
+  const page = await mount(fixture);
+  assert.equal(page.state.goodsInfo, null);
+  assert.equal(page.state.skeletonLoading, false);
+  assert.equal(Object.keys(page.shareInfo.value).length, 0);
+  page.unmount();
+}
+const page = await mount();
+assert.equal(page.goodsSwiper.value[0], 'tea.jpg');
+assert.equal(page.shareInfo.value.params.page, 'point');
+assert.equal(page.shareInfo.value.params.query, activity.id);
+assert.equal(page.shareInfo.value.poster.point, 200);
+assert.equal(page.shareInfo.value.forward.query, 'id=12&spm=test');
+assert.equal(page.shareInfo.value.forward.path, 'pages/index/index?spm=test');
+assert.equal(page.priceRangeText.value, '12');
+assert.equal(page.pointPriceText.value, '200 积分 + ¥5');
+assert.equal(page.remainingStock.value, 2);
 page.onExchangeTap();
 assert.equal(authOpened, true);
-assert.equal(page.state.showSelectSku, false);
-
 user.isLogin = true;
+await tick();
+page.onExchangeTap();
+assert.equal(messages.at(-1), '还差 50 积分');
+assert.equal(page.state.showSelectSku, false);
+const sku = { ...page.state.goodsInfo.skus[1], goods_num: 1 };
+page.onSkuChange(sku);
+const cashOrder = page.onBuy(sku);
+sku.goods_num = 2;
+await cashOrder;
+sku.goods_num = 1;
+assert.deepEqual(orders.pop(), { items: [{ skuId: 2, count: 1 }], addressInfo: { id: 1, defaultStatus: true } });
+
+let resolveOldBalance;
+getUserInfo = () => new Promise((resolve) => { resolveOldBalance = resolve; });
+props.refreshKey++;
 await nextTick();
-await showPage();
-assert.equal(
-  page.isExchangeDisabled.value,
-  true,
-  'opening the detail page must block exchange when every in-stock SKU costs more than the balance',
-);
-assert.equal(page.exchangeLabel.value, '还差 18337 积分');
-assert.equal(page.exchangePriceText.value, '18600', 'the exchange price stays visible above the shortfall');
 page.onExchangeTap();
 assert.equal(page.state.showSelectSku, false);
-
-let resolveBalance;
-getUserInfo = () => new Promise((resolve) => { resolveBalance = resolve; });
-const pending = showPage();
-assert.equal(page.exchangeLabel.value, '查询积分中');
-assert.equal(page.isExchangeDisabled.value, true, 'a cached balance must not enable exchange while refreshing');
-resolveBalance({ code: 0, data: { point: 18600 } });
-await pending;
-assert.equal(page.exchangeLabel.value, '立即兑换');
-assert.equal(page.exchangePriceText.value, '18600');
-assert.equal(page.isExchangeDisabled.value, false, 'an exact balance can redeem an available SKU');
+addressId = 2;
+getUserInfo = async () => ({ code: 0, data: { point: 400 } });
+invalidateSession();
+await tick();
+resolveOldBalance({ code: 0, data: { point: 0 } });
+await tick();
 page.onExchangeTap();
 assert.equal(page.state.showSelectSku, true);
-
-page.onSkuChange({ id: 2, stock: 2, point: 18600, pointPrice: 500, count: 2 });
-assert.equal(page.exchangeLabel.value, '还差 18600 积分');
-assert.equal(page.exchangePriceText.value, '37200+￥10.00');
-assert.equal(page.isExchangeDisabled.value, true);
-page.state.showSelectSku = false;
-page.openSkuSelector();
-assert.equal(page.state.showSelectSku, true, 'the specification row can reopen an unaffordable selection for editing');
-page.onSkuChange({ id: 2, stock: 2, point: 18600, pointPrice: 500, count: 1 });
-assert.equal(page.isExchangeDisabled.value, false);
-assert.equal(page.exchangePriceText.value, '18600+￥5.00');
-
-getUserInfo = async () => { throw new Error('offline'); };
-await showPage();
-assert.equal(page.exchangeLabel.value, '重试查询积分');
-getUserInfo = async () => ({ code: 0, data: { point: 0 } });
-await page.onExchangeTap();
-assert.equal(page.exchangeLabel.value, '还差 18600 积分', 'a confirmed zero balance shows a shortfall after retry');
-
-getUserInfo = () => new Promise((resolve) => { resolveBalance = resolve; });
-const oldAccountRequest = showPage();
-const resolveOldBalance = resolveBalance;
-await page.loadDeliveryAddress();
-assert.equal(page.state.deliveryAddress.id, 1);
-getAddresses = async () => ({ code: 0, data: [{ id: 2, defaultStatus: true }] });
-invalidateSession();
-getUserInfo = async () => ({ code: 0, data: { point: 263 } });
-await nextTick();
-resolveOldBalance({ code: 0, data: { point: 99999 } });
-await oldAccountRequest;
-assert.equal(page.exchangeLabel.value, '还差 18337 积分', 'a balance response from a prior account is ignored');
-assert.equal(page.state.showSelectSku, false);
-await page.loadDeliveryAddress();
-assert.equal(page.state.deliveryAddress.id, 2, 'switching accounts must replace the cached delivery address');
-
-getUserInfo = async () => ({ code: 0, data: { point: 50000 } });
-await showPage();
-const sku = { id: 2, stock: 2, limitCount: 2, point: 18600, count: 3 };
-page.openSkuSelector();
-await page.onBuy(sku);
-assert.deepEqual(navigations, []);
-assert.deepEqual(messages, ['超过可兑换数量']);
-
-sku.count = 2;
-await Promise.all([page.onBuy(sku), page.onBuy(sku)]);
-assert.deepEqual(navigations, [{
-  path: '/pages/order/confirm',
-  order: {
-    order_type: 'goods',
-    buy_type: 'point',
-    pointActivityId: activity.id,
-    items: [{ skuId: 2, count: 2 }],
-    addressInfo: { id: 2, defaultStatus: true },
-  },
-}]);
-
-availableActivity = null;
-await page.getActivity(activity.id);
-assert.equal(page.state.goodsInfo, null);
-assert.equal(page.state.skeletonLoading, false);
-assert.equal(page.state.activityError, '活动不存在或已结束');
-assert.equal(Object.keys(page.shareInfo.value).length, 0);
-
+await page.onExchange({ ...sku, goods_num: 3 });
+assert.equal(messages.at(-1), '超过可兑换数量');
+await Promise.all([page.onExchange({ ...sku, goods_num: 2 }), page.onExchange(sku)]);
+assert.deepEqual(orders.splice(0), [{ order_type: 'goods', buy_type: 'point', pointActivityId: 12,
+  items: [{ skuId: 2, count: 2 }], addressInfo: { id: 2, defaultStatus: true } }]);
+for (const id of [1, 3]) {
+  const cashSku = { ...page.state.goodsInfo.skus.find((row) => row.id === id), goods_num: 2 };
+  page.onSkuChange(cashSku);
+  assert.equal(page.remainingStock.value, 0);
+  if (id === 3) assert.equal(page.pointPriceText.value, '该规格不可兑换');
+  page.state.showSelectSku = true;
+  await page.onExchange(cashSku);
+  assert.equal(orders.length, 0);
+  await page.onBuy(cashSku);
+  assert.deepEqual(orders.pop().items, [{ skuId: id, count: 2 }]);
+}
+page.unmount();
+const single = await mount({ campaign: { ...activity, stock: 0 },
+  spu: { ...product, skus: [product.skus[0]], specType: false } });
+assert.equal(single.remainingStock.value, 0);
+await single.onBuyTap();
+assert.equal(orders.pop().items[0].skuId, 1);
+single.unmount();
 console.log('point detail checks passed');

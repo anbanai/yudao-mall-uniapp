@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const goods = await read('pages/goods/index.vue');
+const goods = await read('pages/goods/components/product-detail.vue');
 const confirm = await read('pages/order/confirm.vue');
 const checkout = await import('../sheep/helper/orderMerchant.mjs');
 
@@ -46,7 +46,7 @@ test('posting reviews stops on failure and returning to a product refreshes its 
   const card = await read('pages/goods/components/detail/detail-comment-card.vue');
   assert.ok(posting.includes('if (result?.code !== 0) return'));
   assert.ok(card.includes('props.refreshKey'));
-  assert.ok(goods.includes(':refresh-key="commentRefreshKey"'));
+  assert.ok(goods.includes(':refresh-key="refreshKey"'));
 });
 
 test('portrait product labels fit the gallery and failed images offer a retry', async () => {

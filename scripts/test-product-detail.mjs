@@ -123,7 +123,6 @@ assert.equal(getPointExchangeStatus(100, 50, 2).canExchange, true);
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [
   goodsPage,
-  pointPage,
   tabbar,
   selector,
   orderConfirm,
@@ -132,8 +131,7 @@ const [
   goodsColumn,
   skuSelector,
 ] = await Promise.all([
-  read('pages/goods/index.vue'),
-  read('pages/goods/point.vue'),
+  read('pages/goods/components/product-detail.vue'),
   read('pages/goods/components/detail/detail-tabbar.vue'),
   read('pages/goods/components/s-select-seckill-sku.vue'),
   read('pages/order/confirm.vue'),
@@ -145,7 +143,7 @@ const [
 
 const goodsTemplate = goodsPage.split('</template>')[0];
 const cardTemplate = goodsColumn.split('<script')[0];
-assert.doesNotMatch(goodsTemplate, /stock-summary|已售(?!罄)|剩余库存|剩余\s*\{\{/);
+assert.doesNotMatch(goodsTemplate, /stock-summary|已售(?!罄)|已兑换|销量/);
 assert.doesNotMatch(cardTemplate, /formatSales\(|formatStock\(|data\.(?:salesCount|stock)\b/);
 assert.match(goodsList, /sort: 'salesCount'/);
 assert.doesNotMatch(skuSelector, /formatStock\(/);
@@ -161,9 +159,8 @@ assert.match(
 );
 assert.match(goodsPage, /AddressApi\.getAddressList\(\)/);
 assert.match(goodsPage, /addressInfo: state\.deliveryAddress/);
-assert.match(pointPage, /已兑换 \{\{ redeemedCount \}\}/);
-assert.match(pointPage, /:point-balance="pointBalance"/);
-assert.match(pointPage, /activityError/);
+assert.match(goodsPage, /:point-mode="pointMode"/);
+assert.match(goodsPage, /v-if="pointMode" class="exchange-stock">剩余库存/);
 assert.match(tabbar, /cicon-home-o/);
 assert.match(tabbar, /cicon-cart-o/);
 assert.match(selector, /pointShortfall/);

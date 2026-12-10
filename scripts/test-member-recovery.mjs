@@ -306,7 +306,7 @@ test('原地换号立即清空旧概览，并忽略旧账号未完成的请求',
 });
 
 test('商品详情按名称展示供应商，兼容旧数据的 supplierName', () => {
-  const page = source('pages/goods/index.vue');
+  const page = source('pages/goods/components/product-detail.vue');
   assert.match(page, /v-if="supplierName"[^>]*>供应商：{{ supplierName }}/);
   assert.match(page, /const supplierName = computed\(\s*\(\) => state\.goodsInfo\?\.merchantName \|\| state\.goodsInfo\?\.supplierName \|\| ''/);
 });
