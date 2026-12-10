@@ -2,6 +2,7 @@
 <template>
   <!-- 商品卡片 -->
   <view>
+    <button v-if="state.loadFailed" class="ss-reset-button" @tap="retry++">积分商品加载失败，点击重试</button>
     <!-- 布局1. 单列大图（上图，下内容）-->
     <view
       v-if="layoutType === LayoutTypeEnum.ONE_COL_BIG_IMG && state.spuList.length"
@@ -143,7 +144,7 @@
   /**
    * 商品卡片
    */
-  import { computed, reactive, watch } from 'vue';
+  import { computed, reactive, ref, watch } from 'vue';
   import sheep from '@/sheep';
   import SpuApi from '@/sheep/api/product/spu';
   import PointApi from '@/sheep/api/promotion/point';
@@ -162,6 +163,7 @@
   };
 
   const state = reactive({
+    loadFailed: false,
     spuList: [],
     leftSpuList: [],
     rightSpuList: [],
@@ -232,50 +234,50 @@
 
   //endregion
 
-  /**
-   * 根据商品编号列表，获取商品列表
-   * @param ids 商品编号列表
-   * @return {Promise<undefined>} 商品列表
-   */
-  async function getPointActivityDetailList(ids) {
-    const { data } = await PointApi.getPointActivityListByIds(ids);
-    return Array.isArray(data) ? data : [];
+  async function getActivityCards(activities) {
+    if (!activities.length) return [];
+    const ids = activities.map((activity) => activity.spuId).join(',');
+    const { code, data, msg } = await SpuApi.getSpuListByIds(ids);
+    if (code !== 0) throw new Error(msg || '积分商品加载失败');
+    return mergePointActivitiesWithSpus(activities, data, PromotionActivityTypeEnum.POINT.type);
   }
 
-  /**
-   * 根据商品编号列表，批量获取商品详情
-   * @param ids 商品编号列表
-   * @return {Promise<Array>} 商品列表
-   */
-  async function getSpuList(ids) {
-    if (ids.length === 0) {
-      return [];
-    }
-    const { data } = await SpuApi.getSpuListByIds(ids.join(','));
-    return Array.isArray(data) ? data : [];
-  }
-
+  const retry = ref(0);
+  const allEnabled = computed(() => props.data?.sourceType === 'all');
   const activityIds = computed(() => Array.isArray(props.data?.activityIds) ? props.data.activityIds.join(',') : '');
-  watch([tenantReady, activityIds, layoutType], async ([ready, ids, layout], _, onCleanup) => {
+  watch([tenantReady, allEnabled, activityIds, layoutType, retry], async ([ready, all, ids, layout], _, onCleanup) => {
     let current = true;
     onCleanup(() => { current = false; });
+    state.loadFailed = false;
     state.spuList = [];
     state.leftSpuList = [];
     state.rightSpuList = [];
     count = 0;
     leftHeight = 0;
     rightHeight = 0;
-    if (!ready || !ids) return;
+    if (!ready || (!all && !ids)) return;
     try {
-      const activityList = await getPointActivityDetailList(ids);
-      if (!current) return;
-      const spuList = await getSpuList(activityList.map((activity) => activity.spuId));
-      if (!current) return;
-      state.spuList = mergePointActivitiesWithSpus(
-        activityList,
-        spuList,
-        PromotionActivityTypeEnum.POINT.type,
-      );
+      if (all) {
+        const pageSize = 50;
+        const cards = [];
+        for (let pageNo = 1; ; pageNo++) {
+          const { code, data, msg } = await PointApi.getPointActivityPage({ pageNo, pageSize });
+          if (!current) return;
+          if (code !== 0) throw new Error(msg || '积分活动加载失败');
+          const pageCards = await getActivityCards(data.list);
+          cards.push(...pageCards);
+          if (!current) return;
+          if (pageNo * pageSize >= data.total) break;
+        }
+        state.spuList = cards;
+      } else {
+        const { code, data, msg } = await PointApi.getPointActivityListByIds(ids);
+        if (!current) return;
+        if (code !== 0) throw new Error(msg || '积分活动加载失败');
+        const cards = await getActivityCards(data);
+        if (!current) return;
+        state.spuList = cards;
+      }
 
       // 只有双列布局时需要
       if (layout === LayoutTypeEnum.TWO_COL) {
@@ -283,6 +285,8 @@
         calculateGoodsColumn();
       }
     } catch (error) {
+      if (!current) return;
+      state.loadFailed = true;
       console.error('加载积分商城装修组件失败', error);
     }
   }, { immediate: true });
