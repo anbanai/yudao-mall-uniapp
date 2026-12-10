@@ -2,11 +2,11 @@ import request from '@/sheep/request';
 
 const CouponApi = {
   // 获得优惠劵模板列表
-  getCouponTemplateListByIds: (ids) => {
+  getCouponTemplateListByIds: (ids, claimableOnly = true) => {
     return request({
       url: '/promotion/coupon-template/list-by-ids',
       method: 'GET',
-      params: { ids, claimableOnly: true },
+      params: { ids, claimableOnly },
       custom: {
         noRefresh: true, // 携带当前会员凭证以返回真实的 canTake
         showLoading: false, // 不展示 Loading，避免领取优惠劵时，不成功提示

@@ -33,19 +33,19 @@
               <!-- 两列时，领取按钮坚排 -->
               <button
                 v-if="columns === 2"
-                @click.stop="onGetCoupon(item.id)"
+                @click.stop="onCouponAction(item)"
                 class="ss-reset-button card-btn vertical"
                 :style="[btnStyles]"
               >
-                <view class="btn-text">立即领取</view>
+                <view class="btn-text">{{ isClaimedCoupon(item) ? '去使用' : '立即领取' }}</view>
               </button>
               <button
                 v-else
                 class="ss-reset-button card-btn"
                 :style="[btnStyles]"
-                @click.stop="onGetCoupon(item.id)"
+                @click.stop="onCouponAction(item)"
               >
-                立即领取
+                {{ isClaimedCoupon(item) ? '去使用' : '立即领取' }}
               </button>
             </template>
           </su-coupon>
@@ -181,9 +181,23 @@
     emit('eligibility-change');
   }
 
+  function isClaimedCoupon(item) {
+    return item.claimed === true || (
+      item.canTake === false && ['ALREADY_TAKEN', 'TAKE_LIMIT_REACHED'].includes(item.reasonCode)
+    );
+  }
+
+  function onCouponAction(item) {
+    if (isClaimedCoupon(item)) {
+      sheep.$router.go('/pages/index/category');
+      return;
+    }
+    return onGetCoupon(item.id, item);
+  }
+
   function onNewcomerAction(item) {
     if (item.claimed) {
-      sheep.$router.go('/pages/goods/list');
+      sheep.$router.go('/pages/index/category');
       return;
     }
     if (!item.canTake && item.reasonCode !== 'LOGIN_REQUIRED') {
@@ -220,13 +234,16 @@
   }
 
   // 立即领取优惠券
-  async function onGetCoupon(id) {
+  async function onGetCoupon(id, item) {
     await sheep.$router.requireFormalAuth(async () => {
       const { code, msg } = await CouponApi.takeCoupon(id);
       if (code !== 0) {
         uni.showToast({ title: msg || '领取失败', icon: 'none' });
         return;
       }
+      item.claimed = true;
+      item.canTake = false;
+      item.reasonCode = 'TAKE_LIMIT_REACHED';
       await refreshAfterClaim();
     });
   }
@@ -251,10 +268,11 @@
       let listedIds;
       const hasToken = Boolean(uni.getStorageSync('token'));
       if (!props.newcomerOnly) {
-        const result = await CouponApi.getCouponTemplateListByIds(ids.join(','));
+        const result = await CouponApi.getCouponTemplateListByIds(ids.join(','), false);
         if (!current() || result?.code !== 0) return;
         const templates = result.data || [];
-        couponList.value = templates.filter((item) => item.newcomerOnly !== true && item.canTake !== false);
+        couponList.value = templates.filter((item) =>
+          item.newcomerOnly !== true && (item.canTake !== false || isClaimedCoupon(item)));
         listedIds = new Set(templates.map((item) => String(item.id)));
         newcomerIds = templates.filter((item) => item.newcomerOnly === true).map((item) => item.id);
         // 售罄模板会从可领列表移除，会员仍可使用先前领取的新人券。

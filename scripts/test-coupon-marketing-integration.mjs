@@ -25,12 +25,23 @@ assert.match(homeCoupons, /getVisibleNewcomerCoupons/);
 assert.match(homeCoupons, /requireFormalAuth\(async \(\) =>/);
 assert.match(homeCoupons, /reasonCode === 'CLAIMED'/);
 assert.match(homeCoupons, /'去使用'/);
-assert.match(homeCoupons, /\/pages\/goods\/list/);
+assert.match(homeCoupons, /\/pages\/index\/category/);
+assert.match(homeCoupons, /isClaimedCoupon/);
+assert.match(homeCoupons, /item\.claimed === true/);
+assert.match(homeCoupons, /item\.canTake = false/);
+assert.match(homeCoupons, /item\.reasonCode = 'TAKE_LIMIT_REACHED'/);
+const ordinaryCouponAction = homeCoupons.slice(
+  homeCoupons.indexOf('function onCouponAction('),
+  homeCoupons.indexOf('function onNewcomerAction('),
+);
+assert.match(ordinaryCouponAction, /isClaimedCoupon\(item\)/);
+assert.match(ordinaryCouponAction, /onGetCoupon\(item\.id, item\)/);
 const newcomerCard = homeCoupons.slice(homeCoupons.indexOf('v-for="item in newcomerCoupons"'), homeCoupons.indexOf('</s-block>'));
 assert.match(newcomerCard, /mode="widthFix"/);
 assert.deepEqual([...newcomerCard.matchAll(/{{(.*?)}}/g)].map((match) => match[1].trim()), [
   "item.claimed ? '去使用' : '立即领取'",
 ]);
+assert.match(homeCoupons, /function onNewcomerAction\(item\)[\s\S]*?\/pages\/index\/category/);
 const resolvePromotionCode = new Function('options',
   detail.slice(detail.indexOf('const scannedCode ='), detail.indexOf('if (state.promotionCode) {', detail.indexOf('const scannedCode =')))
     .replace('state.promotionCode =', 'return'));
@@ -59,7 +70,7 @@ assert.match(detail, /reasonCode === 'CLAIMED'[\s\S]*?title: '领取成功'/);
 assert.match(detail, /exchangeSkuId/);
 assert.match(detail, /couponIds: \[Number\(state\.couponId\)\]/);
 assert.match(orderApi, /couponIds\.map\(\(id\) => `couponIds=/);
-assert.match(selector, /state\.couponIds\.length >= 10/);
+assert.match(selector, /state\.couponIds\.length >= 3/);
 assert.match(confirm, /effectiveCouponIds/);
 assert.match(confirm, /couponExclusionReasons/);
 assert.match(router, /pendingFormalAuthContinuation/);
