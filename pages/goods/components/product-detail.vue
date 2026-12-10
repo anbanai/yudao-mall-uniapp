@@ -83,7 +83,7 @@
                 :key="coupon.id"
                 @tap="onOpenActivity"
               >
-                [劵]满{{ fen2yuanSimple(coupon.usePrice) }}元{{
+                [立减券]满{{ fen2yuanSimple(coupon.usePrice) }}元{{
                   coupon.discountType === 1
                     ? '减' + fen2yuanSimple(coupon.discountPrice) + '元'
                     : '打' + formatDiscountPercent(coupon.discountPercent) + '折'
