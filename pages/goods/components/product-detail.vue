@@ -343,7 +343,8 @@
     return Math.min(activity.value?.stock || 0, state.goodsInfo?.stock || 0,
       offers.value.reduce((sum, offer) => sum + offer.stock, 0));
   });
-  const pointQuote = computed(() => selectedOffer.value || (!state.selectedSku.id && activity.value));
+  const pointQuote = computed(() => selectedOffer.value ||
+    (!state.selectedSku.id && Number(activity.value?.point) >= 1 ? activity.value : null));
   const pointPriceText = computed(() => {
     if (!props.pointMode) return '';
     if (!pointQuote.value) return '该规格不可兑换';
