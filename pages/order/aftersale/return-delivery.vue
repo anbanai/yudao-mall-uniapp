@@ -24,7 +24,7 @@
         >
         <view class="shipment-row"
           >费用承担：{{ feePayerText(state.shipment.feePayer)
-          }}<text v-if="state.shipment.actualFee"
+          }}<text v-if="state.shipment.actualFee != null"
             >（￥{{ fen2yuan(state.shipment.actualFee) }}）</text
           ></view
         >
@@ -100,9 +100,9 @@
           </picker>
         </view>
         <view class="estimate" v-if="state.preview"
-          >预计费用：{{ feePayerText(state.preview.feePayer)
-          }}<text v-if="state.preview.estimatedFee"
-            >，约 ￥{{ fen2yuan(state.preview.estimatedFee) }}</text
+          >费用承担：{{ feePayerText(state.preview.feePayer)
+          }}<text v-if="state.preview.estimatedFee != null"
+            >，预计运费 ￥{{ fen2yuan(state.preview.estimatedFee) }}</text
           ></view
         >
         <button

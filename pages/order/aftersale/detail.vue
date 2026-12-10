@@ -164,6 +164,13 @@
         >
           一键退货/预约取件
         </button>
+        <button
+          v-if="state.info.status === 62 && state.info.orderId"
+          class="ss-reset-button btn"
+          @tap="sheep.$router.go('/pages/order/detail', { id: state.info.orderId })"
+        >
+          返回订单查看售后选项
+        </button>
         <button class="ss-reset-button contcat-btn btn" @tap="onContactKefu"> 联系客服 </button>
       </view>
     </su-fixed>

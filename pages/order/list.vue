@@ -19,10 +19,11 @@
         @tap="onOrderDetail(order.id)"
       >
         <view class="order-card-header ss-flex ss-col-center ss-row-between ss-p-x-20">
-          <button class="ss-reset-button order-no" @tap.stop="sheep.$helper.copyText(order.no)">
-            <text>订单号：{{ order.no }}</text>
-            <text class="copy-label">复制</text>
-          </button>
+          <view class="order-no ss-flex ss-col-center" @tap.stop>
+            <text>订单号：</text>
+            <text user-select>{{ order.no }}</text>
+            <button class="ss-reset-button copy-label" @tap.stop="sheep.$helper.copyText(order.no, '请长按订单号选择复制')">复制</button>
+          </view>
           <view class="order-state ss-font-26" :class="formatOrderColor(order)">
             {{ formatOrderStatus(order) }}{{ combinationStatusLabel(order) && combinationStatusLabel(order) !== formatOrderStatus(order) ? " · " + combinationStatusLabel(order) : "" }}
           </view>

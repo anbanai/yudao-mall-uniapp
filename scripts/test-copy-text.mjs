@@ -118,7 +118,7 @@ const miniProgramCopyText = new Function(
   },
 );
 
-miniProgramCopyText('wechat-order-no');
+miniProgramCopyText('wechat-order-no', '请长按订单号选择复制');
 assert.equal(miniProgramClipboardCalls.length, 1);
 assert.equal(miniProgramClipboardCalls[0].data, 'wechat-order-no');
 assert.deepEqual(errorLogs, [
@@ -127,11 +127,12 @@ assert.deepEqual(errorLogs, [
     { errMsg: 'setClipboardData:fail system denied' },
   ],
 ]);
-assert.equal(toastCalls.at(-1), '复制失败: setClipboardData:fail system denied');
+assert.equal(toastCalls.at(-1), '请长按订单号选择复制');
 
-assert.match(detailSource, /@tap="onCopy">\{\{ state\.orderInfo\.no \}\}/);
-assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyText\(order\.no\)"/);
-assert.match(detailSource, /copyText\(state\.orderInfo\.no\)/);
+assert.match(listSource, /<text user-select>.*order\.no/);
+assert.match(detailSource, /user-select>\{\{ state\.orderInfo\.no \}\}/);
+assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyText\(order\.no, '请长按订单号选择复制'\)"/);
+assert.match(detailSource, /copyText\(state\.orderInfo\.no, '请长按订单号选择复制'\)/);
 assert.match(detailSource, /<button\b[^>]*@tap\.stop="sheep\.\$helper\.copyText\(subOrder\.logisticsNo\)"[^>]*>\s*复制\s*<\/button>/);
 assert.doesNotMatch(detailSource, /orderId:\s*0/);
 assert.doesNotMatch(helperSource, /export function getOrderNo/);

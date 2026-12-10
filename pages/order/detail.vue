@@ -169,7 +169,7 @@
         <view v-if="state.orderInfo.no" class="notice-item--center">
           <view class="ss-flex ss-flex-1">
             <text class="title">订单编号：</text>
-            <text class="detail" @tap="onCopy">{{ state.orderInfo.no }}</text>
+            <text class="detail" user-select>{{ state.orderInfo.no }}</text>
           </view>
           <button class="ss-reset-button copy-btn" @tap="onCopy">复制</button>
         </view>
@@ -328,7 +328,7 @@
 
   // 复制
   const onCopy = () => {
-    sheep.$helper.copyText(state.orderInfo.no);
+    sheep.$helper.copyText(state.orderInfo.no, '请长按订单号选择复制');
   };
 
   // 去支付

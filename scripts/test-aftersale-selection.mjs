@@ -23,6 +23,9 @@ assert.doesNotMatch(
 assert.match(applySource, /<uni-forms[^>]*:modelValue="formData"/);
 assert.match(applySource, /if \(!formData\.applyReason\)/);
 
+const rejectedDetail = fs.readFileSync(new URL('../pages/order/aftersale/detail.vue', import.meta.url), 'utf8');
+assert.match(rejectedDetail, /v-if="state.info.status === 62 && state.info.orderId"\s+class="[^"]+"\s+@tap="sheep\.\$router\.go\('\/pages\/order\/detail', \{ id: state.info.orderId \}\)"/);
+
 const state = createAfterSaleSelectionState();
 
 toggleAfterSaleWay(state, '10');
