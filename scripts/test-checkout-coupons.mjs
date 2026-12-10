@@ -59,7 +59,8 @@ response = { code: 0, data: quote };
 await page.getOrderInfo();
 assert.deepEqual(
   page.state.couponInfo.filter((c) => c.match).map((c) => c.id),
-  [1],
+  [1, 4],
+  'a coupon rejected by this combination remains selectable on its own',
 );
 assert.deepEqual(
   page.state.couponInfo.slice(1).map((c) => c.mismatchReason),
@@ -178,7 +179,9 @@ const pickerScript = parse(
   await readFile(pickerFile, 'utf8'),
 ).descriptor.scriptSetup.content.replace(/^\s*import\s+[\s\S]*?\s+from\s+'[^']+';/gm, '');
 const props = reactive({ modelValue: quote.coupons, selectedIds: [1], show: true });
+const notices = [];
 const picker = new Function(
+  'uni',
   'defineProps',
   'defineEmits',
   'computed',
@@ -187,6 +190,7 @@ const picker = new Function(
   `${pickerScript}
 return { state, toggleCoupon };`,
 )(
+  { showToast({ title }) { notices.push(title); } },
   () => props,
   () => () => {},
   computed,
@@ -199,4 +203,22 @@ await nextTick();
 props.show = true;
 await nextTick();
 assert.deepEqual(picker.state.couponIds, [1], 'discard unconfirmed selection when reopening');
+props.modelValue = [1, 2, 3, 4, 5].map((id) => ({ id, match: true, canStack: id !== 5 }));
+picker.toggleCoupon(2);
+picker.toggleCoupon(3);
+picker.toggleCoupon(4);
+assert.deepEqual(picker.state.couponIds, [1, 2, 3]);
+assert.match(notices.at(-1), /最多选择3张/);
+picker.toggleCoupon(1);
+picker.toggleCoupon(4);
+assert.deepEqual(picker.state.couponIds, [2, 3, 4]);
+picker.toggleCoupon(4);
+picker.toggleCoupon(5);
+assert.deepEqual(picker.state.couponIds, [2, 3]);
+assert.match(notices.at(-1), /单独使用/);
+picker.toggleCoupon(2);
+picker.toggleCoupon(3);
+picker.toggleCoupon(5);
+picker.toggleCoupon(1);
+assert.deepEqual(picker.state.couponIds, [5]);
 console.log('checkout coupon eligibility, submit, re-quote and picker checks passed');

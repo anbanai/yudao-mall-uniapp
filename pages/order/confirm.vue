@@ -355,7 +355,6 @@
     const exclusions = data.couponExclusionReasons || {};
     state.couponInfo = (data.coupons || []).map((coupon) => ({
       ...coupon,
-      match: coupon.match === true && !exclusions[coupon.id],
       mismatchReason: exclusions[coupon.id] || coupon.mismatchReason,
     }));
     state.orderPayload.couponIds = [...(data.effectiveCouponIds || [])];
