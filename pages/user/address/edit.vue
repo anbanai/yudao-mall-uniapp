@@ -21,11 +21,11 @@
           />
         </uni-forms-item>
 
-        <uni-forms-item name="mobile" label="手机号" class="form-item">
+        <uni-forms-item name="mobile" label="联系电话" class="form-item">
           <uni-easyinput
             v-model="state.model.mobile"
-            type="number"
-            placeholder="请输入手机号"
+            type="text"
+            placeholder="请输入手机号或固定电话"
             :inputBorder="false"
             placeholderStyle="color:#BBBBBB;font-size:30rpx;font-weight:400;line-height:normal"
           >
@@ -95,7 +95,7 @@
   import sheep from '@/sheep';
   import { onLoad } from '@dcloudio/uni-app';
   import { resolveImportedRegion } from '@/sheep/helper/regionSelection.mjs';
-  import { mobile } from '@/sheep/validate/form';
+  import { phone } from '@/sheep/validate/form';
   import AreaApi from '@/sheep/api/system/area';
   import AddressApi from '@/sheep/api/member/address';
 
@@ -123,7 +123,7 @@
         },
       ],
     },
-    mobile,
+    mobile: phone,
     detailAddress: {
       rules: [
         {
