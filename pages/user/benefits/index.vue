@@ -26,7 +26,7 @@
           </view>
           <view class="member-rank">
             <image v-if="!state.overview?.levelBackgroundUrl && state.overview?.levelIcon" class="level-badge" :src="assetUrl(state.overview.levelIcon)" mode="aspectFit" />
-            <text class="member-level">{{ state.overview?.levelName || '普通会员' }}</text>
+            <text v-if="state.overview?.levelName" class="member-level">{{ state.overview.levelName }}</text>
           </view>
         </view>
         <!-- #ifdef MP-WEIXIN -->

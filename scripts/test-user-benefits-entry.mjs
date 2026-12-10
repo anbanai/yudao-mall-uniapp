@@ -128,6 +128,7 @@ assert.match(benefitsPage, /<image v-if="displayAvatar"[^>]*>[\s\S]*?<view v-els
 assert.match(benefitsPage, /<image v-if="item\.icon"[^>]*>[\s\S]*?<text v-else class="benefit-icon-fallback">茶<\/text>/, '未设置权益图标时显示茶');
 assert.match(benefitsPage, /visibleBenefits = computed\(\(\) => state\.overview\?\.benefits/, '权益页应使用后端返回的当前等级权益');
 assert.match(benefitsPage, /activeBenefitCount/, '会员卡应展示已点亮的权益数量');
+assert.match(benefitsPage, /class="member-level">\{\{ state\.overview\.levelName \}\}<\/text>/, '会员卡应直接展示后台返回的当前等级名称');
 assert.match(benefitsPage, /popupEnabled === true/, '仅启用弹框且配置图片的权益可点击');
 assert.match(benefitsPage, /@tap="openBenefitPopup\(item\)"/, '权益卡片点击应调用弹框处理');
 assert.doesNotMatch(benefitsPage, /领取记录|function claim\(/, '页面不能展示未实现的领取流程');
