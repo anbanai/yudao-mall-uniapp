@@ -41,6 +41,23 @@ assert.match(newcomerCard, /mode="widthFix"/);
 assert.deepEqual([...newcomerCard.matchAll(/{{(.*?)}}/g)].map((match) => match[1].trim()), [
   "item.claimed ? '去使用' : '立即领取'",
 ]);
+const { couponArtwork } = await import('../sheep/components/s-coupon-block/artwork.mjs');
+assert.equal(couponArtwork(5, { bgImg: 'legacy.jpg' }, {}, false), '');
+const perCoupon = { bgImg: 'legacy.jpg', couponImages: { 5: 'five.jpg', 6: ' ' } };
+assert.equal(couponArtwork(5, perCoupon, {}, false), 'five.jpg');
+assert.equal(couponArtwork(6, perCoupon, {}, false), '');
+assert.equal(couponArtwork(7, perCoupon, {}, false), '');
+assert.equal(couponArtwork(5, perCoupon, { bgType: 'img', bgImg: 'new.jpg' }, true), 'new.jpg');
+assert.equal(couponArtwork(5, perCoupon, { bgType: 'color', bgImg: 'old.jpg' }, true), '');
+const ordinaryCouponCards = homeCoupons.slice(
+  homeCoupons.indexOf('v-for="(item, index) in couponList"'),
+  homeCoupons.indexOf('</scroll-view>'),
+);
+assert.match(ordinaryCouponCards, /mode="widthFix"/);
+assert.match(ordinaryCouponCards, /@tap="goCouponDetail\(item\)"/);
+assert.deepEqual([...ordinaryCouponCards.matchAll(/{{(.*?)}}/g)].map((match) => match[1].trim()), [
+  "isClaimedCoupon(item) ? '去使用' : '立即领取'",
+]);
 assert.match(homeCoupons, /function goToCouponUse\(item\)[\s\S]*?item\.useUrl/);
 assert.match(detail, /state\.coupon\.status === 1 \? '去使用'/);
 assert.match(detail, /state\.coupon\.useUrl \|\| '\/pages\/index\/category'/);
@@ -119,7 +136,7 @@ let listedTemplates = [ordinaryCoupon];
 let qualifiedCoupons = [];
 const renderedNewcomers = { value: [] };
 const loadCouponTemplates = new Function(
-  'tenantReady', 'couponList', 'CouponApi', 'getVisibleNewcomerCoupons', 'newcomerCoupons', 'sessionEpoch',
+  'tenantReady', 'ordinaryTemplates', 'CouponApi', 'getVisibleNewcomerCoupons', 'newcomerTemplates', 'sessionEpoch',
   `let latestRequest = 0;
   let displayedEpoch;
   const templateIds = { value: [5] };

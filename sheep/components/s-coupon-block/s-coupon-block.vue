@@ -1,62 +1,54 @@
 <!-- 装修营销组件：优惠券  -->
 <template>
   <s-block v-if="couponList.length || newcomerCoupons.length" :styles="wrapBlock ? blockStyles : undefined">
-    <scroll-view
-      v-if="couponList.length"
-      class="scroll-box"
-      scroll-x
-      scroll-anchoring
-      :style="[bgStyle, { marginLeft: `${data.space || 0}px` }]"
-    >
-      <view
-        class="coupon-box ss-flex"
-        :style="couponList.length === 2 ? couponBoxStyleTwo : couponBoxStyleNormal"
-      >
+    <scroll-view v-if="couponList.length" scroll-x scroll-anchoring>
+      <view class="coupon-row">
         <view
-          class="coupon-item"
-          :style="[couponBg, { marginLeft: `${data.space || 0}px` }]"
           v-for="(item, index) in couponList"
-          :key="index"
+          :key="item.id"
+          class="coupon-item"
+          :class="{ 'artwork-pending': !loadedImages.has(artwork(item.id)) }"
+          :style="{ width: couponWidth, marginLeft: index ? spacing + 'px' : 0 }"
+          @tap="goCouponDetail(item)"
         >
-          <su-coupon
-            :size="SIZE_LIST[columns - 1]"
-            :textColor="data.textColor"
-            background=""
-            :couponId="item.id"
-            :title="formatCouponTitle(item)"
-            :type="formatCouponDiscountType(item)"
-            :value="formatCouponDiscountValue(item)"
-            :sellBy="formatValidityType(item)"
-            :surplus="item.totalCount === -1 ? -1 : item.totalCount - item.takeCount"
+          <image
+            :key="artwork(item.id)"
+            :src="artwork(item.id)"
+            class="coupon-image"
+            mode="widthFix"
+            @load="loadedImages.add(artwork(item.id))"
+            @error="failedImages.add(artwork(item.id))"
+          />
+          <button
+            v-if="loadedImages.has(artwork(item.id))"
+            class="newcomer-button"
+            :class="{ 'vertical-button': columns === 2 }"
+            :style="btnStyles"
+            @tap.stop="onCouponAction(item)"
           >
-            <template v-slot:btn>
-              <!-- 两列时，领取按钮坚排 -->
-              <button
-                v-if="columns === 2"
-                @click.stop="onCouponAction(item)"
-                class="ss-reset-button card-btn vertical"
-                :style="[btnStyles]"
-              >
-                <view class="btn-text">{{ isClaimedCoupon(item) ? '去使用' : '立即领取' }}</view>
-              </button>
-              <button
-                v-else
-                class="ss-reset-button card-btn"
-                :style="[btnStyles]"
-                @click.stop="onCouponAction(item)"
-              >
-                {{ isClaimedCoupon(item) ? '去使用' : '立即领取' }}
-              </button>
-            </template>
-          </su-coupon>
+            {{ isClaimedCoupon(item) ? '去使用' : '立即领取' }}
+          </button>
         </view>
       </view>
     </scroll-view>
-    <view v-for="item in newcomerCoupons" :key="item.templateId" class="newcomer-coupon" @tap="onNewcomerAction(item)" :class="{ 'without-image': !newcomerImage }">
-      <image v-if="newcomerImage" :src="newcomerImage" class="newcomer-image" mode="widthFix" />
+    <view
+      v-for="item in newcomerCoupons"
+      :key="item.templateId"
+      class="newcomer-coupon" @tap="onNewcomerAction(item)"
+      :class="{ 'artwork-pending': !loadedImages.has(artwork(item.templateId)) }"
+    >
+      <image
+        :key="artwork(item.templateId)"
+        :src="artwork(item.templateId)"
+        class="coupon-image"
+        mode="widthFix"
+        @load="loadedImages.add(artwork(item.templateId))"
+        @error="failedImages.add(artwork(item.templateId))"
+      />
       <button
+        v-if="loadedImages.has(artwork(item.templateId))"
         class="newcomer-button"
-        :style="data.button ? { ...btnStyles, background: data.button.bgColor || 'transparent' } : undefined"
+        :style="btnStyles"
         :disabled="claimingId === item.templateId"
         @tap.stop="onNewcomerAction(item)"
       >
@@ -72,10 +64,8 @@
   import { tenantReady } from '@/sheep/store/app';
   import { sessionEpoch, isCurrentSession } from '@/sheep/helper/sessionEpoch.mjs';
   import { getVisibleNewcomerCoupons } from '@/sheep/helper/newcomerCoupons.mjs';
-  import { ref, watch, computed, onUnmounted } from 'vue';
-  import { CouponTemplateValidityTypeEnum, PromotionDiscountTypeEnum } from '@/sheep/helper/const';
-  import { floatToFixed2, formatDate } from '@/sheep/helper/utils';
-  import { formatDiscountPercent } from '@/sheep/hooks/useGoods';
+  import { reactive, ref, watch, computed, onUnmounted } from 'vue';
+  import { couponArtwork } from './artwork.mjs';
 
   const props = defineProps({
     newcomerOnly: Boolean,
@@ -92,86 +82,25 @@
   });
   const emit = defineEmits(['eligibility-change']);
   const columns = computed(() => props.data.columns || 1);
-  const SIZE_LIST = ['lg', 'md', 'xs'];
-  const couponBg = computed(() => ({
-    background: `url(${sheep.$url.cdn(props.data.bgImg)}) no-repeat top center / 100% 100%`,
-  }));
+  const spacing = computed(() => props.data.space || 0);
+  const couponWidth = computed(() =>
+    `calc(${100 / columns.value}% - ${spacing.value * (columns.value - 1) / columns.value}px)`);
+  const loadedImages = reactive(new Set());
+  const failedImages = reactive(new Set());
   const hasNewcomerBackground = computed(() => props.newcomerOnly && props.styles.bgType === 'img');
-  const newcomerImage = computed(() => {
-    const src = hasNewcomerBackground.value ? props.styles.bgImg : props.data.bgImg;
-    return src ? sheep.$url.cdn(src) : '';
-  });
   const blockStyles = computed(() => hasNewcomerBackground.value
     ? { ...props.styles, bgType: 'color', bgColor: 'transparent' }
     : props.styles);
   const btnStyles = computed(() => ({
-    background: props.data.button?.bgColor,
-    color: props.data.button?.color,
+    background: props.data.button ? props.data.button.bgColor || 'transparent' : '#b64b35',
+    color: props.data.button?.color || '#fff',
   }));
-  // 两列优惠券时的排版方式
-  const couponBoxStyleNormal = {
-    display: 'flex',
-    'justify-content': 'space-between',
-  };
-  // 非两列优惠券时的排版方式
-  const couponBoxStyleTwo = {
-    display: 'flex',
-    'justify-content': 'space-around',
-  };
-  // 设置背景样式
-  const bgStyle = computed(() => {
-    // 直接从 props.styles 解构
-    const { bgType, bgImg, bgColor } = props.styles;
+  const ordinaryTemplates = ref([]);
+  const newcomerTemplates = ref([]);
+  const couponList = computed(() => ordinaryTemplates.value.filter((item) => hasArtwork(item.id)));
+  const newcomerCoupons = computed(() =>
+    newcomerTemplates.value.filter((item) => hasArtwork(item.templateId)));
 
-    // 根据 bgType 返回相应的样式
-    return {
-      background: bgType === 'img' ? `url(${bgImg}) no-repeat top center / 100% 100%` : bgColor,
-    };
-  });
-  // 格式化【折扣类型】
-  const formatCouponDiscountType = (coupon) => {
-    if (coupon.discountType === PromotionDiscountTypeEnum.PRICE.type) {
-      return 'reduce';
-    }
-    if (coupon.discountType === PromotionDiscountTypeEnum.PERCENT.type) {
-      return 'percent';
-    }
-    return `未知【${coupon.discountType}】`;
-  };
-
-  // 格式化【折扣】
-  const formatCouponDiscountValue = (coupon) => {
-    if (coupon.discountType === PromotionDiscountTypeEnum.PRICE.type) {
-      return floatToFixed2(coupon.discountPrice);
-    }
-    if (coupon.discountType === PromotionDiscountTypeEnum.PERCENT.type) {
-      return formatDiscountPercent(coupon.discountPercent);
-    }
-    return `未知【${coupon.discountType}】`;
-  };
-
-  // 格式化【有效期限】
-  const formatValidityType = (row) => {
-    if (row.validityType === CouponTemplateValidityTypeEnum.DATE.type) {
-      return `${formatDate(row.validStartTime)} 至 ${formatDate(row.validEndTime)}`;
-    }
-    if (row.validityType === CouponTemplateValidityTypeEnum.TERM.type) {
-      return `领取后第 ${row.fixedStartTerm} - ${row.fixedEndTerm} 天内可用`;
-    }
-    return '未知【' + row.validityType + '】';
-  };
-
-  // 格式化【优惠券标题】
-  const formatCouponTitle = (coupon) => {
-    return `满${floatToFixed2(coupon.usePrice)}元${
-      coupon.discountType === PromotionDiscountTypeEnum.PRICE.type
-        ? ',减' + floatToFixed2(coupon.discountPrice) + '元'
-        : ',打' + formatDiscountPercent(coupon.discountPercent) + '折'
-    }`;
-  };
-
-  const couponList = ref([]);
-  const newcomerCoupons = ref([]);
   let latestRequest = 0;
   let displayedEpoch;
   const claimingId = ref(null);
@@ -190,6 +119,21 @@
   function goToCouponUse(item) {
     sheep.$router.go(item.useUrl || '/pages/index/category');
   }
+
+  function artwork(id) {
+    const src = couponArtwork(id, props.data, props.styles, props.newcomerOnly);
+    return src ? sheep.$url.cdn(src) : '';
+  }
+
+  function hasArtwork(id) {
+    const src = artwork(id);
+    return src && !failedImages.has(src);
+  }
+
+  function goCouponDetail(item) {
+    sheep.$router.go('/pages/coupon/detail', { id: item.id });
+  }
+
   function onCouponAction(item) {
     if (isClaimedCoupon(item)) {
       goToCouponUse(item);
@@ -250,9 +194,10 @@
       await refreshAfterClaim();
     });
   }
-  const templateIds = computed(() => props.newcomerOnly
-    ? [props.data.templateId].filter(Boolean)
-    : props.data.couponIds || []);
+  const templateIds = computed(() => {
+    const ids = props.newcomerOnly ? [props.data.templateId] : props.data.couponIds || [];
+    return ids.filter((id) => id && artwork(id));
+  });
 
   async function getCouponTemplateList() {
     const request = ++latestRequest;
@@ -260,11 +205,11 @@
     const current = () => tenantReady.value && request === latestRequest && isCurrentSession(epoch);
     const ids = templateIds.value;
     const selectedIds = new Set(ids.map(String));
-    newcomerCoupons.value = tenantReady.value && epoch === displayedEpoch
-      ? newcomerCoupons.value.filter((item) => item.claimed && selectedIds.has(String(item.templateId)))
+    newcomerTemplates.value = tenantReady.value && epoch === displayedEpoch
+      ? newcomerTemplates.value.filter((item) => item.claimed && selectedIds.has(String(item.templateId)))
       : [];
     displayedEpoch = epoch;
-    couponList.value = [];
+    ordinaryTemplates.value = [];
     if (!tenantReady.value || !ids.length) return;
     try {
       let newcomerIds = ids;
@@ -274,7 +219,7 @@
         const result = await CouponApi.getCouponTemplateListByIds(ids.join(','), false);
         if (!current() || result?.code !== 0) return;
         const templates = result.data || [];
-        couponList.value = templates.filter((item) =>
+        ordinaryTemplates.value = templates.filter((item) =>
           item.newcomerOnly !== true && (item.canTake !== false || isClaimedCoupon(item)));
         listedIds = new Set(templates.map((item) => String(item.id)));
         newcomerIds = templates.filter((item) => item.newcomerOnly === true).map((item) => item.id);
@@ -291,7 +236,7 @@
         refreshKey: props.refreshKey,
       });
       if (current()) {
-        newcomerCoupons.value = visible.filter((item) =>
+        newcomerTemplates.value = visible.filter((item) =>
           !listedIds || listedIds.has(String(item.templateId)) || item.claimed);
       }
     } catch (error) {
@@ -304,40 +249,22 @@
 </script>
 
 <style lang="scss" scoped>
-  .card-btn {
-    width: 140rpx;
-    height: 50rpx;
-    border-radius: 25rpx;
-    font-size: 24rpx;
-    line-height: 50rpx;
-
-    &.vertical {
-      width: 50rpx;
-      height: 140rpx;
-      margin: auto 20rpx auto 0;
-
-      .btn-text {
-        font-size: 24rpx;
-        text-align: center;
-        writing-mode: vertical-lr;
-      }
-    }
+  .coupon-row {
+    display: flex;
+    align-items: center;
   }
-
-  .coupon-item {
-    &:nth-of-type(1) {
-      margin-left: 0 !important;
-    }
-  }
-
+  .coupon-item,
   .newcomer-coupon {
     position: relative;
-    &.without-image { min-height: 80rpx; }
+    flex: none;
   }
-  .newcomer-image {
+  .coupon-image {
     display: block;
     width: 100%;
     height: auto;
+  }
+  .artwork-pending {
+    visibility: hidden;
   }
   .newcomer-button {
     position: absolute;
@@ -351,6 +278,18 @@
     background: #b64b35;
     color: #fff;
     font-size: 22rpx;
+  }
+  .newcomer-button.vertical-button {
+    width: 50rpx;
+    height: 140rpx;
+    max-height: 100%;
+    padding: 0;
+    font-size: 24rpx;
+    line-height: 1.2;
+    writing-mode: vertical-lr;
+    align-items: center;
+    justify-content: center;
+    display: flex;
   }
   .newcomer-button::after { border: 0; }
   .newcomer-button[disabled] { opacity: .55; }
