@@ -1,5 +1,25 @@
 <template>
-  <s-layout title="优惠券" :bgStyle="{ color: '#f4f4f4' }">
+  <s-layout title="优惠券" navbar="none" :bgStyle="{ color: '#f4f4f4' }">
+    <view class="coupon-navbar">
+      <su-status-bar />
+      <view class="coupon-navbar__body">
+        <view class="coupon-navbar__home" role="button" aria-label="商城首页" @tap="goHome">
+          <uni-icons type="home" size="30rpx" color="#111" />
+        </view>
+        <text class="coupon-navbar__title">优惠券</text>
+        <!-- #ifndef MP-WEIXIN -->
+        <view class="coupon-navbar__capsule" role="button" aria-label="快捷菜单" @tap="showMenuTools">
+          <uni-icons type="more-filled" size="28rpx" color="#111" />
+          <view class="coupon-navbar__divider" />
+          <view class="coupon-navbar__minus" />
+          <view class="coupon-navbar__divider" />
+          <view class="coupon-navbar__target">
+            <view class="coupon-navbar__target-dot" />
+          </view>
+        </view>
+        <!-- #endif -->
+      </view>
+    </view>
     <view class="coupon-tabs">
       <view
         v-for="(tab, index) in tabMaps"
@@ -22,13 +42,14 @@
       >
         <view class="coupon-main">
           <view class="coupon-ticket">
-            <view class="coupon-ticket-value">
-              <text class="coupon-currency">{{ item.discountType === 1 ? '￥' : '' }}</text>
-              <text>{{ couponValue(item) }}</text>
+            <view v-if="item.couponType === 2" class="coupon-ticket-value coupon-ticket-exchange">兑换券</view>
+            <view v-else class="coupon-ticket-value">
+              <text v-if="item.discountType === 1" class="coupon-currency">¥</text>
+              <text class="coupon-number" :style="amountStyle(item)">{{ couponValue(item) }}</text>
               <text v-if="item.discountType === 2" class="coupon-unit">折</text>
             </view>
             <view class="coupon-ticket-separator" />
-            <text class="coupon-ticket-limit">满{{ yuan(item.usePrice) }}元使用</text>
+            <text class="coupon-ticket-limit">{{ item.usePrice > 0 ? '满' + fen2yuanSimple(item.usePrice) + '元使用' : '无门槛' }}</text>
           </view>
           <view class="coupon-copy">
             <view class="coupon-title-row">
@@ -36,23 +57,28 @@
               <text v-if="item.status === 2" class="coupon-status">已使用</text>
               <text v-else-if="item.status === 3" class="coupon-status">已过期</text>
             </view>
-            <text class="coupon-validity">
-              有效期至 {{ sheep.$helper.timeFormat(item.validEndTime, 'yyyy.mm.dd hh:MM') }}
+            <text v-if="item.validEndTime" class="coupon-validity">
+              {{ validityText(item) }}
             </text>
           </view>
         </view>
 
         <view class="coupon-actions">
-          <view class="coupon-rule-toggle" @tap="toggleRule(item.id)">
+          <view class="coupon-rule-toggle" role="button" :aria-expanded="state.expandedCouponId === item.id" @tap="toggleRule(item.id)">
             <text>线上商城专用</text>
             <text class="coupon-rule-divider">|</text>
             <text>使用规则</text>
-            <text class="coupon-rule-arrow" :class="{ 'coupon-rule-arrow--open': state.expandedCouponId === item.id }" />
+            <text
+              class="coupon-rule-arrow"
+              :class="{ 'coupon-rule-arrow--open': state.expandedCouponId === item.id }"
+            />
           </view>
           <view class="coupon-buttons">
-            <button class="coupon-code-button" @tap="openCoupon(item)">核销码</button>
+            <button class="ss-reset-button coupon-code-button" @tap="openCoupon(item)"
+              >核销码</button
+            >
             <button
-              class="coupon-use-button"
+              class="ss-reset-button coupon-use-button"
               :class="{ 'coupon-use-button--disabled': item.status !== 1 }"
               :disabled="item.status !== 1"
               @tap="useCoupon(item)"
@@ -67,8 +93,13 @@
           <text class="coupon-rules-copy">{{ item.description || fallbackDescription(item) }}</text>
         </view>
       </view>
-      <uni-load-more v-if="state.pagination.total > state.pagination.list.length" :status="state.loadStatus" @tap="loadMore" />
+      <uni-load-more
+        v-if="state.pagination.total > state.pagination.list.length"
+        :status="state.loadStatus"
+        @tap="loadMore"
+      />
     </view>
+    <view v-else-if="state.loadFailed" class="coupon-empty" role="button" @tap="loadCoupons(true)">加载失败，点击重试</view>
     <view v-else-if="!state.loading" class="coupon-empty">暂无优惠券</view>
   </s-layout>
 </template>
@@ -78,6 +109,9 @@
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import CouponApi from '@/sheep/api/promotion/coupon';
+
+  import { fen2yuanSimple } from '@/sheep/hooks/useGoods';
+  import { showMenuTools } from '@/sheep/hooks/useModal';
 
   const tabMaps = [
     { name: '全部', value: 'all' },
@@ -91,8 +125,9 @@
     counts: { all: 0, used: 0, unused: 0, expired: 0 },
     expandedCouponId: null,
     loading: true,
+    loadFailed: false,
     requestToken: 0,
-    pagination: { list: [], total: 0, pageNo: 1, pageSize: 10 },
+    pagination: { list: [], total: 0, pageNo: 0, pageSize: 10 },
     loadStatus: 'more',
   });
 
@@ -100,19 +135,30 @@
 
   function couponValue(coupon) {
     return coupon.discountType === 1
-      ? yuan(coupon.discountPrice)
+      ? fen2yuanSimple(coupon.discountPrice)
       : Number(coupon.discountPercent || 0) / 10;
   }
 
-  function yuan(fen = 0) {
-    return (Number(fen || 0) / 100).toFixed(0);
+  // 为多位数面额留出货币符号或折扣单位的空间。
+  function amountStyle(coupon) {
+    const length = String(couponValue(coupon)).length;
+    return length > 2 ? { fontSize: Math.min(64, 162 / length) + 'rpx' } : {};
+  }
+
+  function validityText(coupon) {
+    const format = (time) => sheep.$helper.timeFormat(time, 'yyyy.mm.dd hh:MM');
+    return coupon.validStartTime
+      ? `${format(coupon.validStartTime)} 至 ${format(coupon.validEndTime)}`
+      : `有效期至 ${format(coupon.validEndTime)}`;
   }
 
   function fallbackDescription(coupon) {
-    const threshold = Number(coupon.usePrice || 0) > 0 ? `满${yuan(coupon.usePrice)}元可用，` : '';
-    const discount = coupon.discountType === 1
-      ? `减免${yuan(coupon.discountPrice)}元优惠券。`
-      : `可享${Number(coupon.discountPercent || 0) / 10}折优惠。`;
+    if (coupon.couponType === 2) return '可兑换指定商品。';
+    const threshold = Number(coupon.usePrice || 0) > 0 ? `满${fen2yuanSimple(coupon.usePrice)}元可用，` : '';
+    const discount =
+      coupon.discountType === 1
+        ? `减免${fen2yuanSimple(coupon.discountPrice)}元优惠券。`
+        : `可享${Number(coupon.discountPercent || 0) / 10}折优惠。`;
     return `线上商城${threshold}${discount}`;
   }
 
@@ -131,24 +177,34 @@
     if (reset) {
       state.pagination.list = [];
       state.pagination.total = 0;
-      state.pagination.pageNo = 1;
+      state.pagination.pageNo = 0;
       state.expandedCouponId = null;
     }
+    state.loadFailed = false;
     state.loading = true;
     state.loadStatus = 'loading';
     const requestToken = ++state.requestToken;
     const tab = activeTab();
-    const params = { pageNo: state.pagination.pageNo, pageSize: state.pagination.pageSize };
+    const params = { pageNo: state.pagination.pageNo + 1, pageSize: state.pagination.pageSize };
     if (tab.status) params.status = tab.status;
     try {
       const { code, data } = await CouponApi.getCouponPage(params);
       if (requestToken !== state.requestToken) return;
-      if (code !== 0) return;
+      if (code !== 0) {
+        state.loadFailed = true;
+        return;
+      }
+      state.pagination.pageNo = params.pageNo;
       state.pagination.list = [...state.pagination.list, ...(data.list || [])];
       state.pagination.total = Number(data.total || 0);
       state.loadStatus = state.pagination.list.length < state.pagination.total ? 'more' : 'noMore';
+    } catch {
+      if (requestToken === state.requestToken) state.loadFailed = true;
     } finally {
-      if (requestToken === state.requestToken) state.loading = false;
+      if (requestToken === state.requestToken) {
+        state.loading = false;
+        if (state.loadFailed) state.loadStatus = 'more';
+      }
     }
   }
 
@@ -160,8 +216,7 @@
 
   function loadMore() {
     if (state.loading || state.loadStatus === 'noMore') return;
-    state.pagination.pageNo++;
-    void loadCoupons();
+    return loadCoupons();
   }
 
   function toggleRule(id) {
@@ -173,15 +228,22 @@
   }
 
   function useCoupon(coupon) {
-    if (coupon.status === 1) sheep.$router.go('/pages/index/index');
+    if (coupon.status !== 1) return;
+    if (coupon.couponType === 2) openCoupon(coupon);
+    else goHome();
+  }
+
+  function goHome() {
+    sheep.$router.go('/pages/index/index');
   }
 
   onLoad((options = {}) => {
-    const tabValue = options.type === 'geted' ? 'unused'
-      : options.type === 'used' ? 'used'
-        : options.type === 'invalid' || options.type === 'expired' ? 'expired'
-          : 'all';
-    state.currentTab = Math.max(0, tabMaps.findIndex((tab) => tab.value === tabValue));
+    const aliases = { geted: 'unused', invalid: 'expired' };
+    const tabValue = aliases[options.type] || options.type;
+    state.currentTab = Math.max(
+      0,
+      tabMaps.findIndex((tab) => tab.value === tabValue),
+    );
     void loadCounts();
     void loadCoupons(true);
   });
@@ -190,9 +252,79 @@
 </script>
 
 <style lang="scss" scoped>
+  .coupon-navbar {
+    background: #fff;
+  }
+  .coupon-navbar__body {
+    position: relative;
+    display: flex;
+    height: 88rpx;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+  }
+  .coupon-navbar__home {
+    position: absolute;
+    left: 16rpx;
+    display: flex;
+    width: 58rpx;
+    height: 58rpx;
+    align-items: center;
+    justify-content: center;
+    border: 1rpx solid #e6e6e6;
+    border-radius: 50%;
+    color: #111;
+    background: #fff;
+    box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.03);
+  }
+  .coupon-navbar__title {
+    color: #202020;
+    font-size: 36rpx;
+    line-height: 1;
+  }
+  .coupon-navbar__capsule {
+    position: absolute;
+    right: 16rpx;
+    display: flex;
+    width: 216rpx;
+    height: 58rpx;
+    align-items: center;
+    justify-content: space-evenly;
+    border: 1rpx solid #e6e6e6;
+    border-radius: 30rpx;
+    color: #111;
+    background: #fff;
+    box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.03);
+  }
+  .coupon-navbar__divider {
+    width: 1rpx;
+    height: 34rpx;
+    background: #e6e6e6;
+  }
+  .coupon-navbar__minus {
+    width: 25rpx;
+    height: 5rpx;
+    border-radius: 5rpx;
+    background: #111;
+  }
+  .coupon-navbar__target {
+    display: flex;
+    width: 36rpx;
+    height: 36rpx;
+    align-items: center;
+    justify-content: center;
+    border: 5rpx solid #111;
+    border-radius: 50%;
+  }
+  .coupon-navbar__target-dot {
+    width: 12rpx;
+    height: 12rpx;
+    border-radius: 50%;
+    background: #111;
+  }
   .coupon-tabs {
     display: flex;
-    height: 72rpx;
+    height: 82rpx;
     background: #fff;
   }
   .coupon-tab {
@@ -204,73 +336,229 @@
     color: #222;
     font-size: 24rpx;
   }
-  .coupon-tab--active { color: #795334; }
+  .coupon-tab--active {
+    color: #795334;
+  }
   .coupon-tab-indicator {
     position: absolute;
-    bottom: 7rpx;
-    width: 60rpx;
+    bottom: 10rpx;
+    width: 66rpx;
     height: 6rpx;
     border-radius: 6rpx;
     background: #795334;
   }
-  .coupon-list { padding: 20rpx 21rpx 26rpx; }
+  .coupon-list {
+    padding: 28rpx 30rpx 26rpx;
+  }
   .coupon-card {
     margin-bottom: 20rpx;
-    padding: 10rpx 11rpx 0;
+    padding: 14rpx 15rpx 0;
     overflow: hidden;
     border-radius: 20rpx;
     background: #fff;
   }
-  .coupon-main { display: flex; align-items: center; min-height: 104rpx; padding-bottom: 10rpx; }
+  .coupon-main {
+    display: flex;
+    align-items: center;
+    min-height: 144rpx;
+    padding-bottom: 14rpx;
+  }
   .coupon-ticket {
     position: relative;
-    display: flex;
-    width: 104rpx;
-    height: 104rpx;
+    width: 144rpx;
+    height: 144rpx;
     flex: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
     overflow: hidden;
-    border-radius: 16rpx;
+    border-radius: 14rpx;
     color: #fff;
-    background: linear-gradient(135deg, #ffd080 0%, #ff9f1d 100%);
+    background: linear-gradient(135deg, #ffcd8c, #ff9b1c);
   }
-  .coupon-ticket::before,
-  .coupon-ticket::after {
+  .coupon-ticket-value {
+    position: absolute;
+    top: 6rpx;
+    right: 4rpx;
+    left: 0;
+    height: 76rpx;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    white-space: nowrap;
+    font-family: Arial, sans-serif;
+    line-height: 76rpx;
+  }
+  .coupon-ticket-exchange {
+    font-size: 32rpx;
+    font-weight: 600;
+  }
+  .coupon-number {
+    font-family: Arial, sans-serif;
+    font-size: 72rpx;
+    font-weight: 700;
+  }
+  .coupon-currency,
+  .coupon-unit {
+    font-size: 28rpx;
+    font-weight: 400;
+    line-height: 1;
+  }
+  .coupon-currency { margin-right: 3rpx; }
+  .coupon-unit { margin-left: 2rpx; font-size: 20rpx; }
+
+  // 虚线与两侧缺口共用一条中心线。
+  .coupon-ticket-separator {
+    position: absolute;
+    top: 85rpx;
+    left: 0;
+    right: 0;
+    height: 2rpx;
+    margin: 0 16rpx;
+    background: repeating-linear-gradient(
+      to right, #fff 0, #fff 8rpx, transparent 8rpx, transparent 15rpx
+    );
+  }
+  .coupon-ticket-separator::before,
+  .coupon-ticket-separator::after {
     position: absolute;
     top: 50%;
-    width: 28rpx;
-    height: 28rpx;
+    width: 18rpx;
+    height: 18rpx;
+    transform: translateY(-50%);
     border-radius: 50%;
     background: #fff;
     content: '';
   }
-  .coupon-ticket::before { left: -14rpx; }
-  .coupon-ticket::after { right: -14rpx; }
-  .coupon-ticket-value { display: flex; align-items: baseline; height: 60rpx; font-size: 54rpx; font-weight: 600; line-height: 1; }
-  .coupon-currency { margin-right: 2rpx; font-size: 24rpx; font-weight: 400; }
-  .coupon-unit { margin-left: 3rpx; font-size: 18rpx; font-weight: 400; }
-  .coupon-ticket-separator { width: 82rpx; margin: 1rpx 0 5rpx; border-top: 2rpx dashed rgba(255, 255, 255, 0.85); }
-  .coupon-ticket-limit { font-size: 17rpx; }
-  .coupon-copy { min-width: 0; flex: 1; padding-left: 27rpx; }
-  .coupon-title-row { display: flex; align-items: center; gap: 8rpx; }
-  .coupon-title { overflow: hidden; color: #262626; font-size: 32rpx; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .coupon-status { flex: none; color: #aaa; font-size: 22rpx; }
-  .coupon-validity { display: block; margin-top: 10rpx; color: #999; font-size: 24rpx; line-height: 1.4; }
-  .coupon-card--inactive .coupon-ticket { background: linear-gradient(135deg, #c9c9c9, #aaa); }
-  .coupon-actions { display: flex; min-height: 47rpx; align-items: center; justify-content: space-between; border-top: 1rpx solid #eee; }
-  .coupon-rule-toggle { display: flex; align-items: center; color: #999; font-size: 20rpx; white-space: nowrap; }
-  .coupon-rule-divider { margin: 0 6rpx; color: #ddd; }
-  .coupon-rule-arrow { width: 0; height: 0; margin-left: 6rpx; border-top: 7rpx solid #888; border-right: 5rpx solid transparent; border-left: 5rpx solid transparent; transition: transform 0.15s; }
-  .coupon-rule-arrow--open { transform: rotate(180deg); }
-  .coupon-buttons { display: flex; align-items: center; gap: 11rpx; }
-  .coupon-buttons button { margin: 0; padding: 0 17rpx; height: 36rpx; border-radius: 23rpx; font-size: 20rpx; line-height: 36rpx; }
-  .coupon-code-button { border: 1rpx solid #eee; color: #222; background: #fff; }
-  .coupon-use-button { color: #fff; background: #ff9f1d; }
-  .coupon-use-button--disabled { background: #ccc; }
-  .coupon-rules { padding: 0 3rpx 16rpx; }
-  .coupon-rules-title { display: block; margin-bottom: 8rpx; color: #292929; font-size: 24rpx; font-weight: 600; }
-  .coupon-rules-copy { display: block; color: #999; font-size: 22rpx; line-height: 1.7; }
-  .coupon-empty { padding: 100rpx 0; color: #999; font-size: 28rpx; text-align: center; }
+  .coupon-ticket-separator::before { left: -25rpx; }
+  .coupon-ticket-separator::after { right: -25rpx; }
+  .coupon-ticket-limit {
+    position: absolute;
+    top: 91rpx;
+    bottom: 0;
+    left: 2rpx;
+    right: 2rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20rpx;
+    line-height: 24rpx;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .coupon-copy {
+    min-width: 0;
+    flex: 1;
+    padding: 6rpx 0 0 38rpx;
+  }
+  .coupon-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+  }
+  .coupon-title {
+    overflow: hidden;
+    color: #262626;
+    font-size: 36rpx;
+    line-height: 46rpx;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .coupon-status {
+    flex: none;
+    color: #aaa;
+    font-size: 22rpx;
+  }
+  .coupon-validity {
+    display: block;
+    margin-top: 10rpx;
+    color: #999;
+    font-size: 24rpx;
+    line-height: 32rpx;
+    font-family: 'Times New Roman', 'PingFang SC', sans-serif;
+  }
+  .coupon-card--inactive .coupon-ticket {
+    background: linear-gradient(135deg, #c9c9c9, #aaa);
+  }
+  .coupon-actions {
+    display: flex;
+    min-height: 63rpx;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1rpx solid #eee;
+  }
+  .coupon-rule-toggle {
+    display: flex;
+    align-items: center;
+    min-height: 63rpx;
+    padding-left: 4rpx;
+    color: #999;
+    font-size: 16rpx;
+    line-height: 24rpx;
+    white-space: nowrap;
+  }
+  .coupon-rule-divider {
+    margin: 0 4rpx;
+    color: #aaa;
+  }
+  .coupon-rule-arrow {
+    width: 0;
+    height: 0;
+    margin-left: 5rpx;
+    border-top: 5rpx solid transparent;
+    border-bottom: 5rpx solid transparent;
+    border-left: 6rpx solid #666;
+    transition: transform 0.15s;
+  }
+  .coupon-rule-arrow--open {
+    transform: rotate(90deg);
+  }
+  .coupon-buttons {
+    display: flex;
+    align-items: center;
+    gap: 18rpx;
+  }
+  .coupon-buttons button {
+    margin: 0;
+    min-width: 90rpx;
+    padding: 0 12rpx;
+    height: 42rpx;
+    border-radius: 23rpx;
+    font-size: 20rpx;
+    line-height: 42rpx;
+  }
+  .coupon-code-button {
+    border: 1rpx solid #eee;
+    color: #222;
+    background: #fff;
+  }
+  .coupon-use-button {
+    color: #fff;
+    background: #ff9f1d;
+  }
+  .coupon-use-button--disabled {
+    color: #aaa;
+    background: #eee;
+  }
+  .coupon-rules {
+    padding: 0 4rpx 24rpx;
+  }
+  .coupon-rules-title {
+    display: block;
+    margin-bottom: 8rpx;
+    color: #292929;
+    font-size: 24rpx;
+    font-weight: 600;
+  }
+  .coupon-rules-copy {
+    display: block;
+    color: #999;
+    font-size: 20rpx;
+    line-height: 30rpx;
+    white-space: pre-line;
+  }
+  .coupon-empty {
+    padding: 100rpx 0;
+    color: #999;
+    font-size: 28rpx;
+    text-align: center;
+  }
 </style>

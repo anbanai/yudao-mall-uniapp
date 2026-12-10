@@ -562,11 +562,11 @@
 			"pages": [{
 					"path": "list",
 					"style": {
-						"navigationBarTitleText": "领券中心"
+						"navigationBarTitleText": "优惠券"
 					},
 					"meta": {
 						"sync": true,
-						"title": "领券中心",
+						"title": "优惠券",
 						"group": "优惠券"
 					}
 				},

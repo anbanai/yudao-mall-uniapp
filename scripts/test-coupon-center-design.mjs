@@ -9,27 +9,28 @@ const script = parse(source).descriptor.scriptSetup.content.replace(
   '',
 );
 
-const page = new Function(
-  'reactive',
-  'concat',
-  'resetPagination',
-  'CouponApi',
-  'onLoad',
-  'onReachBottom',
-  'sheep',
-  `${script}\nreturn { state, tabMaps };`,
-)(
-  reactive,
-  (current, next) => [...current, ...next],
-  (pagination) => {
-    pagination.list = [];
-    pagination.total = 0;
-    pagination.pageNo = 1;
+let openPage;
+let reachBottom;
+let failNext = false;
+const requestedPages = [];
+const api = {
+  async getCouponPage({ pageNo, pageSize, status }) {
+    if (pageSize === 1) return { code: 0, data: { total: 2 } };
+    requestedPages.push({ pageNo, status });
+    if (failNext) {
+      failNext = false;
+      throw new Error('network unavailable');
+    }
+    return { code: 0, data: { list: [{ id: pageNo }], total: 2 } };
   },
-  {},
-  () => {},
-  () => {},
-  { $router: { go() {} } },
+};
+const page = new Function(
+  'reactive', 'CouponApi', 'onLoad', 'onReachBottom',
+  script + 'return { state, tabMaps, toggleRule };',
+)(
+  reactive, api,
+  (callback) => { openPage = callback; },
+  (callback) => { reachBottom = callback; },
 );
 
 assert.deepEqual(
@@ -43,4 +44,22 @@ assert.deepEqual(
   'coupon tabs should query all, used, unused, and expired coupons',
 );
 
+for (const [type, status] of [['geted', 1], ['unused', 1], ['used', 2], ['invalid', 3], ['expired', 3], ['all', undefined]]) {
+  openPage({ type });
+  await new Promise(setImmediate);
+  assert.deepEqual(requestedPages.at(-1), { pageNo: 1, status });
+}
+page.toggleRule(1);
+assert.equal(page.state.expandedCouponId, 1);
+page.toggleRule(1);
+assert.equal(page.state.expandedCouponId, null);
+
+failNext = true;
+await reachBottom();
+assert.equal(page.state.loadFailed, true);
+assert.equal(page.state.loadStatus, 'more');
+await reachBottom();
+assert.deepEqual(requestedPages.slice(-2).map(({ pageNo }) => pageNo), [2, 2]);
+assert.deepEqual(page.state.pagination.list.map(({ id }) => id), [1, 2]);
+assert.equal(page.state.loadStatus, 'noMore');
 console.log('coupon center state checks passed');
