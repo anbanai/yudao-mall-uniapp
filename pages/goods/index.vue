@@ -65,6 +65,7 @@
             <view class="price-line">
               <view class="price-range"><text v-if="activityPriceRange" class="activity-price-label">活动价 </text><text class="currency">¥</text>{{ priceRangeText }}</view>
             </view>
+            <detail-activity-tip v-if="state.activityList.length" :activity-list="state.activityList" />
             <view v-if="memberPriceRangeText" class="member-price-line">
               <text class="member-price-badge">会员价</text>
               <text class="member-price"><text class="currency">¥</text>{{ memberPriceRangeText }}</text>
@@ -162,17 +163,11 @@
         </view>
 
         <!-- 评价 -->
-        <detail-comment-card class="detail-comment-selector" :goodsId="state.goodsId" />
+        <detail-comment-card class="detail-comment-selector" :goodsId="state.goodsId" :refresh-key="commentRefreshKey" />
         <!-- 详情 -->
         <detail-content-card
           class="detail-content-selector"
           :content="state.goodsInfo.description"
-        />
-
-        <!-- 活动跳转：拼团/秒杀/砍价活动 -->
-        <detail-activity-tip
-          v-if="state.activityList.length > 0"
-          :activity-list="state.activityList"
         />
 
         <!-- 详情 tabbar -->
@@ -209,12 +204,11 @@
   import SCountDown from './components/s-count-down.vue';
   import SSelectSku from './components/s-select-sku.vue';
   import SActivityPop from './components/s-activity-pop.vue';
-  import { reactive, computed, watch } from 'vue';
-  import { onLoad, onPageScroll } from '@dcloudio/uni-app';
+  import { reactive, computed, ref, watch } from 'vue';
+  import { onLoad, onPageScroll, onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import CouponApi from '@/sheep/api/promotion/coupon';
   import ActivityApi from '@/sheep/api/promotion/activity';
-  import FavoriteApi from '@/sheep/api/product/favorite';
   import RewardActivityApi from '@/sheep/api/promotion/rewardActivity';
   import {
     formatGoodsSwiper,
@@ -244,6 +238,8 @@
   } from '@/sheep/helper/productDetail.mjs';
   import { showAuthModal } from '@/sheep/hooks/useModal';
 
+  const commentRefreshKey = ref(0);
+  onShow(() => commentRefreshKey.value++);
   onPageScroll(() => {});
   import OrderApi from '@/sheep/api/trade/order';
   import { SharePageEnum } from '@/sheep/helper/const';
@@ -318,7 +314,8 @@
       sheep.$helper.toast('请选择商品规格');
       return;
     }
-    sheep.$store('cart').add(e);
+    const selection = { id: e.id, goods_num: e.goods_num };
+    return sheep.$router.requireFormalAuth(() => sheep.$store('cart').add(selection));
   }
 
   function onBuyTap() {
@@ -498,15 +495,6 @@
         state.goodsInfo = res.data;
         // 获取结算信息
         getSettlementByIds(state.goodsId);
-        // 加载是否收藏
-        if (isLogin.value) {
-          FavoriteApi.isFavoriteExists(state.goodsId, 'goods').then((res) => {
-            if (res.code !== 0) {
-              return;
-            }
-            state.goodsInfo.favorite = res.data;
-          });
-        }
       })
       .catch(() => {
         state.goodsInfo = null;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parse } from '@vue/compiler-sfc';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { groupOrderItems } from '../sheep/helper/orderMerchant.mjs';
 import * as points from '../sheep/helper/orderPoints.mjs';
 
 const file = new URL('../pages/order/confirm.vue', import.meta.url);
@@ -23,6 +24,7 @@ const api = {
 let loadPage;
 const context = {
   ...points,
+  groupOrderItems,
   computed,
   nextTick,
   reactive,

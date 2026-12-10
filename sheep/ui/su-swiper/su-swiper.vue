@@ -25,8 +25,12 @@
           @tap="onSwiperItem(item)"
         >
           <view class="ui-swiper-main">
+            <button v-if="item.type === 'image' && state.failedImages.has(item.src)"
+              class="image-retry ss-reset-button" @tap.stop="state.failedImages.delete(item.src)">
+              图片加载失败，点此重新加载
+            </button>
             <image
-              v-if="item.type === 'image'"
+              v-else-if="item.type === 'image'"
               class="swiper-image"
               :mode="props.imageMode"
               :src="item.src"
@@ -34,6 +38,7 @@
               width="100%"
               height="100%"
               @load="onImgLoad"
+              @error="state.failedImages.add(item.src)"
             ></image>
             <su-video
               v-else
@@ -100,6 +105,7 @@
   // 数据
   const state = reactive({
     imgHeight: 0,
+    failedImages: new Set(),
     cur: 0,
     moveX: 0,
     videoPlaySataus: false,
@@ -303,6 +309,13 @@
     .ui-swiper-main {
       width: 100%;
       height: 100%;
+    }
+
+    .image-retry {
+      width: 100%;
+      height: 100%;
+      color: #666;
+      font-size: 26rpx;
     }
 
     .ui-swiper-main .swiper-image {

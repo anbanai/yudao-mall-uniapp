@@ -306,10 +306,7 @@
       if (previewRes.code === 0) {
         state.preview = previewRes.data || {};
         const previewAddressIndex = state.addresses.findIndex(
-          (item) =>
-            item.detailAddress &&
-            state.preview.pickupAddress &&
-            item.detailAddress === state.preview.pickupAddress,
+          (item) => state.preview.addressId != null && String(item.id) === String(state.preview.addressId),
         );
         if (previewAddressIndex >= 0) {
           state.addressIndex = previewAddressIndex;

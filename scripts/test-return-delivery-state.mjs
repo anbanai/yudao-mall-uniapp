@@ -126,3 +126,17 @@ test('submits only once when the booking button is tapped twice before rendering
   await Promise.all([page.createShipment(), page.createShipment()]);
   assert.equal(requests.length, 1);
 });
+
+test('selects the preview address by ID when two recipients share the street address', async () => {
+  const page = setup(computed, reactive, {}, {
+    previewReturnShipment: async () => ({ code: 0, data: { addressId: 2, pickupAddress: '1号' } }),
+  }, {}, () => {}, () => {}, {
+    getAddressList: async () => ({ code: 0, data: [
+      { id: 1, name: '甲', detailAddress: '1号' },
+      { id: 2, name: '乙', detailAddress: '1号', defaultStatus: true },
+    ] }),
+  }, dayjs);
+  await page.loadPickup();
+  assert.equal(page.state.contactName, '乙');
+  assert.equal(page.state.addressIndex, 1);
+});

@@ -8,7 +8,7 @@
     <!-- 下架/售罄提醒 -->
     <s-empty
       v-else-if="
-        state.goodsInfo === null || state.goodsInfo.activity_type !== 'seckill' || endTime.ms <= 0
+        state.goodsInfo === null || state.goodsInfo.activity_type !== 'seckill' || timeStatusEnum === TimeStatusEnum.END
       "
       text="活动不存在或已结束"
       icon="/static/soldout-empty.png"
@@ -141,7 +141,8 @@
   import { onLoad, onPageScroll } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import { isEmpty, min } from '@/sheep/helper/lodash';
-  import { fen2yuan, formatGoodsSwiper, useDurationTime } from '@/sheep/hooks/useGoods';
+  import { fen2yuan, formatGoodsSwiper } from '@/sheep/hooks/useGoods';
+  import { useActivityClock } from './components/use-activity-clock';
   import detailNavbar from './components/detail/detail-navbar.vue';
   import SSelectSeckillSku from './components/s-select-seckill-sku.vue';
   import detailCellSku from './components/detail/detail-cell-sku.vue';
@@ -152,7 +153,7 @@
   import detailProgress from './components/detail/detail-progress.vue';
   import SeckillApi from '@/sheep/api/promotion/seckill';
   import SpuApi from '@/sheep/api/product/spu';
-  import { getTimeStatusEnum, SharePageEnum, TimeStatusEnum } from '@/sheep/helper/const';
+  import { SharePageEnum, TimeStatusEnum } from '@/sheep/helper/const';
 
   const headerBg = sheep.$url.css('/static/img/shop/goods/seckill-bg.png');
   const btnBg = sheep.$url.css('/static/img/shop/goods/seckill-btn.png');
@@ -173,9 +174,8 @@
     price: '',
   });
 
-  const endTime = computed(() => {
-    return useDurationTime(activity.value.endTime);
-  });
+  const activity = ref();
+  const { endTime, timeStatusEnum, canPurchaseNow } = useActivityClock(() => activity.value);
 
   // 规格变更
   function onSkuChange(e) {
@@ -184,6 +184,7 @@
 
   // 立即购买
   function onBuy(sku) {
+    if (!canPurchaseNow()) return;
     sheep.$router.go('/pages/order/confirm', {
       data: JSON.stringify({
         order_type: 'goods',
@@ -221,8 +222,7 @@
     );
   });
 
-  const activity = ref();
-  const timeStatusEnum = ref('');
+
 
   // 查询活动
   const getActivity = async (id) => {
@@ -233,7 +233,6 @@
       return;
     }
     activity.value = data;
-    timeStatusEnum.value = getTimeStatusEnum(activity.value.startTime, activity.value.endTime);
     state.percent = 100 - (data.stock / data.totalStock) * 100;
     // 查询商品
     await getSpu(data.spuId);
@@ -261,10 +260,7 @@
     state.goodsSwiper = formatGoodsSwiper(state.goodsInfo.sliderPicUrls);
 
     // 默认显示最低价
-    state.goodsInfo.price = min([
-      state.goodsInfo.price,
-      ...activity.value.products.map((spu) => spu.seckillPrice),
-    ]);
+    state.goodsInfo.price = min(activity.value.products.map((sku) => sku.seckillPrice));
 
     // 价格、库存使用活动的
     data.skus.forEach((sku) => {
@@ -286,6 +282,7 @@
       }
     });
 
+    data.stock = data.skus.reduce((total, sku) => total + sku.stock, 0);
     state.skeletonLoading = false;
   };
 

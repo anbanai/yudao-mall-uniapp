@@ -1,99 +1,58 @@
 <template>
-  <su-fixed bottom placeholder :val="44">
+  <view v-for="activity in offers" :key="activity.type + '-' + activity.id" class="activity-offer"
+    @tap="openActivity(activity)">
     <view>
-      <view v-for="activity in props.activityList" :key="activity.id">
-        <view
-          class="activity-box ss-p-x-38 ss-flex ss-row-between ss-col-center"
-          :class="activity.type === 1 ? 'seckill-box' : 'groupon-box'"
-        >
-          <view class="activity-title ss-flex">
-            <view class="ss-m-r-16">
-              <image
-                v-if="activity.type === 1"
-                :src="sheep.$url.static('/static/img/shop/goods/seckill-icon.png')"
-                class="activity-icon"
-              />
-              <image
-                v-else-if="activity.type === 3"
-                :src="sheep.$url.static('/static/img/shop/goods/groupon-icon.png')"
-                class="activity-icon"
-              />
-            </view>
-            <view>该商品正在参与{{ activity.name }}活动</view>
-          </view>
-          <button class="ss-reset-button activity-go" @tap="onActivity(activity)"> GO </button>
-        </view>
-      </view>
+      <text>{{ activity.type === 1 ? '秒杀价' : '拼团价' }}</text>
+      <text v-if="Number.isInteger(activity.price)" class="price">￥{{ fen2yuanSimple(activity.price) }}起</text>
+      <text class="name">{{ activity.name }}</text>
     </view>
-  </su-fixed>
+    <text class="action">{{ activity.type === 1 ? '去秒杀' : '去拼团' }} ›</text>
+  </view>
 </template>
 
 <script setup>
+  import { ref, watch } from 'vue';
   import sheep from '@/sheep';
+  import { fen2yuanSimple } from '@/sheep/hooks/useGoods';
+  import CombinationApi from '@/sheep/api/promotion/combination';
+  import SeckillApi from '@/sheep/api/promotion/seckill';
 
-  const seckillBg = sheep.$url.css('/static/img/shop/goods/seckill-tip-bg.png');
-  const grouponBg = sheep.$url.css('/static/img/shop/goods/groupon-tip-bg.png');
+  const props = defineProps({ activityList: { type: Array, default: () => [] } });
+  const offers = ref([]);
+  watch(() => props.activityList, async (list, _, onCleanup) => {
+    const active = list.filter((item) => item.type === 1 || item.type === 3);
+    offers.value = active.map((item) => ({ ...item }));
+    let current = true;
+    onCleanup(() => { current = false; });
+    await Promise.allSettled(offers.value.map(async (offer) => {
+      const seckill = offer.type === 1;
+      const response = seckill ? await SeckillApi.getSeckillActivityListByIds(offer.id)
+        : await CombinationApi.getCombinationActivityListByIds(offer.id);
+      if (!current || response?.code !== 0) return;
+      const row = response.data?.find((item) => item.id === offer.id);
+      offer.price = seckill ? row?.seckillPrice : row?.combinationPrice;
+    }));
+  }, { immediate: true });
 
-  const props = defineProps({
-    activityList: {
-      type: Array,
-      default() {
-        return [];
-      },
-    },
-  });
-
-  function onActivity(activity) {
-    const type = activity.type;
-    const typePath = type === 1 ? 'seckill' : type === 3 ? 'groupon' : undefined;
-    if (!typePath) {
-      return;
-    }
-    sheep.$router.go(`/pages/goods/${typePath}`, {
-      id: activity.id,
-    });
+  function openActivity(activity) {
+    sheep.$router.go(activity.type === 1 ? '/pages/goods/seckill' : '/pages/goods/groupon', { id: activity.id });
   }
 </script>
 
 <style lang="scss" scoped>
-  .activity-box {
-    width: 100%;
-    height: 80rpx;
-    box-sizing: border-box;
-    margin-bottom: 10rpx;
-
-    .activity-title {
-      font-size: 26rpx;
-      font-weight: 500;
-      color: #ffffff;
-      line-height: 42rpx;
-
-      .activity-icon {
-        width: 38rpx;
-        height: 38rpx;
-      }
-    }
-
-    .activity-go {
-      width: 70rpx;
-      height: 32rpx;
-      background: #ffffff;
-      border-radius: 16rpx;
-      font-weight: 500;
-      color: #ff6000;
-      font-size: 24rpx;
-      line-height: normal;
-    }
+  .activity-offer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12rpx;
+    margin-top: 12rpx;
+    padding: 12rpx 16rpx;
+    background: #fff2ed;
+    color: #973114;
+    border-radius: 8rpx;
+    font-size: 26rpx;
   }
-
-  //秒杀卡片
-  .seckill-box {
-    background: v-bind(seckillBg) no-repeat;
-    background-size: 100% 100%;
-  }
-
-  .groupon-box {
-    background: v-bind(grouponBg) no-repeat;
-    background-size: 100% 100%;
-  }
+  .price { margin-left: 8rpx; font-weight: 700; }
+  .name { margin-left: 12rpx; }
+  .action { flex-shrink: 0; }
 </style>

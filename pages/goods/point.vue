@@ -101,7 +101,7 @@
       <detail-content-card class="detail-content-selector" :content="state.goodsInfo.description" />
 
       <!-- 详情tabbar -->
-      <detail-tabbar v-model="state.goodsInfo" commerce-nav>
+      <detail-tabbar v-model="state.goodsInfo" commerce-nav :collect-icon="false">
         <view class="buy-box ss-flex ss-col-center ss-p-r-20">
           <button
             class="ss-reset-button origin-price-btn ss-flex-col"

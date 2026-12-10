@@ -52,13 +52,13 @@
         </view>
       </view>
     </scroll-view>
-    <view v-for="item in newcomerCoupons" :key="item.templateId" class="newcomer-coupon" :class="{ 'without-image': !newcomerImage }">
+    <view v-for="item in newcomerCoupons" :key="item.templateId" class="newcomer-coupon" @tap="onNewcomerAction(item)" :class="{ 'without-image': !newcomerImage }">
       <image v-if="newcomerImage" :src="newcomerImage" class="newcomer-image" mode="widthFix" />
       <button
         class="newcomer-button"
         :style="data.button ? { ...btnStyles, background: data.button.bgColor || 'transparent' } : undefined"
         :disabled="claimingId === item.templateId"
-        @tap="onNewcomerAction(item)"
+        @tap.stop="onNewcomerAction(item)"
       >
         {{ item.claimed ? '去使用' : '立即领取' }}
       </button>

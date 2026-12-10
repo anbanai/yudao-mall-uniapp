@@ -79,7 +79,7 @@ assert.match(pointPage, /title:\s*state\.goodsInfo\.name/);
 assert.doesNotMatch(goodsPage, /已售数量/);
 assert.doesNotMatch(pointPage, /已售数量/);
 assert.match(goodsPoster, /poster\.shareInfo\.poster\.point/);
-assert.match(tabbar, /v-if="collectIcon && !commerceNav"/);
+assert.match(tabbar, /v-if="collectIcon"[\s\S]*?@tap="onFavorite"/);
 assert.match(tabbar, /v-if="shareIcon && !commerceNav"/);
 
 const coloricon = await read('sheep/scss/icon/_coloricon.scss');

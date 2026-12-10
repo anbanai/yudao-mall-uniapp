@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import dayjs from 'dayjs';
 import $url from '@/sheep/url';
-import { orderAfterSaleLabel } from '@/sheep/helper/orderStatus.mjs';
+import { combinationStatusLabel, orderAfterSaleLabel } from '@/sheep/helper/orderStatus.mjs';
 import { getCardPrices } from '@/sheep/helper/productDetail.mjs';
 import { formatDate } from '@/sheep/helper/utils';
 
@@ -125,6 +125,8 @@ export function formatOrderStatus(order, items = order.items) {
   if (order.status === 0) {
     return '待付款';
   }
+  const combination = combinationStatusLabel(order);
+  if (combination && order.status === 10 && order.combinationStatus !== 1) return combination;
   if (order.status === 10 && order.deliveryType === 1) {
     return '待发货';
   }
@@ -155,6 +157,10 @@ export function formatOrderStatusDescription(order) {
   if (label === '部分已发货') return '可在履约单中查看已发货商品';
   if (order.status === 0) {
     return `请在 ${formatDate(order.payExpireTime)} 前完成支付`;
+  }
+  if (order.type === 3 && order.status === 10) {
+    if (order.combinationStatus === 0) return '正在等待其他买家参团，成团后进入履约';
+    if (order.combinationStatus === 2) return '可在拼团详情中查看结果';
   }
   if (order.status === 10) {
     return '商家未发货，请耐心等待';

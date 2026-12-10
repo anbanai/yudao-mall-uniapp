@@ -14,7 +14,7 @@
           </view>
         </template>
         <view
-          v-if="collectIcon && !commerceNav"
+          v-if="collectIcon"
           class="detail-tabbar-item ss-flex ss-flex-col ss-row-center ss-col-center"
           @tap="onFavorite"
         >
@@ -71,13 +71,12 @@
    * @property {Boolean} noFixed 		 			- 是否定位
    * @property {Boolean} topRadius 		 		- 上圆角
    */
-  import { reactive } from 'vue';
+  import { ref, watch } from 'vue';
+  import { sessionEpoch, isCurrentSession } from '@/sheep/helper/sessionEpoch.mjs';
   import sheep from '@/sheep';
   import { showShareModal } from '@/sheep/hooks/useModal';
   import FavoriteApi from '@/sheep/api/product/favorite';
 
-  // 数据
-  const state = reactive({});
 
   // 接收参数
   const props = defineProps({
@@ -124,24 +123,35 @@
     },
   });
 
-  async function onFavorite() {
-    // 情况一：取消收藏
-    if (props.modelValue.favorite) {
-      const { code } = await FavoriteApi.deleteFavorite(props.modelValue.id);
-      if (code !== 0) {
-        return
+  const savingFavorite = ref(false);
+  let favoriteRead = 0;
+  watch([() => props.modelValue?.id, () => sheep.$store('user').isFormalLogin, sessionEpoch],
+    async ([id, loggedIn]) => {
+      const read = ++favoriteRead;
+      const product = props.modelValue;
+      if (!product || !props.collectIcon) return;
+      product.favorite = false;
+      if (!id || !loggedIn) return;
+      const result = await FavoriteApi.isFavoriteExists(id);
+      if (read === favoriteRead && result?.code === 0) product.favorite = result.data;
+    }, { immediate: true });
+
+  function onFavorite() {
+    const product = props.modelValue;
+    const wanted = !product.favorite;
+    return sheep.$router.requireFormalAuth(async () => {
+      if (savingFavorite.value || props.modelValue !== product) return;
+      savingFavorite.value = true;
+      const epoch = sessionEpoch();
+      ++favoriteRead;
+      try {
+        const result = wanted ? await FavoriteApi.createFavorite(product.id)
+          : await FavoriteApi.deleteFavorite(product.id);
+        if (isCurrentSession(epoch) && result?.code === 0) product.favorite = wanted;
+      } finally {
+        savingFavorite.value = false;
       }
-      sheep.$helper.toast('取消收藏');
-      props.modelValue.favorite = false;
-    // 情况二：添加收藏
-    } else {
-      const { code } = await FavoriteApi.createFavorite(props.modelValue.id);
-      if (code !== 0) {
-        return
-      }
-      sheep.$helper.toast('收藏成功');
-      props.modelValue.favorite = true;
-    }
+    });
   }
 
   const onChat = () => {

@@ -7,7 +7,7 @@
     <view class="order-card-box ss-m-b-14">
       <view
         v-for="merchant in merchantGroups"
-        :key="merchant.name"
+        :key="merchant.key"
         class="merchant-group ss-p-x-20 ss-p-t-16"
       >
         <view class="merchant-name ss-font-26 ss-m-b-10">{{ merchant.name }}</view>
@@ -21,6 +21,10 @@
           :num="item.count"
           marginBottom="10"
         />
+        <view v-if="merchant.id != null" class="order-item ss-flex ss-col-center ss-row-between">
+          <text>给商家留言</text>
+          <uni-easyinput v-model="merchantRemarks[merchant.id]" maxlength="200" placeholder="选填" :inputBorder="false" />
+        </view>
       </view>
       <template v-if="!merchantGroups.length">
         <s-goods-item
@@ -34,7 +38,7 @@
           marginBottom="10"
         />
       </template>
-      <view class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
+      <view v-if="merchantGroups.some((group) => group.id == null)" class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
         <view class="item-title">订单备注</view>
         <view class="ss-flex ss-col-center">
           <uni-easyinput
@@ -250,7 +254,7 @@
 </template>
 
 <script setup>
-  import { orderMerchantName } from '@/sheep/helper/orderMerchant.mjs';
+  import { groupOrderItems } from '@/sheep/helper/orderMerchant.mjs';
   import SDiscountList from './components/s-discount-list.vue';
   import SCouponSelect from './components/s-coupon-select.vue';
   import { computed, reactive, ref, watch } from 'vue';
@@ -285,20 +289,13 @@
     submitting: false,
   });
 
-  const merchantGroups = computed(() => {
-    const groups = new Map();
-    (state.orderInfo.items || []).forEach((item) => {
-      const name = orderMerchantName(item.merchantName || item.spu?.merchantName);
-      if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push(item);
-    });
-    return [...groups].map(([name, items]) => ({ name, items }));
-  });
+  const merchantRemarks = reactive({});
+  const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items));
 
   const addressState = ref({
     addressInfo: {}, // 选择的收货地址
     deliveryType: DeliveryTypeEnum.EXPRESS.type, // 默认展示快递配送，用户可切换到门店自提
-    isPickUp: true, // 门店自提是否开启
+    isPickUp: false, // 门店自提是否开启
     pickUpInfo: {}, // 选择的自提门店信息
     receiverName: '', // 收件人名称
     receiverMobile: '', // 收件人手机
@@ -316,16 +313,20 @@
     return state.couponInfo.find((coupon) => String(coupon.id) === String(id))?.name || '优惠券';
   }
 
+  function buildDeliveryPayload() {
+    const { deliveryType, pickUpInfo, receiverName, receiverMobile } = addressState.value;
+    if (deliveryType === 2) {
+      return { deliveryType, pickUpStoreId: pickUpInfo.id, receiverName, receiverMobile };
+    }
+    return { deliveryType, addressId: addressState.value.addressInfo.id };
+  }
+
   function buildSettlementPayload() {
     return {
       items: state.orderPayload.items,
       couponId: state.orderPayload.couponId,
       couponIds: state.orderPayload.couponIds || [],
-      deliveryType: addressState.value.deliveryType,
-      addressId: addressState.value.addressInfo.id,
-      pickUpStoreId: addressState.value.pickUpInfo.id,
-      receiverName: addressState.value.receiverName,
-      receiverMobile: addressState.value.receiverMobile,
+      ...buildDeliveryPayload(),
       pointStatus: state.pointStatus,
       combinationActivityId: state.orderPayload.combinationActivityId,
       combinationHeadId: state.orderPayload.combinationHeadId,
@@ -447,11 +448,10 @@
       couponId: state.orderPayload.couponId,
       couponIds: state.orderPayload.couponIds || [],
       remark: state.orderPayload.remark,
-      deliveryType: addressState.value.deliveryType,
-      addressId: addressState.value.addressInfo.id, // 收件地址编号
-      pickUpStoreId: addressState.value.pickUpInfo.id, //自提门店编号
-      receiverName: addressState.value.receiverName, // 选择门店自提时，该字段为联系人名
-      receiverMobile: addressState.value.receiverMobile, // 选择门店自提时，该字段为联系人手机
+      merchantRemarks: Object.fromEntries(merchantGroups.value
+        .filter((group) => group.id != null && merchantRemarks[group.id]?.trim())
+        .map((group) => [group.id, merchantRemarks[group.id].trim()])),
+      ...buildDeliveryPayload(),
       pointStatus: state.pointStatus && state.orderInfo.usePoint > 0,
       combinationActivityId: state.orderPayload.combinationActivityId,
       combinationHeadId: state.orderPayload.combinationHeadId,

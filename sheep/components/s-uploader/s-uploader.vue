@@ -99,7 +99,7 @@
     options: {
       virtualHost: true,
     },
-    emits: ['select', 'success', 'fail', 'progress', 'delete', 'update:modelValue', 'update:url'],
+    emits: ['busy', 'select', 'success', 'fail', 'progress', 'delete', 'update:modelValue', 'update:url'],
     props: {
       modelValue: {
         type: [Array, Object],
@@ -209,6 +209,7 @@
     },
     data() {
       return {
+        choosing: false,
         files: [],
         localValue: [],
         imgsrc: sheep.$url.static('/static/img/shop/upload-camera.png'),
@@ -359,6 +360,9 @@
        * 选择文件并上传
        */
       async chooseFiles() {
+        if (this.choosing) return;
+        this.choosing = true;
+        this.$emit('busy', true);
         const _extname = get_extname(this.fileExtname);
         // 获取后缀
         await chooseAndUploadFile({
@@ -375,10 +379,19 @@
           },
         })
           .then((result) => {
-            this.setSuccessAndError(result);
+            return this.setSuccessAndError(result);
           })
           .catch((err) => {
-            console.log('选择失败', err);
+            this.files = this.files.filter((file) => file.status !== 'ready');
+            const message = err?.errMsg || err?.message || '';
+            if (!message.toLowerCase().includes('cancel')) {
+              uni.showToast({ title: '无法选择或上传图片，请重试', icon: 'none' });
+              this.$emit('fail', { tempFiles: [], tempFilePaths: [] });
+            }
+          })
+          .finally(() => {
+            this.choosing = false;
+            this.$emit('busy', false);
           });
       },
 
@@ -419,7 +432,7 @@
         let currentData = [];
         for (let i = 0; i < files.length; i++) {
           if (this.limitLength - this.files.length <= 0) break;
-          files[i].uuid = Date.now();
+          files[i].uuid = `${Date.now()}-${i}`;
           let filedata = await get_file_data(files[i], this.fileMediatype);
           filedata.progress = 0;
           filedata.status = 'ready';
@@ -472,8 +485,7 @@
           const index = item.uuid ? this.files.findIndex((p) => p.uuid === item.uuid) : item.index;
 
           if (index === -1 || !this.files) break;
-          if (item.errMsg === 'request:fail') {
-            this.files[index].url = item.url;
+          if (item.errMsg || !item.url) {
             this.files[index].status = 'error';
             this.files[index].errMsg = item.errMsg;
             // this.files[index].progress = -1
@@ -496,6 +508,10 @@
           }
         }
 
+        if (errorData.length > 0 && this.autoUpload) {
+          this.files = this.files.filter((file) => file.status !== 'error');
+          uni.showToast({ title: errorData[0].errMsg || '上传失败，请重试', icon: 'none' });
+        }
         if (successData.length > 0) {
           this.setEmit();
           // 状态改变返回

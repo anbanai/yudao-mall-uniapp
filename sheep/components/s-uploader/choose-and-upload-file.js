@@ -255,8 +255,16 @@ async function uploadFiles(choosePromise, { onChooseFile, onUploadProgress, dire
   } else {
     // 后端上传
     for (let file of files) {
-      const { data } = await FileApi.uploadFile(file.path, directory, scene);
-      file.url = data;
+      try {
+        const result = await FileApi.uploadFile(file.path, directory, scene);
+        if (result?.code === 0 && typeof result.data === 'string' && result.data) {
+          file.url = result.data;
+        } else {
+          file.errMsg = result?.msg || '上传失败，请重试';
+        }
+      } catch (error) {
+        file.errMsg = error.message || '上传失败，请重试';
+      }
     }
 
     return files;

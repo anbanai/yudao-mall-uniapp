@@ -22,14 +22,14 @@ const FileApi = {
           ...(scene ? { scene } : {}),
         },
         success: (uploadFileRes) => {
-          let result = JSON.parse(uploadFileRes.data);
-          if (result.error === 1) {
-            uni.showToast({
-              icon: 'none',
-              title: result.msg,
-            });
-          } else {
-            return resolve(result);
+          try {
+            const result = JSON.parse(uploadFileRes.data);
+            if (result.error === 1) {
+              uni.showToast({ icon: 'none', title: result.msg || '上传失败' });
+            }
+            resolve(result);
+          } catch {
+            resolve(false);
           }
         },
         fail: (error) => {

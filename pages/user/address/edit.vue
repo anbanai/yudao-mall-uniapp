@@ -211,7 +211,7 @@
   const onDelete = () => {
     uni.showModal({
       title: '提示',
-      content: '确认删除此收货地址吗？',
+      content: '确认从地址簿删除此地址？已下单的订单会保留下单时的收货信息。',
       success: async function (res) {
         if (!res.confirm) {
           return;

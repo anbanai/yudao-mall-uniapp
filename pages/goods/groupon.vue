@@ -10,7 +10,7 @@
       v-else-if="
         state.goodsInfo === null ||
         state.activity.status !== 0 ||
-        state.activity.endTime < new Date().getTime()
+        timeStatusEnum === TimeStatusEnum.END
       "
       text="活动不存在或已结束"
       icon="/static/soldout-empty.png"
@@ -121,7 +121,7 @@
                 ? 'check-btn-box'
                 : 'disabled-btn-box'
             "
-            :disabled="state.goodsInfo.stock === 0 || state.activity.status !== 0"
+            :disabled="state.goodsInfo.stock === 0 || timeStatusEnum !== TimeStatusEnum.STARTED"
           >
             <view class="btn-price">{{
               fen2yuan(
@@ -131,8 +131,8 @@
                   state.goodsInfo.price,
               )
             }}</view>
-            <view v-if="state.activity.startTime > new Date().getTime()">未开始</view>
-            <view v-else-if="state.activity.endTime <= new Date().getTime()">已结束</view>
+            <view v-if="timeStatusEnum === TimeStatusEnum.WAIT_START">未开始</view>
+            <view v-else-if="timeStatusEnum === TimeStatusEnum.END">已结束</view>
             <view v-else>
               <view v-if="state.goodsInfo.stock === 0">已售罄</view>
               <view v-else>立即开团</view>
@@ -149,6 +149,7 @@
   import { onLoad, onPageScroll } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import { isEmpty } from '@/sheep/helper/lodash';
+  import { useActivityClock } from './components/use-activity-clock';
   import detailNavbar from './components/detail/detail-navbar.vue';
   import detailCellSku from './components/detail/detail-cell-sku.vue';
   import detailTabbar from './components/detail/detail-tabbar.vue';
@@ -156,10 +157,10 @@
   import detailCommentCard from './components/detail/detail-comment-card.vue';
   import detailContentCard from './components/detail/detail-content-card.vue';
   import grouponCardList from './components/groupon/groupon-card-list.vue';
-  import { useDurationTime, formatGoodsSwiper, fen2yuan } from '@/sheep/hooks/useGoods';
+  import { formatGoodsSwiper, fen2yuan } from '@/sheep/hooks/useGoods';
   import CombinationApi from '@/sheep/api/promotion/combination';
   import SpuApi from '@/sheep/api/product/spu';
-  import { SharePageEnum } from '@/sheep/helper/const';
+  import { SharePageEnum, TimeStatusEnum } from '@/sheep/helper/const';
 
   const headerBg = sheep.$url.css('/static/img/shop/goods/groupon-bg.png');
   const btnBg = sheep.$url.css('/static/img/shop/goods/groupon-btn.png');
@@ -182,9 +183,7 @@
   });
 
   // 倒计时
-  const endTime = computed(() => {
-    return useDurationTime(state.activity.endTime);
-  });
+  const { endTime, timeStatusEnum, canPurchaseNow } = useActivityClock(() => state.activity);
 
   // 规格变更
   function onSkuChange(e) {
@@ -197,6 +196,8 @@
 
   // 发起拼团
   function onCreateGroupon() {
+    if (!canPurchaseNow()) return;
+    state.combinationHeadId = null;
     state.grouponAction = 'create';
     state.grouponId = 0;
     state.showSelectSku = true;
@@ -208,6 +209,7 @@
    * @param record 团长的团购记录
    */
   function onJoinGroupon(record) {
+    if (!canPurchaseNow()) return;
     state.grouponAction = 'join';
     state.grouponId = record.activityId;
     state.combinationHeadId = record.id;
@@ -217,6 +219,7 @@
 
   // 立即购买
   function onBuy(sku) {
+    if (!canPurchaseNow()) return;
     sheep.$router.go('/pages/order/confirm', {
       data: JSON.stringify({
         order_type: 'goods',
@@ -289,7 +292,7 @@
 
     // 默认显示最低价
     spu.price = activity.products.reduce((min, product) => {
-      return Math.min(min, product.combinationPrice || Infinity);
+      return Math.min(min, product.combinationPrice ?? Infinity);
     }, Infinity);
 
     // 价格、库存使用活动的
@@ -303,6 +306,7 @@
       }
     });
 
+    spu.stock = spu.skus.reduce((total, sku) => total + sku.stock, 0);
     // 关闭骨架屏
     state.skeletonLoading = false;
     state.goodsInfo = spu;

@@ -1,19 +1,11 @@
 <!-- 下单界面，收货地址 or 自提门店的选择组件 -->
 <template>
   <view class="allAddress" :style="state.isPickUp ? '' : 'padding-top:10rpx;'">
-    <view class="nav flex flex-wrap">
-      <view
-        class="item font-color"
-        :class="state.deliveryType === 1 ? 'on' : 'on2'"
-        @tap="switchDeliveryType(1)"
-        v-if="state.isPickUp"
-      />
-      <view
-        class="item font-color"
-        :class="state.deliveryType === 2 ? 'on' : 'on2'"
-        @tap="switchDeliveryType(2)"
-        v-if="state.isPickUp"
-      />
+    <view class="nav" v-if="state.isPickUp">
+      <button class="item ss-reset-button" :class="{ on: state.deliveryType === 1 }"
+        @tap="switchDeliveryType(1)">快递配送</button>
+      <button class="item ss-reset-button" :class="{ on: state.deliveryType === 2 }"
+        @tap="switchDeliveryType(2)">到店自提</button>
     </view>
     <!-- 情况一：收货地址的选择 -->
     <view
@@ -202,71 +194,30 @@
     // background-image: -webkit-linear-gradient(to bottom, #e93323 0%, #f5f5f5 100%);
     // background-image: -moz-linear-gradient(to bottom, #e93323 0%, #f5f5f5 100%);
     //padding: 100rpx 30rpx 0 30rpx;
-    padding-top: 100rpx;
+    padding-top: 10rpx;
     padding-bottom: 10rpx;
   }
 
   .allAddress .nav {
+    display: flex;
     width: 690rpx;
     margin: 0 auto;
   }
 
   .allAddress .nav .item {
-    width: 334rpx;
-  }
-
-  .allAddress .nav .item.on {
-    position: relative;
-    width: 230rpx;
-  }
-
-  .allAddress .nav .item.on::before {
-    position: absolute;
-    bottom: 0;
-    content: '快递配送';
+    flex: 1;
+    height: 76rpx;
+    line-height: 76rpx;
+    border-radius: 14rpx 14rpx 0 0;
+    background: #f7c1bd;
+    color: #57201b;
     font-size: 28rpx;
-    display: block;
-    height: 0;
-    width: 336rpx;
-    border-width: 0 20rpx 80rpx 0;
-    border-style: none solid solid;
-    border-color: transparent transparent #fff;
-    z-index: 2;
-    border-radius: 14rpx 36rpx 0 0;
-    text-align: center;
-    line-height: 80rpx;
   }
 
-  .allAddress .nav .item:nth-of-type(2).on::before {
-    content: '到店自提';
-    border-width: 0 0 80rpx 20rpx;
-    border-radius: 36rpx 14rpx 0 0;
-  }
-
-  .allAddress .nav .item.on2 {
-    position: relative;
-  }
-
-  .allAddress .nav .item.on2::before {
-    position: absolute;
-    bottom: 0;
-    content: '到店自提';
-    font-size: 28rpx;
-    display: block;
-    height: 0;
-    width: 401rpx;
-    border-width: 0 0 60rpx 60rpx;
-    border-style: none solid solid;
-    border-color: transparent transparent #f7c1bd;
-    border-radius: 36rpx 14rpx 0 0;
-    text-align: center;
-    line-height: 60rpx;
-  }
-
-  .allAddress .nav .item:nth-of-type(1).on2::before {
-    content: '快递配送';
-    border-width: 0 60rpx 60rpx 0;
-    border-radius: 14rpx 36rpx 0 0;
+  .allAddress .nav .on {
+    background: #fff;
+    color: #b22e23;
+    font-weight: 600;
   }
 
   .allAddress .address {

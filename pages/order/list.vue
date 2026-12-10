@@ -24,7 +24,7 @@
             <text class="copy-label">复制</text>
           </button>
           <view class="order-state ss-font-26" :class="formatOrderColor(order)">
-            {{ formatOrderStatus(order) }}
+            {{ formatOrderStatus(order) }}{{ combinationStatusLabel(order) && combinationStatusLabel(order) !== formatOrderStatus(order) ? " · " + combinationStatusLabel(order) : "" }}
           </view>
         </view>
         <view class="border-bottom" v-for="item in order.items" :key="item.id">
@@ -128,6 +128,7 @@
 </template>
 
 <script setup>
+  import { combinationStatusLabel } from '@/sheep/helper/orderStatus.mjs';
   import { reactive } from 'vue';
   import { onLoad, onReachBottom, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
   import {

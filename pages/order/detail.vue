@@ -42,6 +42,9 @@
           :src="sheep.$url.static('/static/img/shop/order/order_express.png')"
         />
         <view class="ss-font-30">{{ formatOrderStatus(state.orderInfo) }}</view>
+        <view v-if="combinationStatusLabel(state.orderInfo) && combinationStatusLabel(state.orderInfo) !== formatOrderStatus(state.orderInfo)">
+          {{ combinationStatusLabel(state.orderInfo) }}
+        </view>
       </view>
       <view class="ss-font-26 ss-m-x-20 ss-m-b-70">
         {{ formatOrderStatusDescription(state.orderInfo) }}
@@ -79,6 +82,7 @@
             <text>状态：{{ formatOrderStatus(subOrder) }}</text>
             <text>实付：￥{{ fen2yuan(subOrder.payPrice) }}</text>
           </view>
+          <view v-if="subOrder.buyerRemark" class="ss-p-x-20 ss-p-b-16 ss-font-24">给商家留言：{{ subOrder.buyerRemark }}</view>
           <view
             v-if="subOrder.logisticsNo"
             class="ss-flex ss-col-center ss-row-between ss-p-x-20 ss-p-b-16 ss-font-24"
@@ -292,6 +296,7 @@
 </template>
 
 <script setup>
+  import { combinationStatusLabel } from '@/sheep/helper/orderStatus.mjs';
   import { orderMerchantName } from '@/sheep/helper/orderMerchant.mjs';
   import sheep from '@/sheep';
   import { onLoad, onShow } from '@dcloudio/uni-app';

@@ -63,7 +63,7 @@
     </view>
     <su-fixed bottom placeholder>
       <view class="foot_box ss-flex ss-row-center ss-col-center">
-        <button class="ss-reset-button post-btn ui-BG-Main-Gradient ui-Shadow-Main" @tap="onSubmit">
+        <button class="ss-reset-button post-btn ui-BG-Main-Gradient ui-Shadow-Main" :disabled="state.posting" :loading="state.posting" @tap="onSubmit">
           发布
         </button>
       </view>
@@ -80,6 +80,7 @@
   const state = reactive({
     orderInfo: {},
     commentList: [],
+    posting: false,
     id: null,
   });
 
@@ -99,13 +100,21 @@
    * @returns {Promise<void>}
    */
   async function onSubmit() {
-    // 顺序提交评论
-    for (const comment of state.commentList) {
-      await OrderApi.createOrderItemComment(comment);
+    if (state.posting || !state.commentList.length) return;
+    state.posting = true;
+    try {
+      for (const item of state.commentList) {
+        if (item.posted) continue;
+        const { posted, ...comment } = item;
+        const result = await OrderApi.createOrderItemComment(comment);
+        if (result?.code !== 0) return;
+        item.posted = true;
+      }
+      await sheep.$store('user').refreshOrderCount();
+      sheep.$router.back();
+    } finally {
+      state.posting = false;
     }
-    await sheep.$store('user').refreshOrderCount();
-    // 都评论好，返回
-    sheep.$router.back();
   }
 
   /**
@@ -131,6 +140,7 @@
       return;
     }
     // 处理评论
+    data.items = data.items.filter((item) => !item.commentStatus);
     data.items.forEach((item) => {
       state.commentList.push({
         anonymous: false,

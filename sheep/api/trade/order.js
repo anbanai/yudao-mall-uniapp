@@ -50,7 +50,7 @@ const OrderApi = {
       }
     }
     const queryString = Object.keys(data2)
-      .map((key) => `${key}=${data2[key]}`)
+      .map((key) => `${key}=${encodeURIComponent(data2[key])}`)
       .concat(couponIds.map((id) => `couponIds=${encodeURIComponent(id)}`))
       .join('&');
     return request({
