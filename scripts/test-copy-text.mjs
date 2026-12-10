@@ -132,6 +132,7 @@ assert.equal(toastCalls.at(-1), '复制失败: setClipboardData:fail system deni
 assert.match(detailSource, /@tap="onCopy">\{\{ state\.orderInfo\.no \}\}/);
 assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyText\(order\.no\)"/);
 assert.match(detailSource, /copyText\(state\.orderInfo\.no\)/);
+assert.match(detailSource, /<button\b[^>]*@tap\.stop="sheep\.\$helper\.copyText\(subOrder\.logisticsNo\)"[^>]*>\s*复制\s*<\/button>/);
 assert.doesNotMatch(detailSource, /orderId:\s*0/);
 assert.doesNotMatch(helperSource, /export function getOrderNo/);
 

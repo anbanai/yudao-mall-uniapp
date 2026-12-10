@@ -79,8 +79,17 @@
             <text>状态：{{ formatOrderStatus(subOrder) }}</text>
             <text>实付：￥{{ fen2yuan(subOrder.payPrice) }}</text>
           </view>
-          <view v-if="subOrder.logisticsNo" class="ss-p-x-20 ss-p-b-16 ss-font-24">
-            物流单号：{{ subOrder.logisticsNo }}
+          <view
+            v-if="subOrder.logisticsNo"
+            class="ss-flex ss-col-center ss-row-between ss-p-x-20 ss-p-b-16 ss-font-24"
+          >
+            <text>物流单号：{{ subOrder.logisticsNo }}</text>
+            <button
+              class="ss-reset-button copy-btn"
+              @tap.stop="sheep.$helper.copyText(subOrder.logisticsNo)"
+            >
+              复制
+            </button>
           </view>
         </view>
       </view>
