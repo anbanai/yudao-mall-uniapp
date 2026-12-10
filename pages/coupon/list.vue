@@ -230,7 +230,7 @@
   function useCoupon(coupon) {
     if (coupon.status !== 1) return;
     if (coupon.couponType === 2) openCoupon(coupon);
-    else goHome();
+    else sheep.$router.go(coupon.useUrl || '/pages/index/category');
   }
 
   function goHome() {

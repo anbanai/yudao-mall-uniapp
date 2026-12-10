@@ -36,11 +36,13 @@
               v-else
               class="ss-reset-button ss-m-b-30"
               :class="state.coupon.canTake || state.coupon.status === 1 ? 'use-btn' : 'disable-btn'"
-              :disabled="!(state.newcomer?.canTake || state.newcomer?.reasonCode === 'LOGIN_REQUIRED' || state.coupon.canTake)"
-              @click="getCoupon"
+              :disabled="state.id > 0
+                ? !(state.newcomer?.canTake || state.newcomer?.reasonCode === 'LOGIN_REQUIRED' || state.coupon.canTake)
+                : state.coupon.status !== 1"
+              @click="handleCouponAction"
             >
               <text v-if="state.id > 0">{{ state.newcomer?.reasonCode === 'LOGIN_REQUIRED' ? '登录领取' : state.newcomer?.canTake || state.coupon.canTake ? '立即领取' : '暂不可领' }}</text>
-              <text v-else>{{ state.coupon.status === 1 ? '可使用' : state.coupon.status === 2 ? '已使用' : '已过期' }}</text>
+              <text v-else>{{ state.coupon.status === 1 ? '去使用' : state.coupon.status === 2 ? '已使用' : '已过期' }}</text>
             </button>
             <view v-if="state.newcomer?.reason && state.newcomer.reasonCode !== 'LOGIN_REQUIRED'" class="coupon-reason">{{ state.newcomer.reason }}</view>
             <view v-if="state.promotionError" class="promotion-error">{{ state.promotionError }}</view>
@@ -279,6 +281,18 @@
       }
       setTimeout(getCouponContent, 600);
     });
+  }
+
+  function handleCouponAction() {
+    if (state.id > 0) {
+      return getCoupon();
+    }
+    return useCoupon();
+  }
+
+  function useCoupon() {
+    if (state.coupon.status !== 1) return;
+    sheep.$router.go(state.coupon.useUrl || '/pages/index/category');
   }
 
   function redeemExchangeCoupon() {

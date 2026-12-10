@@ -187,9 +187,12 @@
     );
   }
 
+  function goToCouponUse(item) {
+    sheep.$router.go(item.useUrl || '/pages/index/category');
+  }
   function onCouponAction(item) {
     if (isClaimedCoupon(item)) {
-      sheep.$router.go('/pages/index/category');
+      goToCouponUse(item);
       return;
     }
     return onGetCoupon(item.id, item);
@@ -197,7 +200,7 @@
 
   function onNewcomerAction(item) {
     if (item.claimed) {
-      sheep.$router.go('/pages/index/category');
+      goToCouponUse(item);
       return;
     }
     if (!item.canTake && item.reasonCode !== 'LOGIN_REQUIRED') {
