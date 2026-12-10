@@ -40,11 +40,9 @@
 
 <script setup>
   import SAddressItem from '../components/s-address-item.vue';
-  import { onBeforeMount, reactive } from 'vue';
+  import { reactive } from 'vue';
   import { onLoad, onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
-  import { isEmpty } from '@/sheep/helper/lodash';
-  import AreaApi from '@/sheep/api/system/area';
   import AddressApi from '@/sheep/api/member/address';
 
   const state = reactive({
@@ -67,51 +65,34 @@
 
   // 导入微信地址
   function importWechatAddress() {
-    let wechatAddress = {};
-    // #ifdef MP
-    uni.chooseAddress({
-      success: (res) => {
-        wechatAddress = {
-          consignee: res.userName,
-          mobile: res.telNumber,
-          province_name: res.provinceName,
-          city_name: res.cityName,
-          district_name: res.countyName,
-          address: res.detailInfo,
-          region: '',
-          is_default: false,
-        };
-        if (!isEmpty(wechatAddress)) {
-          sheep.$router.go('/pages/user/address/edit', {
-            data: JSON.stringify(wechatAddress),
-          });
-        }
-      },
-      fail: (err) => {
-        console.log('%cuni.chooseAddress,调用失败', 'color:green;background:yellow');
-      },
-    });
+    const success = (res) => {
+      const address = {
+        consignee: res.userName,
+        mobile: res.telNumber,
+        province_name: res.provinceName,
+        city_name: res.cityName,
+        district_name: res.countyName || res.countryName,
+        address: res.detailInfo || [res.streetName, res.detailInfoNew].filter(Boolean).join(''),
+      };
+      sheep.$router.go(
+        '/pages/user/address/edit',
+        { from: 'wechat' },
+        {
+          success: ({ eventChannel }) => eventChannel.emit('wechatAddress', address),
+        },
+      );
+    };
+    const fail = (err) => {
+      const message = err?.errMsg || '';
+      if (/cancel/i.test(message)) return;
+      console.warn('微信地址导入失败', message);
+      sheep.$helper.toast('微信地址获取失败，请重试或手动新增');
+    };
+    // #ifdef MP-WEIXIN
+    uni.chooseAddress({ success, fail });
     // #endif
     // #ifdef H5
-    sheep.$platform.useProvider('wechat').jssdk.openAddress({
-      success: (res) => {
-        wechatAddress = {
-          consignee: res.userName,
-          mobile: res.telNumber,
-          province_name: res.provinceName,
-          city_name: res.cityName,
-          district_name: res.countryName,
-          address: res.detailInfo,
-          region: '',
-          is_default: false,
-        };
-        if (!isEmpty(wechatAddress)) {
-          sheep.$router.go('/pages/user/address/edit', {
-            data: JSON.stringify(wechatAddress),
-          });
-        }
-      },
-    });
+    sheep.$platform.useProvider('wechat').jsWxSdk.openAddress({ success, error: fail });
     // #endif
   }
 
@@ -122,20 +103,14 @@
   });
 
   onShow(async () => {
-    state.list = (await AddressApi.getAddressList()).data;
-    state.loading = false;
-  });
-
-  onBeforeMount(() => {
-    if (!!uni.getStorageSync('areaData')) {
-      return;
+    try {
+      const res = await AddressApi.getAddressList();
+      state.list = res?.code === 0 && Array.isArray(res.data) ? res.data : [];
+    } catch {
+      state.list = [];
+    } finally {
+      state.loading = false;
     }
-    // 提前加载省市区数据
-    AreaApi.getAreaTree().then((res) => {
-      if (res.code === 0) {
-        uni.setStorageSync('areaData', res.data);
-      }
-    });
   });
 </script>
 

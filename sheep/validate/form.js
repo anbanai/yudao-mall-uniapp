@@ -22,6 +22,24 @@ export const mobile = {
   ],
 };
 
+// 联系电话，支持手机号和固定电话
+export const phone = {
+  rules: [
+    {
+      required: true,
+      errorMessage: '请输入联系电话',
+    },
+    {
+      validateFunction: function (rule, value, data, callback) {
+        if (!test.mobile(value) && !test.landline(value)) {
+          callback('请输入正确的手机号或固定电话');
+        }
+        return true;
+      },
+    },
+  ],
+};
+
 // 密码
 export const password = {
   rules: [
@@ -153,6 +171,7 @@ export const alipayAccount = {
 
 export default {
   mobile,
+  phone,
   alipayAccount,
   bankCode,
   bankName,

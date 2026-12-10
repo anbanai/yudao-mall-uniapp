@@ -118,6 +118,7 @@ const _go = async (
 
   uni.navigateTo({
     url,
+    success: options.success,
   });
 };
 

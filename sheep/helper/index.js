@@ -646,7 +646,7 @@ export function getRootUrl() {
 /**
  * copyText 多端复制文本
  */
-export function copyText(text) {
+export function copyText(text, failureMessage) {
   const clipboardText = text == null ? '' : String(text);
   if (!clipboardText) {
     toast('复制失败!');
@@ -661,7 +661,7 @@ export function copyText(text) {
     },
     fail: function (err) {
       console.error('[copyText] setClipboardData fail:', err);
-      toast(`复制失败: ${err?.errMsg || '未知错误'}`);
+      toast(failureMessage || `复制失败: ${err?.errMsg || '未知错误'}`);
     },
   });
 }

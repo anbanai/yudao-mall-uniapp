@@ -24,14 +24,13 @@
         >
           <s-coupon-list :data="item" type="user" :disabled="false">
             <template #default>
-              <label class="ss-flex ss-col-center">
-              <checkbox
-                color="var(--ui-BG-Main)"
-                style="transform: scale(0.8)"
-                :checked="state.couponIds.includes(item.id)"
-                @tap.stop="toggleCoupon(item.id)"
-              />
-              </label>
+              <view class="ss-flex ss-col-center" @tap.stop="toggleCoupon(item.id)">
+                <checkbox
+                  color="var(--ui-BG-Main)"
+                  style="transform: scale(0.8); pointer-events: none"
+                  :checked="state.couponIds.includes(item.id)"
+                />
+              </view>
             </template>
             <template v-slot:reason v-if="item.mismatchReason">
               <view class="ss-flex ss-m-t-24">
@@ -99,8 +98,15 @@
       state.couponIds = state.couponIds.filter((id) => id !== couponId);
       return;
     }
-    if (state.couponIds.length >= 10) {
-      uni.showToast({ title: '最多选择10张优惠券', icon: 'none' });
+    if (state.couponIds.length >= 3) {
+      uni.showToast({ title: '最多选择3张优惠券', icon: 'none' });
+      return;
+    }
+    const hasExclusiveCoupon = state.couponInfo.some((coupon) =>
+      coupon.canStack === false && (coupon.id === couponId || state.couponIds.includes(coupon.id)),
+    );
+    if (state.couponIds.length && hasExclusiveCoupon) {
+      uni.showToast({ title: '所选优惠券只能单独使用，请先取消已选券', icon: 'none' });
       return;
     }
     state.couponIds.push(couponId);

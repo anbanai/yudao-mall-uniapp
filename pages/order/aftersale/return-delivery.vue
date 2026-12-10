@@ -1,6 +1,13 @@
 <template>
   <s-layout title="退货物流">
     <view class="apply-return">
+      <view v-if="state.returnRecipient" class="shipment-card borRadius14">
+        <view class="shipment-title">退货收件信息</view>
+        <text class="shipment-row" selectable>{{ state.returnRecipient.name }} {{ state.returnRecipient.phone }}</text>
+        <view class="shipment-row"><text selectable>{{ state.returnRecipient.address }}</text></view>
+      </view>
+      <view v-if="state.waitingForReturn && !state.returnRecipient" class="shipment-row">请联系客服确认退货地址后再寄出。</view>
+      <button v-if="state.shipmentReadFailed" @tap="refreshShipment">重新查询取件状态</button>
       <view v-if="state.shipment && state.shipment.status" class="shipment-card borRadius14">
         <view class="shipment-title ss-flex ss-row-between">
           <text>上门取件</text>
@@ -13,11 +20,11 @@
           >运单号：{{ state.shipment.waybillNo }}</view
         >
         <view class="shipment-row" v-if="state.shipment.appointmentTime"
-          >预约时间：{{ state.shipment.appointmentTime }}</view
+          >预约时间：{{ dayjs(state.shipment.appointmentTime).format('YYYY-MM-DD HH:mm') }}</view
         >
         <view class="shipment-row"
           >费用承担：{{ feePayerText(state.shipment.feePayer)
-          }}<text v-if="state.shipment.actualFee"
+          }}<text v-if="state.shipment.actualFee != null"
             >（￥{{ fen2yuan(state.shipment.actualFee) }}）</text
           ></view
         >
@@ -28,9 +35,7 @@
       </view>
 
       <view
-        v-if="
-          !state.shipment || !state.shipment.status || state.shipment.status === 'CREATE_FAILED'
-        "
+        v-if="canArrangeReturn"
         class="list borRadius14"
       >
         <view class="pickup-hint">顺丰上门取件，填写信息后即可预约</view>
@@ -95,9 +100,9 @@
           </picker>
         </view>
         <view class="estimate" v-if="state.preview"
-          >预计费用：{{ feePayerText(state.preview.feePayer)
-          }}<text v-if="state.preview.estimatedFee"
-            >，约 ￥{{ fen2yuan(state.preview.estimatedFee) }}</text
+          >费用承担：{{ feePayerText(state.preview.feePayer)
+          }}<text v-if="state.preview.estimatedFee != null"
+            >，预计运费 ￥{{ fen2yuan(state.preview.estimatedFee) }}</text
           ></view
         >
         <button
@@ -113,7 +118,7 @@
       </view>
 
       <view
-        v-if="state.showManual || (state.shipment && state.shipment.status === 'CREATE_FAILED')"
+        v-if="canArrangeReturn && (state.showManual || state.shipment?.status === 'CREATE_FAILED')"
         class="list borRadius14 manual-list"
       >
         <view class="manual-title">人工寄回</view>
@@ -175,6 +180,7 @@
 <script setup>
   import { onLoad, onUnload } from '@dcloudio/uni-app';
   import { computed, reactive } from 'vue';
+  import dayjs from 'dayjs';
   import sheep from '@/sheep';
   import AfterSaleApi from '@/sheep/api/trade/afterSale';
   import DeliveryApi from '@/sheep/api/trade/delivery';
@@ -187,21 +193,29 @@
     addresses: [],
     addressIndex: 0,
     preview: null,
+    returnRecipient: null,
     shipment: null,
+    shipmentLoaded: false,
+    shipmentReadFailed: false,
+    waitingForReturn: false,
     weight: '1',
     contactName: '',
     contactMobile: '',
     appointmentDate: '',
     appointmentTime: '',
-    minDate: new Date().toISOString().slice(0, 10),
+    minDate: dayjs().format('YYYY-MM-DD'),
     submitting: false,
     showManual: false,
     requestNo: '',
   });
 
   const selectedAddress = computed(() => state.addresses[state.addressIndex] || {});
+  const canArrangeReturn = computed(() =>
+    state.waitingForReturn && state.shipmentLoaded &&
+    (!state.shipment || ['CREATE_FAILED', 'CANCELLED'].includes(state.shipment.status)),
+  );
   const canCancelShipment = computed(() =>
-    ['CREATING', 'PICKUP_PENDING'].includes(state.shipment?.status),
+    state.shipmentLoaded && ['CREATING', 'PICKUP_PENDING'].includes(state.shipment?.status),
   );
 
   function fen2yuan(value) {
@@ -218,6 +232,7 @@
         IN_TRANSIT: '运输中',
         DELIVERED: '已签收',
         CREATE_FAILED: '创建失败',
+        CANCEL_REQUESTED: '取消中',
         CANCELLED: '已取消',
         EXCEPTION: '异常',
       }[status] ||
@@ -245,9 +260,14 @@
   }
 
   async function subRefund(e) {
-    let data = {
+    const express = state.expresses[state.expressIndex];
+    if (!express) {
+      sheep.$helper.toast('请先选择物流公司');
+      return;
+    }
+    const data = {
       id: state.id,
-      logisticsId: state.expresses[state.expressIndex].id,
+      logisticsId: express.id,
       logisticsNo: e.detail.value.logisticsNo,
     };
     const { code } = await AfterSaleApi.deliveryAfterSale(data);
@@ -286,10 +306,7 @@
       if (previewRes.code === 0) {
         state.preview = previewRes.data || {};
         const previewAddressIndex = state.addresses.findIndex(
-          (item) =>
-            item.detailAddress &&
-            state.preview.pickupAddress &&
-            item.detailAddress === state.preview.pickupAddress,
+          (item) => state.preview.addressId != null && String(item.id) === String(state.preview.addressId),
         );
         if (previewAddressIndex >= 0) {
           state.addressIndex = previewAddressIndex;
@@ -298,19 +315,35 @@
         }
         state.weight = String(state.preview.defaultWeight || state.preview.packageWeight || 1);
         if (state.preview.appointmentTime) {
-          state.appointmentDate = String(state.preview.appointmentTime).slice(0, 10);
-          state.appointmentTime = String(state.preview.appointmentTime).slice(11, 16);
+          const appointment = dayjs(state.preview.appointmentTime);
+          state.appointmentDate = appointment.format('YYYY-MM-DD');
+          state.appointmentTime = appointment.format('HH:mm');
         }
       }
     } catch {
       state.preview = null;
     }
+  }
+
+  async function refreshShipment() {
+    state.shipmentLoaded = false;
+    state.shipmentReadFailed = false;
     try {
       const shipmentRes = await AfterSaleApi.getReturnShipment(state.id);
-      if (shipmentRes.code === 0) state.shipment = shipmentRes.data;
+      if (shipmentRes.code === 0) {
+        state.shipment = shipmentRes.data;
+        state.shipmentLoaded = true;
+        if (['CANCELLED', 'CREATE_FAILED'].includes(state.shipment?.status)) {
+          state.requestNo = '';
+          uni.removeStorageSync(`return-shipment-request-${state.id}`);
+        }
+        return;
+      }
     } catch {
-      state.shipment = null;
+      // The status may still be pending at the carrier.
     }
+    state.shipmentReadFailed = true;
+    sheep.$helper.toast('取件状态读取失败，请重试');
   }
 
   function bindAddressChange(e) {
@@ -324,6 +357,7 @@
   }
 
   async function createShipment() {
+    if (state.submitting) return;
     if (!selectedAddress.value.id) {
       sheep.$helper.toast('请选择取件地址');
       return;
@@ -340,6 +374,11 @@
       sheep.$helper.toast('请选择预约取件时间');
       return;
     }
+    const appointment = dayjs(`${state.appointmentDate}T${state.appointmentTime}:00`);
+    if (!appointment.isValid() || appointment.valueOf() <= Date.now()) {
+      sheep.$helper.toast('请选择晚于当前时间的取件时间');
+      return;
+    }
     state.submitting = true;
     if (!state.requestNo) {
       state.requestNo = `mini-${state.id}-${Date.now()}`;
@@ -347,7 +386,7 @@
     }
     const address = selectedAddress.value;
     try {
-      const { code, data } = await AfterSaleApi.createReturnShipment(state.id, {
+      const response = await AfterSaleApi.createReturnShipment(state.id, {
         requestNo: state.requestNo,
         addressId: address.id,
         contactName: state.contactName,
@@ -357,33 +396,43 @@
         districtName: address.districtName,
         detailAddress: address.detailAddress || address.address,
         packageWeight: Number(state.weight),
-        appointmentTime: `${state.appointmentDate}T${state.appointmentTime}:00`,
+        appointmentTime: appointment.valueOf(),
       });
-      if (code !== 0) {
+      const { code, data, msg } = response || {};
+      if (code != null && code !== 0) {
         state.showManual = true;
         state.requestNo = '';
         uni.removeStorageSync(`return-shipment-request-${state.id}`);
-        sheep.$helper.toast('上门取件创建失败，请填写其他物流单号');
+        sheep.$helper.toast(msg || '预约失败，请稍后重试');
         return;
       }
-      state.shipment = data || {};
+      if (!data?.status) {
+        sheep.$helper.toast('预约结果待确认，请查看取件状态');
+        await refreshShipment();
+        return;
+      }
+      state.shipment = data;
       if (state.shipment.status === 'CREATE_FAILED') {
         state.showManual = true;
         state.requestNo = '';
         uni.removeStorageSync(`return-shipment-request-${state.id}`);
-        sheep.$helper.toast('上门取件创建失败，请填写其他物流单号');
+        sheep.$helper.toast(state.shipment.errorMessage || '顺丰取件单创建失败，请稍后重试');
         return;
       }
-      if (state.shipment.status === 'UNKNOWN') {
+      if (['CREATING', 'UNKNOWN'].includes(state.shipment.status)) {
         sheep.$helper.toast('正在确认取件结果，请稍后查看状态');
         return;
       }
       state.requestNo = '';
       uni.removeStorageSync(`return-shipment-request-${state.id}`);
-      uni.showToast({ title: '预约成功' });
-    } catch (error) {
-      state.showManual = true;
-      sheep.$helper.toast('上门取件创建失败，请填写其他物流单号');
+      if (state.shipment.status === 'PICKUP_PENDING') {
+        uni.showToast({ title: '预约成功' });
+      } else {
+        sheep.$helper.toast(statusText(state.shipment.status));
+      }
+    } catch {
+      sheep.$helper.toast('预约结果待确认，请查看取件状态');
+      await refreshShipment();
     } finally {
       state.submitting = false;
     }
@@ -394,8 +443,13 @@
     if (!result.confirm) return;
     const { code } = await AfterSaleApi.cancelReturnShipment(state.id);
     if (code === 0) {
-      state.shipment = { ...state.shipment, status: 'CANCELLED' };
-      uni.showToast({ title: '已取消' });
+      await refreshShipment();
+      if (!state.shipmentLoaded) return;
+      if (state.shipment?.status === 'CANCELLED') {
+        uni.showToast({ title: '已取消' });
+      } else {
+        sheep.$helper.toast('取件取消结果待确认');
+      }
     }
   }
 
@@ -436,9 +490,17 @@
       return;
     }
     state.id = options.id;
+    state.showManual = options.mode === 'manual';
     state.requestNo = uni.getStorageSync(`return-shipment-request-${state.id}`) || '';
     // 获得快递物流列表
     getExpressList();
+    AfterSaleApi.getAfterSale(state.id).then(({ code, data }) => {
+      if (code === 0 && data) {
+        state.returnRecipient = data.returnRecipient;
+        state.waitingForReturn = data.way === 20 && data.status === 20;
+      }
+    });
+    refreshShipment();
     loadPickup();
     uni.$on('SELECT_ADDRESS', onAddressSelected);
   });

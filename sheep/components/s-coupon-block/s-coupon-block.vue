@@ -1,14 +1,14 @@
 <!-- 装修营销组件：优惠券  -->
 <template>
-  <s-block v-if="couponList.length || newcomerCoupons.length" :styles="wrapBlock ? styles : undefined">
+  <s-block v-if="couponList.length || newcomerCoupons.length" :styles="wrapBlock ? blockStyles : undefined">
     <scroll-view
+      v-if="couponList.length"
       class="scroll-box"
       scroll-x
       scroll-anchoring
       :style="[bgStyle, { marginLeft: `${data.space || 0}px` }]"
     >
       <view
-        v-if="couponList.length"
         class="coupon-box ss-flex"
         :style="couponList.length === 2 ? couponBoxStyleTwo : couponBoxStyleNormal"
       >
@@ -51,17 +51,18 @@
           </su-coupon>
         </view>
       </view>
-      <view v-for="item in newcomerCoupons" :key="item.templateId" class="newcomer-coupon">
-        <view class="newcomer-copy">
-          <text class="newcomer-title">{{ newcomerOnly && data.title ? data.title : item.name }}</text>
-          <text class="newcomer-desc">{{ item.description || newcomerOffer(item) }}</text>
-          <text v-if="!item.canTake && item.reason" class="newcomer-reason">{{ item.reason }}</text>
-        </view>
-        <button class="newcomer-button" :disabled="claimingId === item.templateId" @tap="claimNewcomer(item)">
-          {{ claimingId === item.templateId ? '领取中' : item.reasonCode === 'LOGIN_REQUIRED' ? '登录领取' : item.canTake ? (newcomerOnly && data.buttonText || '立即领取') : '暂不可领' }}
-        </button>
-      </view>
     </scroll-view>
+    <view v-for="item in newcomerCoupons" :key="item.templateId" class="newcomer-coupon" @tap="onNewcomerAction(item)" :class="{ 'without-image': !newcomerImage }">
+      <image v-if="newcomerImage" :src="newcomerImage" class="newcomer-image" mode="widthFix" />
+      <button
+        class="newcomer-button"
+        :style="data.button ? { ...btnStyles, background: data.button.bgColor || 'transparent' } : undefined"
+        :disabled="claimingId === item.templateId"
+        @tap.stop="onNewcomerAction(item)"
+      >
+        {{ item.claimed ? '去使用' : '立即领取' }}
+      </button>
+    </view>
   </s-block>
 </template>
 
@@ -95,6 +96,14 @@
   const couponBg = computed(() => ({
     background: `url(${sheep.$url.cdn(props.data.bgImg)}) no-repeat top center / 100% 100%`,
   }));
+  const hasNewcomerBackground = computed(() => props.newcomerOnly && props.styles.bgType === 'img');
+  const newcomerImage = computed(() => {
+    const src = hasNewcomerBackground.value ? props.styles.bgImg : props.data.bgImg;
+    return src ? sheep.$url.cdn(src) : '';
+  });
+  const blockStyles = computed(() => hasNewcomerBackground.value
+    ? { ...props.styles, bgType: 'color', bgColor: 'transparent' }
+    : props.styles);
   const btnStyles = computed(() => ({
     background: props.data.button?.bgColor,
     color: props.data.button?.color,
@@ -164,34 +173,50 @@
   const couponList = ref([]);
   const newcomerCoupons = ref([]);
   let latestRequest = 0;
+  let displayedEpoch;
   const claimingId = ref(null);
-
-  function newcomerOffer(item) {
-    if (item.discountType === 1) return `满${floatToFixed2(item.usePrice)}元减${floatToFixed2(item.discountPrice)}元`;
-    return `满${floatToFixed2(item.usePrice)}元打${formatDiscountPercent(item.discountPercent)}折`;
-  }
 
   function refreshAfterClaim() {
     if (props.refreshKey === undefined) return getCouponTemplateList();
     emit('eligibility-change');
   }
 
+  function onNewcomerAction(item) {
+    if (item.claimed) {
+      sheep.$router.go('/pages/goods/list');
+      return;
+    }
+    if (!item.canTake && item.reasonCode !== 'LOGIN_REQUIRED') {
+      uni.showToast({ title: item.reason || '暂不可领取', icon: 'none' });
+      return;
+    }
+    return claimNewcomer(item);
+  }
+
   async function claimNewcomer(item) {
-    if ((!item?.canTake && item?.reasonCode !== 'LOGIN_REQUIRED') || claimingId.value) return;
-    claimingId.value = item.templateId;
-    try {
-      await sheep.$router.requireFormalAuth(async () => {
+    return sheep.$router.requireFormalAuth(async () => {
+      if (claimingId.value) return;
+      claimingId.value = item.templateId;
+      try {
         const result = await CouponApi.takeNewcomerCoupon(item.templateId);
         if (result?.code === 0) {
-          uni.showToast({ title: result.data?.reason || '暂不可领取', icon: 'none' });
+          const claimed = result.data?.reasonCode === 'CLAIMED';
+          if (claimed || result.data?.reasonCode === 'ALREADY_TAKEN') {
+            item.claimed = true;
+            item.canTake = false;
+          }
+          uni.showToast({
+            title: claimed ? '领取成功' : result.data?.reason || '暂不可领取',
+            icon: claimed ? 'success' : 'none',
+          });
           await refreshAfterClaim();
         } else if (result?.data?.reason) {
           uni.showToast({ title: result.data.reason, icon: 'none' });
         }
-      });
-    } finally {
-      claimingId.value = null;
-    }
+      } finally {
+        claimingId.value = null;
+      }
+    });
   }
 
   // 立即领取优惠券
@@ -213,29 +238,41 @@
     const request = ++latestRequest;
     const epoch = sessionEpoch();
     const current = () => tenantReady.value && request === latestRequest && isCurrentSession(epoch);
-    newcomerCoupons.value = [];
-    couponList.value = [];
     const ids = templateIds.value;
+    const selectedIds = new Set(ids.map(String));
+    newcomerCoupons.value = tenantReady.value && epoch === displayedEpoch
+      ? newcomerCoupons.value.filter((item) => item.claimed && selectedIds.has(String(item.templateId)))
+      : [];
+    displayedEpoch = epoch;
+    couponList.value = [];
     if (!tenantReady.value || !ids.length) return;
     try {
       let newcomerIds = ids;
+      let listedIds;
+      const hasToken = Boolean(uni.getStorageSync('token'));
       if (!props.newcomerOnly) {
         const result = await CouponApi.getCouponTemplateListByIds(ids.join(','));
         if (!current() || result?.code !== 0) return;
         const templates = result.data || [];
         couponList.value = templates.filter((item) => item.newcomerOnly !== true && item.canTake !== false);
+        listedIds = new Set(templates.map((item) => String(item.id)));
         newcomerIds = templates.filter((item) => item.newcomerOnly === true).map((item) => item.id);
+        // 售罄模板会从可领列表移除，会员仍可使用先前领取的新人券。
+        if (hasToken) newcomerIds.push(...ids.filter((id) => !listedIds.has(String(id))));
       }
       const visible = await getVisibleNewcomerCoupons(newcomerIds, {
         api: CouponApi,
-        hasToken: Boolean(uni.getStorageSync('token')),
+        hasToken,
         weixin: sheep.$platform.name === 'WechatMiniProgram',
         getCode: async () => (await uni.login({ provider: 'weixin' })).code,
         current,
         epoch,
         refreshKey: props.refreshKey,
       });
-      if (current()) newcomerCoupons.value = visible;
+      if (current()) {
+        newcomerCoupons.value = visible.filter((item) =>
+          !listedIds || listedIds.has(String(item.templateId)) || item.claimed);
+      }
     } catch (error) {
       if (current()) console.warn('[首页新人券] 无法确认展示资格', error);
     }
@@ -273,20 +310,27 @@
   }
 
   .newcomer-coupon {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20rpx;
-    margin: 18rpx 20rpx 0;
-    padding: 22rpx 24rpx;
-    border-radius: 8rpx;
-    background: #fff5ec;
-    border: 1rpx solid #f0d5c2;
+    position: relative;
+    &.without-image { min-height: 80rpx; }
   }
-  .newcomer-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 6rpx; }
-  .newcomer-title { color: #7b3825; font-size: 28rpx; font-weight: 600; }
-  .newcomer-desc, .newcomer-reason { color: #765d52; font-size: 22rpx; }
-  .newcomer-button { flex: none; margin: 0; padding: 0 22rpx; height: 58rpx; line-height: 58rpx; border: 0; border-radius: 5rpx; background: #b64b35; color: #fff; font-size: 22rpx; }
+  .newcomer-image {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .newcomer-button {
+    position: absolute;
+    top: 50%;
+    right: 16rpx;
+    transform: translateY(-50%);
+    margin: 0;
+    padding: 0 22rpx;
+    line-height: 58rpx;
+    border-radius: 5rpx;
+    background: #b64b35;
+    color: #fff;
+    font-size: 22rpx;
+  }
   .newcomer-button::after { border: 0; }
   .newcomer-button[disabled] { opacity: .55; }
 </style>

@@ -10,7 +10,7 @@
     onShareAppMessage
     sharePage="user"
   >
-    <view class="member-hero" :style="memberHeroStyle">
+    <view class="member-hero">
       <view class="profile-row">
         <view class="profile-main" @tap="openProfile">
           <image class="avatar" :src="avatarUrl" mode="scaleToFill" @error="onAvatarError" />
@@ -26,10 +26,11 @@
       @tap="openMembership"
     >
       <view class="member-promo-copy">
-        <text class="member-promo-title">注册会员 尊享权益</text>
-        <text class="member-promo-description">限时专属新人礼 | 新人专属积分 | 15项会员权益</text>
+        <text class="member-promo-title">{{ isFormalLogin ? '会员权益中心' : '注册会员 尊享权益' }}</text>
+        <text class="member-promo-description">{{
+          isFormalLogin ? '会员专属福利与权益' : '限时专属新人礼 | 新人专属积分 | 15项会员权益'
+        }}</text>
       </view>
-      <image v-if="memberConfig.registerBanner" class="member-promo-background" :src="memberConfig.registerBanner" mode="aspectFill" />
       <view class="member-promo-action">
         <text>{{ isFormalLogin ? '查看权益' : '去注册' }}</text>
         <text class="member-promo-arrow">›</text>
@@ -131,10 +132,8 @@
   };
   const userStore = sheep.$store('user');
   const memberConfig = computed(() => template.value?.page?.memberCenter || {});
-  const memberHeroStyle = computed(() => memberConfig.value.profileBackground
-    ? { backgroundImage: `url(${memberConfig.value.profileBackground})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-    : {});
   const defaultShortcuts = [
+    { key: 'member-shop', title: '会员商城', section: 'member', icon: '', path: '/pages/goods/list', visible: true },
     { key: 'points', title: '我的积分', section: 'member', icon: '', path: '/pages/user/wallet/score', visible: true },
     { key: 'benefits', title: '我的权益', section: 'member', icon: '', path: '/pages/user/benefits/index', visible: true },
     { key: 'coupon', title: '优惠券', section: 'member', icon: '', path: '/pages/coupon/list', visible: true },
@@ -211,6 +210,10 @@
       showAuthModal();
       return;
     }
+    if (item.key === 'member-shop') {
+      sheep.$router.go('/pages/goods/list', { memberShop: true });
+      return;
+    }
     if (item.path) {
       sheep.$router.go(item.path);
       return;
@@ -259,13 +262,7 @@
     height: 181rpx;
     overflow: hidden;
   }
-  .member-promo-background {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .member-hero { background: #f4eadc; }
+  .member-hero { background: transparent; }
   .profile-row {
     z-index: 1;
     position: absolute;
@@ -311,7 +308,7 @@
     margin: 0 45rpx;
     border-radius: 24rpx;
     overflow: hidden;
-    background: linear-gradient(110deg, #ffe4bd, #f5b66e);
+    background: transparent;
   }
   .member-promo-copy { position: absolute; z-index: 1; top: 22rpx; left: 30rpx; display: flex; flex-direction: column; gap: 10rpx; color: #765035; }
   .member-promo-title { font-size: 34rpx; font-weight: 700; }
@@ -320,7 +317,7 @@
     position: absolute;
     z-index: 1;
     top: 43%;
-    right: 74rpx;
+    right: 24rpx;
     display: flex;
     align-items: center;
     gap: 10rpx;

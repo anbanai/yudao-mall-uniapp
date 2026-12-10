@@ -69,8 +69,14 @@
               fileMediatype="image"
               limit="9"
               mode="grid"
+              scene="product"
+              fileExtname="jpg,jpeg,png,bmp,webp"
+              :maxSize="20"
               :imageStyles="{ width: '168rpx', height: '168rpx' }"
-            />
+              @busy="state.uploading = $event"
+            >
+              <text>添加凭证照片</text>
+            </s-uploader>
           </view>
         </view>
       </view>
@@ -81,7 +87,7 @@
       <view class="foot-wrap">
         <view class="foot_box ss-flex ss-col-center ss-row-between ss-p-x-30">
           <button class="ss-reset-button contcat-btn" @tap="onContactKefu"> 联系客服 </button>
-          <button class="ss-reset-button ui-BG-Main-Gradient sub-btn" @tap="submit">提交</button>
+          <button class="ss-reset-button ui-BG-Main-Gradient sub-btn" :disabled="state.uploading || state.submitting" @tap="submit">提交</button>
         </view>
       </view>
     </su-fixed>
@@ -136,6 +142,8 @@
   const form = ref(null);
   const state = reactive({
     orderId: 0, // 订单编号
+    uploading: false,
+    submitting: false,
     itemId: 0, // 订单项编号
     order: {}, // 订单
     item: {}, // 订单项
@@ -167,6 +175,7 @@
 
   // 提交表单
   async function submit() {
+    if (state.uploading || state.submitting) return;
     if (!formData.way) {
       sheep.$helper.toast('请选择售后类型');
       return;
@@ -180,13 +189,18 @@
       refundPrice: state.item.payPrice,
       ...formData,
     };
-    const { code } = await AfterSaleApi.createAfterSale(data);
-    if (code === 0) {
-      await sheep.$store('user').refreshOrderCount();
-      uni.showToast({
-        title: '申请成功',
-      });
-      sheep.$router.redirect('/pages/order/aftersale/list');
+    state.submitting = true;
+    try {
+      const { code } = await AfterSaleApi.createAfterSale(data);
+      if (code === 0) {
+        await sheep.$store('user').refreshOrderCount();
+        uni.showToast({
+          title: '申请成功',
+        });
+        sheep.$router.redirect('/pages/order/aftersale/list');
+      }
+    } finally {
+      state.submitting = false;
     }
   }
 

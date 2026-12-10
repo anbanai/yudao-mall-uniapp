@@ -55,7 +55,7 @@
 
 <style lang="scss" scoped>
   .kefu-modal {
-    width: 690rpx;
+    width: 560rpx;
     max-width: calc(100vw - 32rpx);
   }
 

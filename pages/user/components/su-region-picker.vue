@@ -42,6 +42,7 @@
 
 <script setup>
   import SuToolbar from './su-toolbar.vue';
+  import { resolveRegionSelection } from '@/sheep/helper/regionSelection.mjs';
   /**
    * picker picker弹出选择器
    * @property {Object} params 需要显示的参
@@ -62,6 +63,10 @@
    */
   import { computed, reactive } from 'vue';
   const props = defineProps({
+    areas: {
+      type: Array,
+      required: true,
+    },
     show: {
       type: Boolean,
       default: false,
@@ -87,7 +92,6 @@
       default: '确认',
     },
   });
-  const areaData = uni.getStorageSync('areaData');
 
   const getSizeByNameLength = (name) => {
     let length = name.length;
@@ -104,13 +108,13 @@
   });
   const emits = defineEmits(['confirm', 'cancel', 'change']);
 
-  const provinceList = areaData;
+  const provinceList = computed(() => props.areas);
 
   const cityList = computed(() => {
-    return areaData[state.currentIndex[0]].children;
+    return provinceList.value[state.currentIndex[0]]?.children || [];
   });
   const districtList = computed(() => {
-    return cityList.value[state.currentIndex[1]]?.children;
+    return cityList.value[state.currentIndex[1]]?.children || [];
   });
   // 标识滑动开始，只有微信小程序才有这样的事件
   const pickstart = () => {
@@ -156,18 +160,7 @@
     // #ifdef MP-WEIXIN
     if (state.moving) return;
     // #endif
-    let index = state.currentIndex;
-    let province = provinceList[index[0]];
-    let city = cityList.value[index[1]];
-    let district = districtList.value[index[2]];
-    let result = {
-      province_name: province.name,
-      province_id: province.id,
-      city_name: city.name,
-      city_id: city.id,
-      district_name: district.name,
-      district_id: district.id,
-    };
+    const result = resolveRegionSelection(provinceList.value, state.currentIndex);
 
     if (event) emits(event, result);
   };

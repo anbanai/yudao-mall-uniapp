@@ -43,6 +43,7 @@ export default {
         signature: data.signature,
         jsApiList: [
           'chooseWXPay',
+          'openAddress',
           'openLocation',
           'getLocation',
           'updateAppMessageShareData',

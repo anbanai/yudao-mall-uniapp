@@ -46,15 +46,20 @@
     }
 
     .cell-content {
+      flex: 1;
+      min-width: 0;
+      margin-right: 12rpx;
       font-size: 28rpx;
       font-weight: 500;
       color: $dark-6;
+      text-align: left;
     }
 
     .right-forwrad-icon {
       font-size: 28rpx;
       font-weight: 500;
       color: $dark-9;
+      flex: 0 0 auto;
     }
   }
 </style>

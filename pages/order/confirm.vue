@@ -7,7 +7,7 @@
     <view class="order-card-box ss-m-b-14">
       <view
         v-for="merchant in merchantGroups"
-        :key="merchant.name"
+        :key="merchant.key"
         class="merchant-group ss-p-x-20 ss-p-t-16"
       >
         <view class="merchant-name ss-font-26 ss-m-b-10">{{ merchant.name }}</view>
@@ -21,6 +21,10 @@
           :num="item.count"
           marginBottom="10"
         />
+        <view v-if="merchant.id != null" class="order-item ss-flex ss-col-center ss-row-between">
+          <text>给商家留言</text>
+          <uni-easyinput v-model="merchantRemarks[merchant.id]" maxlength="200" placeholder="选填" :inputBorder="false" />
+        </view>
       </view>
       <template v-if="!merchantGroups.length">
         <s-goods-item
@@ -34,7 +38,7 @@
           marginBottom="10"
         />
       </template>
-      <view class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
+      <view v-if="merchantGroups.some((group) => group.id == null)" class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
         <view class="item-title">订单备注</view>
         <view class="ss-flex ss-col-center">
           <uni-easyinput
@@ -250,13 +254,14 @@
 </template>
 
 <script setup>
-  import { orderMerchantName } from '@/sheep/helper/orderMerchant.mjs';
+  import { groupOrderItems } from '@/sheep/helper/orderMerchant.mjs';
   import SDiscountList from './components/s-discount-list.vue';
   import SCouponSelect from './components/s-coupon-select.vue';
   import { computed, reactive, ref, watch } from 'vue';
   import { onLoad } from '@dcloudio/uni-app';
   import AddressSelection from '@/pages/order/addressSelection.vue';
   import sheep from '@/sheep';
+  import AddressApi from '@/sheep/api/member/address';
   import OrderApi from '@/sheep/api/trade/order';
   import TradeConfigApi from '@/sheep/api/trade/config';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
@@ -284,20 +289,13 @@
     submitting: false,
   });
 
-  const merchantGroups = computed(() => {
-    const groups = new Map();
-    (state.orderInfo.items || []).forEach((item) => {
-      const name = orderMerchantName(item.merchantName || item.spu?.merchantName);
-      if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push(item);
-    });
-    return [...groups].map(([name, items]) => ({ name, items }));
-  });
+  const merchantRemarks = reactive({});
+  const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items));
 
   const addressState = ref({
     addressInfo: {}, // 选择的收货地址
-    deliveryType: undefined, // 收货方式：1-快递配送，2-门店自提
-    isPickUp: true, // 门店自提是否开启
+    deliveryType: DeliveryTypeEnum.EXPRESS.type, // 默认展示快递配送，用户可切换到门店自提
+    isPickUp: false, // 门店自提是否开启
     pickUpInfo: {}, // 选择的自提门店信息
     receiverName: '', // 收件人名称
     receiverMobile: '', // 收件人手机
@@ -315,16 +313,20 @@
     return state.couponInfo.find((coupon) => String(coupon.id) === String(id))?.name || '优惠券';
   }
 
+  function buildDeliveryPayload() {
+    const { deliveryType, pickUpInfo, receiverName, receiverMobile } = addressState.value;
+    if (deliveryType === 2) {
+      return { deliveryType, pickUpStoreId: pickUpInfo.id, receiverName, receiverMobile };
+    }
+    return { deliveryType, addressId: addressState.value.addressInfo.id };
+  }
+
   function buildSettlementPayload() {
     return {
       items: state.orderPayload.items,
       couponId: state.orderPayload.couponId,
       couponIds: state.orderPayload.couponIds || [],
-      deliveryType: addressState.value.deliveryType,
-      addressId: addressState.value.addressInfo.id,
-      pickUpStoreId: addressState.value.pickUpInfo.id,
-      receiverName: addressState.value.receiverName,
-      receiverMobile: addressState.value.receiverMobile,
+      ...buildDeliveryPayload(),
       pointStatus: state.pointStatus,
       combinationActivityId: state.orderPayload.combinationActivityId,
       combinationHeadId: state.orderPayload.combinationHeadId,
@@ -353,7 +355,6 @@
     const exclusions = data.couponExclusionReasons || {};
     state.couponInfo = (data.coupons || []).map((coupon) => ({
       ...coupon,
-      match: coupon.match === true && !exclusions[coupon.id],
       mismatchReason: exclusions[coupon.id] || coupon.mismatchReason,
     }));
     state.orderPayload.couponIds = [...(data.effectiveCouponIds || [])];
@@ -405,6 +406,14 @@
     if (!state.quoteValid) {
       return getOrderInfo();
     }
+    if (
+      ![DeliveryTypeEnum.EXPRESS.type, DeliveryTypeEnum.PICK_UP.type].includes(
+        addressState.value.deliveryType,
+      )
+    ) {
+      sheep.$helper.toast('请选择配送方式');
+      return;
+    }
     if (addressState.value.deliveryType === 1 && !addressState.value.addressInfo.id) {
       sheep.$helper.toast('请选择收货地址');
       return;
@@ -438,11 +447,10 @@
       couponId: state.orderPayload.couponId,
       couponIds: state.orderPayload.couponIds || [],
       remark: state.orderPayload.remark,
-      deliveryType: addressState.value.deliveryType,
-      addressId: addressState.value.addressInfo.id, // 收件地址编号
-      pickUpStoreId: addressState.value.pickUpInfo.id, //自提门店编号
-      receiverName: addressState.value.receiverName, // 选择门店自提时，该字段为联系人名
-      receiverMobile: addressState.value.receiverMobile, // 选择门店自提时，该字段为联系人手机
+      merchantRemarks: Object.fromEntries(merchantGroups.value
+        .filter((group) => group.id != null && merchantRemarks[group.id]?.trim())
+        .map((group) => [group.id, merchantRemarks[group.id].trim()])),
+      ...buildDeliveryPayload(),
       pointStatus: state.pointStatus && state.orderInfo.usePoint > 0,
       combinationActivityId: state.orderPayload.combinationActivityId,
       combinationHeadId: state.orderPayload.combinationHeadId,
@@ -503,6 +511,19 @@
     state.orderPayload = JSON.parse(options.data);
     addressState.value.addressInfo = state.orderPayload.addressInfo || {};
 
+    // 页面进入时优先使用上游传入地址，否则自动带入默认地址。
+    if (!addressState.value.addressInfo.id) {
+      try {
+        const { code: addressCode, data: addressList } = await AddressApi.getAddressList();
+        if (addressCode === 0 && Array.isArray(addressList) && addressList.length > 0) {
+          addressState.value.addressInfo =
+            addressList.find((address) => address.defaultStatus) || addressList[0];
+        }
+      } catch {
+        // 自动回填失败时仍继续初始化，用户可以手动选择或新增地址。
+      }
+    }
+
     // 获取交易配置
     const { data, code } = await TradeConfigApi.getTradeConfig();
     if (code === 0) {
@@ -524,9 +545,7 @@
         return;
       }
     }
-    // 情况三：都失败，则不选择
-    addressState.value.deliveryType = undefined;
-    await getOrderInfo();
+    // 两种方式都无法计价时保留最后尝试的方式，让用户仍能看到并调整配送信息。
   });
 
   // 使用 watch 监听地址和配送方式的变化

@@ -116,40 +116,34 @@ test('完整会员卡和恢复入口一同迁入会员权益中心', () => {
   const userPage = source('pages/index/user.vue');
   assert.doesNotMatch(userPage, /<s-member-center\b/);
   assert.match(userPage, /<s-block\b/);
-  const card = source('sheep/components/s-member-center/s-member-center.vue');
   const benefitsPage = source('pages/user/benefits/index.vue');
-  const memberCard = benefitsPage.match(/<s-member-center\b[^>]*>([\s\S]*?)<\/s-member-center>/)?.[1];
-  assert.ok(memberCard, '会员权益中心应挂载完整会员卡');
+  assert.match(benefitsPage, /<view class="member-card"/);
   const phoneButton = /open-type="getPhoneNumber"[^>]+@getphonenumber="recover"/;
-  assert.match(memberCard, phoneButton);
-  assert.match(memberCard, /旧积分累加、等级取高/);
-  assert.match(memberCard, /recoveryState\.message/);
-  assert.match(card, /好茶引力/);
-  assert.match(card, /可用积分/);
-  assert.match(card, /成长值/);
-  assert.match(card, /当前生效权益/);
-  assert.match(card, /<slot\s*\/>/);
+  assert.match(benefitsPage, phoneButton);
+  assert.match(benefitsPage, /旧积分累加，等级取高/);
+  assert.match(benefitsPage, /recoveryState\.message/);
+  assert.match(benefitsPage, /会员积分/);
+  assert.match(benefitsPage, /upgradeText/);
   assert.match(benefitsPage, /showAuthModal\('wechatLogin'\)/);
   assert.doesNotMatch(benefitsPage, /smsLogin|<input/);
 });
 
 test('权益概览加载失败时仍可使用恢复入口', () => {
   const template = source('pages/user/benefits/index.vue').split('</template>\n\n<script setup>')[0];
-  assert.match(
-    template,
-    /<s-member-center\b(?![^>]*v-(?:if|else))[^>]*>[\s\S]*?<view class="asset-recovery">[\s\S]*?<\/s-member-center>\s*<view v-if="state\.loading"/,
-    '恢复入口应独立于概览的加载和错误分支',
-  );
+  const recoveryIndex = template.indexOf('<view class="asset-recovery">');
+  const overviewIndex = template.indexOf('<view v-if="state.loading"');
+  assert.ok(recoveryIndex > template.indexOf('<view class="member-shell"'));
+  assert.ok(overviewIndex > recoveryIndex, '恢复入口应独立于概览的加载和错误分支');
 });
 
-function setupBenefits(user, getOverview, epoch = ref(1)) {
+function setupBenefits(user, getOverview, epoch = ref(1), recoverYouzanAssets = () => {}) {
   const setup = source('pages/user/benefits/index.vue')
     .split('<script setup>')[1].split('</script>')[0].replace(/^\s*import .*$/gm, '');
   let showPage;
-  const page = runInNewContext(setup + '\n;({ state, recoveryState, multiplierText })', {
-    computed, reactive, watch, createRecovery,
+  const page = runInNewContext(setup + '\n;({ state, recoveryState, recover, upgradeText, levelExpireText })', {
+    computed, reactive, ref: (value) => ({ value }), watch, createRecovery,
     sheep: { $store: () => user },
-    UserApi: { recoverYouzanAssets() {} },
+    UserApi: { recoverYouzanAssets },
     BenefitApi: { getOverview },
     onShow(callback) { showPage = callback; },
     sessionEpoch: () => epoch.value,
@@ -158,26 +152,62 @@ function setupBenefits(user, getOverview, epoch = ref(1)) {
   return { ...page, showPage };
 }
 
-test('重新进入时根据服务端回执显示积分明细，未领取或概览失败保留授权入口', async () => {
+test('已恢复时隐藏按钮，未领取或概览失败保留授权入口', async () => {
   const page = source('pages/user/benefits/index.vue');
   const controls = page.match(/<button v-if="!user.isFormalLogin[\s\S]*?(?=<button v-if="user.isFormalLogin)/)[0];
   const render = compile(controls, { isCustomElement: () => true });
   for (const [overview, loading, showPhone, action = ''] of [
     [{ youzanAssetsRecovered: true }, false, false],
     [{ youzanAssetsRecovered: false }, false, true],
-    [{}, false, false, 'done'],
+    [{ youzanAssetsRecovered: false }, false, false, 'done'],
     [null, false, true],
     [null, true, false],
   ]) {
     const html = await renderToString(createSSRApp({
       setup: () => ({
         user: { isFormalLogin: true }, recoveryState: { action }, state: { overview, loading },
-        loginForRecovery() {}, refreshOnly() {}, openPoints() {}, recover() {}, recoveryButtonText: '恢复',
+        loginForRecovery() {}, refreshOnly() {}, recover() {}, recoveryButtonText: '恢复',
       }),
       render,
     }));
     assert.equal(html.includes('getPhoneNumber'), showPhone);
+    assert.equal(html.includes('<button'), showPhone);
   }
+});
+
+test('恢复后的即时刷新读到旧概览时仍保留成功回执', async () => {
+  for (const status of ['RESTORED', 'ALREADY_RESTORED']) {
+    const page = setupBenefits(
+      { isFormalLogin: true, async getInfo() {} },
+      async () => ({ code: 0, data: { youzanAssetsRecovered: false } }),
+      ref(1),
+      async () => ({ code: 0, data: { status } }),
+    );
+    await page.recover(authorized('once'));
+    assert.equal(page.recoveryState.action, 'done');
+    assert.equal(page.recoveryState.resultOpen, true);
+  }
+});
+
+test('恢复中切回页面时，并发概览刷新保留成功回执', async () => {
+  const requests = [];
+  const page = setupBenefits(
+    { isFormalLogin: true, async getInfo() {} },
+    () => new Promise((resolve) => requests.push(resolve)),
+    ref(1),
+    async () => ({ code: 0, data: { status: 'RESTORED' } }),
+  );
+  const recovery = page.recover(authorized('once'));
+  await Promise.resolve();
+  const reload = page.showPage();
+  assert.equal(requests.length, 2);
+  const stale = { code: 0, data: { youzanAssetsRecovered: false } };
+  requests[0](stale);
+  await recovery;
+  requests[1](stale);
+  await reload;
+  assert.equal(page.recoveryState.action, 'done');
+  assert.equal(page.recoveryState.resultOpen, true);
 });
 
 test('概览重新确认需要核对时可再次授权', async () => {
@@ -192,12 +222,43 @@ test('概览重新确认需要核对时可再次授权', async () => {
   assert.equal(page.recoveryState.resultOpen, false);
 });
 
-test('倍率按千分比显示，保留有效小数和零倍率', () => {
+test('会员卡显示当前等级有效期和下一级消费门槛', () => {
   const page = setupBenefits({}, async () => ({}));
-  for (const [configured, display] of [[undefined, '1.0'], [0, '0.0'], [1250, '1.25'], [1, '0.001']]) {
-    page.state.overview = { pointTradeGiveMultiplier: configured };
-    assert.equal(page.multiplierText.value, display);
-  }
+  page.state.overview = {
+    level: 1,
+    levelExpireTime: '2027-12-31T23:59:59',
+    levels: [
+      { level: 1, name: '普通会员', consumptionThreshold: 0 },
+      { level: 2, name: '悦选会员', consumptionThreshold: 300000 },
+    ],
+  };
+  assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
+  page.state.overview.levelExpireTime = 1830268799;
+  assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
+  page.state.overview.levelExpireTime = 1830268799000;
+  assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
+  page.state.overview.levelExpireTime = 1827305615;
+  assert.equal(page.levelExpireText.value, '有效期至2027-11-27');
+  assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥3000，即可升级为悦选会员');
+});
+
+test('最高等级会员卡使用当前等级的保级消费门槛', () => {
+  const page = setupBenefits({}, async () => ({}));
+  assert.equal(page.upgradeText.value, '');
+  page.state.overview = { level: 5, levelName: '尊选会员', consumptionThreshold: 5000000, levels: [] };
+  assert.equal(page.upgradeText.value, '');
+  page.state.overview.levels.push({ level: 5, name: '尊选会员' });
+  assert.equal(page.upgradeText.value, '12个月内累计消费满￥50000，即可保留为尊选会员');
+  page.state.overview.consumptionThreshold = 0;
+  assert.equal(page.upgradeText.value, '您已达到最高等级');
+});
+
+test('等级名称位于右下方，整卡底图不再叠加独立徽章', () => {
+  const benefitsPage = source('pages/user/benefits/index.vue');
+  assert.match(benefitsPage, /\.member-rank\s*\{[^}]*bottom:\s*28rpx;[^}]*align-items:\s*center/s);
+  assert.doesNotMatch(benefitsPage, /\.member-level\s*\{[^}]*position:\s*absolute/s);
+  assert.match(benefitsPage, /v-if="!state\.overview\?\.levelBackgroundUrl && state\.overview\?\.levelIcon"/);
+  assert.match(benefitsPage, /\.member-level\s*\{[^}]*white-space:\s*nowrap/s);
 });
 
 test('重新显示权益页时刷新会员卡的积分、等级和成长值', async () => {
@@ -244,8 +305,10 @@ test('原地换号立即清空旧概览，并忽略旧账号未完成的请求',
   assert.equal(state.error, false);
 });
 
-test('商品详情品牌无 ID 时仍显示品牌名', () => {
-  assert.match(source('pages/goods/index.vue'), /v-if="state\.goodsInfo\.brandName"[^>]*>品牌：{{ state\.goodsInfo\.brandName }}/);
+test('商品详情按名称展示供应商，兼容旧数据的 supplierName', () => {
+  const page = source('pages/goods/components/product-detail.vue');
+  assert.match(page, /v-if="supplierName"[^>]*>供应商：{{ supplierName }}/);
+  assert.match(page, /const supplierName = computed\(\s*\(\) => state\.goodsInfo\?\.merchantName \|\| state\.goodsInfo\?\.supplierName \|\| ''/);
 });
 
 test('只恢复等级时显示等级名，收到回执后不能再提交', async () => {

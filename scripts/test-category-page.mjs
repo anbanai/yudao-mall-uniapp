@@ -121,19 +121,27 @@ const scrollQuery = {
   exec: (callback) =>
     callback([{ top: 100, bottom: 700 }, [{ top: -300, bottom: 120 }, { top: 120, bottom: 840 }]]),
 };
-const onRightScroll = new Function(
+const rightTouchSource = categoryPage.match(/function onRightTouchMove\(\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(rightTouchSource);
+const { onRightScroll, onRightTouchMove } = new Function(
   'uni',
   'setTimeout',
   'clearTimeout',
+  'createScrollIntentTracker',
   'findActiveCategoryIndex',
   'syncActiveMenu',
   'state',
   `const instance = {};
   const requestToken = 1;
+  const pageVisible = true;
+  const visibilityVersion = 1;
+  let pendingScrollIntent = null;
+  const scrollIntentTracker = createScrollIntentTracker();
   let rightScrollTop = 0;
   let scrollSyncTimer;
   ${rightScrollSource}
-  return onRightScroll;`,
+  ${rightTouchSource}
+  return { onRightScroll, onRightTouchMove };`,
 )(
   { createSelectorQuery: () => scrollQuery },
   (callback) => {
@@ -141,6 +149,7 @@ const onRightScroll = new Function(
     return timerId;
   },
   (id) => scrollTimers.delete(id),
+  createScrollIntentTracker,
   findActiveCategoryIndex,
   (index) => {
     activeMenu = index;
@@ -153,6 +162,7 @@ const onRightScroll = new Function(
 );
 onRightScroll({ detail: { scrollTop: 400 } });
 const firstTimer = [...scrollTimers.keys()][0];
+onRightTouchMove();
 onRightScroll({ detail: { scrollTop: 420 } });
 assert.deepEqual(
   [...scrollTimers.keys()],

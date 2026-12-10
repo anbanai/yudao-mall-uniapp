@@ -174,25 +174,31 @@ const setup = pointBlockSource.split('<script setup>')[1].split('</script>')[0]
 const props = { data: { activityIds: [7], layoutType: 'oneColBigImg' }, styles: {} };
 const ready = { value: false };
 const reads = [];
+const pageReads = [];
+let failSpus = false;
 let refreshBlock;
 let cancelPrevious = () => {};
 let finishOldRequest;
-const block = new Function('defineProps', 'reactive', 'computed', 'watch', 'tenantReady',
+const block = new Function('defineProps', 'reactive', 'ref', 'computed', 'watch', 'tenantReady',
   'PointApi', 'SpuApi', 'PromotionActivityTypeEnum', 'mergePointActivitiesWithSpus',
   setup + ';return state;')(
-  () => props, (value) => value, (get) => ({ get value() { return get(); } }),
+  () => props, (value) => value, (value) => ({ value }), (get) => ({ get value() { return get(); } }),
   (inputs, callback) => {
     refreshBlock = () => {
       cancelPrevious();
       return callback(inputs.map((item) => item.value), undefined, (cancel) => { cancelPrevious = cancel; });
     };
   }, ready,
-  { async getPointActivityListByIds(ids) {
+  { async getPointActivityPage({ pageNo, pageSize }) {
+    pageReads.push(pageNo);
+    const pages = [[], [activities[2]], [activities[0]]];
+    return { code: 0, data: { list: pages[pageNo - 1], total: 2 * pageSize + 1 } };
+  }, async getPointActivityListByIds(ids) {
     reads.push(ids);
     if (ids === '7') return new Promise((resolve) => { finishOldRequest = resolve; });
-    return { data: [activities[2]] };
+    return { code: 0, data: [activities[2]] };
   } },
-  { async getSpuListByIds() { return { data: spus }; } },
+  { async getSpuListByIds() { return failSpus ? { code: 500 } : { code: 0, data: spus }; } },
   { POINT: { type: 4 } }, mergePointActivitiesWithSpus,
 );
 await refreshBlock();
@@ -201,7 +207,28 @@ ready.value = true;
 const pendingBlock = refreshBlock();
 props.data.activityIds = [8];
 await refreshBlock();
-finishOldRequest({ data: [activities[0]] });
+finishOldRequest({ code: 0, data: [activities[0]] });
 await pendingBlock;
 assert.deepEqual(reads, ['7', '8']);
+assert.deepEqual(block.spuList.map((item) => item.activityId), [8]);
+
+props.data.sourceType = 'all';
+await refreshBlock();
+assert.deepEqual(pageReads, [1, 2, 3]);
+assert.deepEqual(block.spuList.map((item) => item.activityId), [8, 7]);
+assert.deepEqual(reads, ['7', '8'], 'all mode must ignore saved manual IDs');
+props.data.sourceType = 'manual';
+props.data.activityIds = [];
+await refreshBlock();
+assert.deepEqual(block.spuList, []);
+assert.deepEqual(pageReads, [1, 2, 3], 'empty manual selection must stay empty');
+
+props.data.activityIds = [8];
+failSpus = true;
+await refreshBlock();
+assert.equal(block.loadFailed, true);
+assert.deepEqual(block.spuList, []);
+failSpus = false;
+await refreshBlock();
+assert.equal(block.loadFailed, false);
 assert.deepEqual(block.spuList.map((item) => item.activityId), [8]);

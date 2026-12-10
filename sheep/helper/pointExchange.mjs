@@ -19,3 +19,17 @@ export function getPointExchangeStatus(pointPerItem, availablePoint, count = 1) 
     canExchange: shortfall === 0,
   };
 }
+
+export function getPointOffers(activity, goods) {
+  if (!activity || !goods?.skus) return [];
+  const skus = new Map(goods.skus.map((sku) => [String(sku.id), sku]));
+  return activity.products.flatMap((product) => {
+    const sku = skus.get(String(product.skuId));
+    if (!sku) return [];
+    const limitCount = nonNegativeInteger(product.count ?? 1);
+    const stock = limitCount > 0
+      ? Math.min(...[goods.stock, sku.stock, activity.stock, product.stock].map(nonNegativeInteger))
+      : 0;
+    return [{ ...product, stock, limitCount }];
+  });
+}

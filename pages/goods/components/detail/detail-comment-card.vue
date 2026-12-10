@@ -32,12 +32,13 @@
 </template>
 
 <script setup>
-  import { reactive, onBeforeMount } from 'vue';
+  import { reactive, watch } from 'vue';
   import sheep from '@/sheep';
   import CommentApi from '@/sheep/api/product/comment';
   import commentItem from './comment-item.vue';
 
   const props = defineProps({
+    refreshKey: { type: Number, default: 0 },
     goodsId: {
       type: [Number, String],
       default: 0,
@@ -49,15 +50,16 @@
     total: 0, // 总评论数
   });
 
-  async function getComment(id) {
-    const { data } = await CommentApi.getCommentPage(id, 1, 3, 0);
-    state.commentList = data.list;
-    state.total = data.total;
-  }
-
-  onBeforeMount(() => {
-    getComment(props.goodsId);
-  });
+  watch([() => props.goodsId, () => props.refreshKey], async ([id], _, onCleanup) => {
+    if (!id) return;
+    let active = true;
+    onCleanup(() => { active = false; });
+    const result = await CommentApi.getCommentPage(id, 1, 3, 0);
+    if (active && result?.code === 0) {
+      state.commentList = result.data.list;
+      state.total = result.data.total;
+    }
+  }, { immediate: true });
 </script>
 
 <style lang="scss" scoped>

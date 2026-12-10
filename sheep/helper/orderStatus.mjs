@@ -51,3 +51,8 @@ export function orderAfterSaleLabel(status, items) {
   }
   return '';
 }
+
+export function combinationStatusLabel(order) {
+  if (order.type !== 3) return '';
+  return ['拼团中', '拼团成功', '拼团失败'][order.combinationStatus] || '';
+}

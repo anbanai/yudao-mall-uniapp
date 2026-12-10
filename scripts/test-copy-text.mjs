@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 const helperSource = await readFile(new URL('../sheep/helper/index.js', import.meta.url), 'utf8');
 const detailSource = await readFile(new URL('../pages/order/detail.vue', import.meta.url), 'utf8');
+const listSource = await readFile(new URL('../pages/order/list.vue', import.meta.url), 'utf8');
 const copyTextStart = helperSource.indexOf('export function copyText');
 const copyTextEnd = helperSource.indexOf('\n\nexport default', copyTextStart);
 const copyTextSource = helperSource
@@ -44,6 +45,11 @@ assert.deepEqual(successLogs, [
   ['[copyText] setClipboardData success:', { errMsg: 'setClipboardData:ok' }],
 ]);
 assert.deepEqual(errorLogs, []);
+
+for (const orderNo of ['o202612071457001', 'E202612091457001']) {
+  copyText(orderNo);
+  assert.equal(clipboardCalls.at(-1).data, orderNo);
+}
 
 const h5ClipboardCalls = [];
 const h5ToastCalls = [];
@@ -112,7 +118,7 @@ const miniProgramCopyText = new Function(
   },
 );
 
-miniProgramCopyText('wechat-order-no');
+miniProgramCopyText('wechat-order-no', '请长按订单号选择复制');
 assert.equal(miniProgramClipboardCalls.length, 1);
 assert.equal(miniProgramClipboardCalls[0].data, 'wechat-order-no');
 assert.deepEqual(errorLogs, [
@@ -121,10 +127,13 @@ assert.deepEqual(errorLogs, [
     { errMsg: 'setClipboardData:fail system denied' },
   ],
 ]);
-assert.equal(toastCalls.at(-1), '复制失败: setClipboardData:fail system denied');
+assert.equal(toastCalls.at(-1), '请长按订单号选择复制');
 
-assert.match(detailSource, /\{\{ state\.orderInfo\.no \}\}/);
-assert.match(detailSource, /copyText\(state\.orderInfo\.no\)/);
+assert.match(listSource, /<text user-select>.*order\.no/);
+assert.match(detailSource, /user-select>\{\{ state\.orderInfo\.no \}\}/);
+assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyText\(order\.no, '请长按订单号选择复制'\)"/);
+assert.match(detailSource, /copyText\(state\.orderInfo\.no, '请长按订单号选择复制'\)/);
+assert.match(detailSource, /<button\b[^>]*@tap\.stop="sheep\.\$helper\.copyText\(subOrder\.logisticsNo\)"[^>]*>\s*复制\s*<\/button>/);
 assert.doesNotMatch(detailSource, /orderId:\s*0/);
 assert.doesNotMatch(helperSource, /export function getOrderNo/);
 

@@ -5,7 +5,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [home, list, detail, detailContent] = await Promise.all([
   read('pages/index/index.vue'),
   read('pages/goods/list.vue'),
-  read('pages/goods/index.vue'),
+  read('pages/goods/components/product-detail.vue'),
   read('pages/goods/components/detail/detail-content-card.vue'),
 ]);
 

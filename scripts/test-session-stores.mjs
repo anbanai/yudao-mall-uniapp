@@ -38,6 +38,28 @@ test('cart clearing includes all rendered lists, and an old response stays disca
   assert.deepEqual(store.newList,[]);assert.deepEqual(store.list,[]);
 });
 
+test('unavailable cart rows stay removable and are excluded from checkout', async () => {
+  const valid = { id: 1, selected: true, count: 2, sku: { price: 50 } };
+  const invalid = { id: 2, selected: true, count: 1, spu: null, sku: null };
+  let selected;
+  const store = loadStore('../sheep/store/cart.js', { CartApi: {
+    getCartList: async () => ({ code: 0, data: { validList: [valid], invalidList: [invalid] } }),
+    updateCartSelected: async (request) => { selected = request.ids; return { code: 0 }; },
+  } });
+  await store.getList();
+  assert.equal(store.list[1].unavailable, true);
+  assert.deepEqual(store.selectedIds, [1]);
+  assert.equal(store.totalPriceSelected, 100);
+  await store.selectAll(true);
+  assert.deepEqual(selected, [1]);
+  store.editMode = true;
+  await store.getList();
+  assert.deepEqual(store.selectedIds, [1, 2]);
+  assert.equal(store.totalPriceSelected, 100);
+  await store.selectAll(false);
+  assert.deepEqual(selected, [1, 2]);
+});
+
 function loadInterceptor(store, uni, showAuthModal = () => {}) {
   class Request {
     constructor() {

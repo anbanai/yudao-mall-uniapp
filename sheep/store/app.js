@@ -17,6 +17,17 @@ shopLogo = new URL('../../static/logo.png', import.meta.url).href;
 
 // A persisted homepage template may mount before the current tenant is resolved.
 export const tenantReady = ref(false);
+let tenantLookup;
+export function ensureTenantReady() {
+  if (tenantReady.value) return Promise.resolve(true);
+  if (!tenantLookup) {
+    tenantLookup = adaptTenant().then((ready) => {
+      tenantReady.value = ready;
+      return ready;
+    }).finally(() => { tenantLookup = undefined; });
+  }
+  return tenantLookup;
+}
 
 const app = defineStore('app', {
   state: () => ({
@@ -75,7 +86,7 @@ const app = defineStore('app', {
 
       // 加载租户
       tenantReady.value = false;
-      tenantReady.value = await adaptTenant();
+      await ensureTenantReady();
 
       // 加载装修配置
       await adaptTemplate(this.template, templateId);

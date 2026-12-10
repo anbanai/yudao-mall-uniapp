@@ -16,28 +16,18 @@
           <view class="header-right-bottom ss-flex ss-col-center ss-row-between">
             <view class="ss-flex">
               <view class="price-text">
-                {{
-                  fen2yuan(
-                    state.selectedSku.promotionPrice || (state.selectedSku.price ?? goodsInfo.price),
-                  )
-                }}
-                <text v-if="state.selectedSku.promotionType > 0">
-                  <text class="iconBox" v-if="state.selectedSku.promotionType === 4">
-                    限时优惠
-                  </text>
-                  <text class="iconBox" v-else-if="state.selectedSku.promotionType === 6">
-                    会员价
-                  </text>
-                  <text class="origin-price-text">
-                    {{ fen2yuan(state.selectedSku.price) }}
-                  </text>
+                {{ pointMode ? cashPriceText : fen2yuan(displayPrice.price) }}
+                <text v-if="!pointMode && displayPrice.originalPrice">
+                  <text class="iconBox">{{ displayPrice.label }}</text>
+                  <text class="origin-price-text">{{ fen2yuan(displayPrice.originalPrice) }}</text>
                 </text>
               </view>
             </view>
-            <view class="stock-text ss-m-l-20">
-              {{ formatStock('exact', state.selectedSku.stock ?? goodsInfo.stock) }}
+            <view v-if="(state.selectedSku.stock ?? goodsInfo.stock) === 0" class="stock-text ss-m-l-20">
+              已售罄
             </view>
           </view>
+          <view v-if="pointMode" class="score-text">{{ pointPriceText }}</view>
         </view>
       </view>
 
@@ -82,9 +72,9 @@
       <!-- 操作区 -->
       <view class="modal-footer border-top">
         <view class="buy-box ss-flex ss-col-center ss-flex ss-col-center ss-row-center">
-          <button class="ss-reset-button add-btn ui-Shadow-Main" @tap="onAddCart"
-            >加入购物车</button
-          >
+          <button class="ss-reset-button add-btn ui-Shadow-Main" :disabled="exchangeSoldOut" @tap="onSecondaryAction">
+            {{ pointMode ? '积分兑换' : '加入购物车' }}
+          </button>
           <button class="ss-reset-button buy-btn ui-Shadow-Main" @tap="onBuy">立即购买</button>
         </view>
       </view>
@@ -96,19 +86,27 @@
   import { computed, reactive, watch } from 'vue';
   import sheep from '@/sheep';
   import {
-    formatStock,
     convertProductPropertyList,
     fen2yuan,
     getDefaultSku,
   } from '@/sheep/hooks/useGoods';
+  import { getGoodsDisplayPrice } from '@/sheep/helper/productDetail.mjs';
 
-  const emits = defineEmits(['change', 'addCart', 'buy', 'close']);
+  const emits = defineEmits(['change', 'addCart', 'exchange', 'buy', 'close']);
   const props = defineProps({
     goodsInfo: {
       type: Object,
       default() {},
     },
     show: {
+      type: Boolean,
+      default: false,
+    },
+    pointMode: Boolean,
+    cashPriceText: String,
+    pointPriceText: String,
+    exchangeSoldOut: Boolean,
+    member: {
       type: Boolean,
       default: false,
     },
@@ -120,6 +118,9 @@
   });
 
   const skuList = computed(() => props.goodsInfo.skus || []);
+  const displayPrice = computed(() =>
+    getGoodsDisplayPrice(state.selectedSku, state.selectedSku, props.goodsInfo, props.member),
+  );
   const propertyList = computed(() => {
     if (props.goodsInfo.specType === false && skuList.value.length === 1) return [];
     const properties = convertProductPropertyList(skuList.value);
@@ -137,9 +138,13 @@
   });
 
   function matchesSelection(sku, exceptPropertyId) {
-    return Object.entries(state.currentPropertyArray).every(([propertyId, valueId]) =>
-      valueId === '' || propertyId === String(exceptPropertyId) ||
-      sku.properties?.some((item) => String(item.propertyId) === propertyId && item.valueId === valueId),
+    return Object.entries(state.currentPropertyArray).every(
+      ([propertyId, valueId]) =>
+        valueId === '' ||
+        propertyId === String(exceptPropertyId) ||
+        sku.properties?.some(
+          (item) => String(item.propertyId) === propertyId && item.valueId === valueId,
+        ),
     );
   }
 
@@ -161,8 +166,7 @@
     state.selectedSku.goods_num = e;
   }
 
-  // 加入购物车
-  function onAddCart() {
+  function onSecondaryAction() {
     if (!state.selectedSku.id) {
       sheep.$helper.toast('请选择规格');
       return;
@@ -172,7 +176,7 @@
       return;
     }
 
-    emits('addCart', state.selectedSku);
+    emits(props.pointMode ? 'exchange' : 'addCart', state.selectedSku);
   }
 
   // 立即购买
@@ -194,8 +198,9 @@
     } else {
       state.currentPropertyArray[propertyId] = valueId;
     }
-    const complete = propertyList.value.every(({ id }) =>
-      state.currentPropertyArray[id] !== undefined && state.currentPropertyArray[id] !== '',
+    const complete = propertyList.value.every(
+      ({ id }) =>
+        state.currentPropertyArray[id] !== undefined && state.currentPropertyArray[id] !== '',
     );
     const sku = complete && skuList.value.find((item) => item.stock > 0 && matchesSelection(item));
     if (sku) {
@@ -226,6 +231,11 @@
       border-radius: 40rpx 0 0 40rpx;
       background-color: var(--ui-BG-Main-light);
       color: var(--ui-BG-Main);
+    }
+
+    .add-btn[disabled] {
+      background: #eee;
+      color: $dark-9;
     }
 
     .buy-btn {

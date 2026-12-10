@@ -27,31 +27,24 @@
       <view class="cart-content ss-flex-1 ss-p-x-30 ss-m-b-40">
         <view v-for="item in state.list" :key="item.id" class="goods-box ss-r-10 ss-m-b-14">
           <view class="ss-flex ss-col-center">
-            <label class="check-box ss-flex ss-col-center ss-p-l-10" @tap="onSelectSingle(item.id)">
+            <label class="check-box ss-flex ss-col-center ss-p-l-10" @tap="onSelectSingle(item)">
               <radio
                 :checked="state.selectedIds.includes(item.id)"
                 color="var(--ui-BG-Main)"
                 style="transform: scale(0.8)"
-                @tap.stop="onSelectSingle(item.id)"
+                @tap.stop="onSelectSingle(item)"
               />
             </label>
-            <view v-if="item.spu?.status !== 1 && !state.editMode" class="down-box">
-              该商品已下架
-            </view>
-            <view v-else-if="item.spu?.stock <= 0 && !state.editMode" class="down-box">
-              该商品无库存
+            <view v-if="item.unavailable && !state.editMode" class="down-box">
+              商品已失效，可在编辑中移除
             </view>
             <s-goods-item
-              :img="item.spu.picUrl || item.goods.image"
-              :price="item.sku.price"
+              :img="item.spu?.picUrl"
+              :price="item.sku?.price"
               :skuText="
-                item.sku.properties?.length > 1
-                  ? item.sku.properties.reduce(
-                      (items2, items) => items2.valueName + ' ' + items.valueName,
-                    )
-                  : item.sku.properties?.[0]?.valueName || '默认规格'
+                item.sku?.properties?.map((property) => property.valueName).join(' ') || '默认规格'
               "
-              :title="item.spu.name"
+              :title="item.spu?.name || '已失效商品'"
               :titleWidth="400"
               priceColor="#FF3000"
             >
@@ -60,7 +53,7 @@
                   {{ item.spu.merchantName }}
                 </view>
               </template>
-              <template v-if="!state.editMode" v-slot:tool>
+              <template v-if="!state.editMode && !item.unavailable" v-slot:tool>
                 <su-number-box
                   v-model="item.count"
                   :max="item.sku.stock"
@@ -140,8 +133,9 @@
   });
 
   // 单选选中
-  function onSelectSingle(id) {
-    cart.selectSingle(id);
+  function onSelectSingle(item) {
+    if (!state.editMode && item.unavailable) return;
+    cart.selectSingle(item.id);
   }
 
   // 编辑、取消
@@ -157,7 +151,7 @@
   // 结算
   async function onConfirm() {
     const items = [];
-    state.selectedList = state.list.filter((item) => state.selectedIds.includes(item.id));
+    state.selectedList = cart.newList.filter((item) => state.selectedIds.includes(item.id));
     state.selectedList.map((item) => {
       // 此处前端做出修改
       items.push({

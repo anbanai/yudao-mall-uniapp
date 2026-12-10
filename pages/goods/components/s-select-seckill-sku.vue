@@ -157,11 +157,11 @@
   const maxBuyCount = computed(() =>
     isPointActivity.value
       ? getPointSkuQuantityLimit(state.selectedSku)
-      : min([props.singleLimitCount, state.selectedSku.stock]),
+      : min([state.selectedSku.stock, ...[props.singleLimitCount, state.selectedSku.limitCount].filter((limit) => limit > 0)]),
   );
   const isBuyDisabled = computed(
     () => !state.selectedSku.id || state.selectedSku.stock <= 0 || pointShortfall.value > 0 ||
-      (isPointActivity.value && (state.selectedSku.count < 1 || state.selectedSku.count > maxBuyCount.value)),
+      (state.selectedSku.count < 1 || state.selectedSku.count > maxBuyCount.value),
   );
   const propertyList = convertProductPropertyList(state.goodsInfo.skus);
   // SKU 列表
@@ -200,7 +200,7 @@
 
   // 购买数量改变
   function onBuyCountChange(value) {
-    const buyCount = isPointActivity.value ? Math.min(value, maxBuyCount.value) : value;
+    const buyCount = Math.min(value, maxBuyCount.value);
     if (buyCount > 0 && state.selectedSku.count !== buyCount) {
       state.selectedSku.count = buyCount;
     }

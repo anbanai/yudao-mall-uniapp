@@ -14,7 +14,7 @@
       </view>
 
       <view class="category-body ss-flex ss-col-top">
-        <view class="side-menu-wrap" :style="[{ top: sideMenuTop }]">
+        <view class="side-menu-wrap">
           <scroll-view
             scroll-y
             :scroll-into-view="state.menuScrollTarget"
@@ -37,6 +37,7 @@
           <scroll-view
             class="goods-list-scroll"
             scroll-y
+            :scroll-top="state.restoreScrollTop"
             :scroll-into-view="state.scrollTarget"
             :style="[{ height: pageHeight + 'px' }]"
             @scroll="onRightScroll"
@@ -68,7 +69,7 @@
 
 <script setup>
   import { computed, getCurrentInstance, nextTick, reactive } from 'vue';
-  import { onShow, onUnload } from '@dcloudio/uni-app';
+  import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 
   import sheep from '@/sheep';
   import CategoryApi from '@/sheep/api/product/category';
@@ -88,6 +89,7 @@
     activeMenu: 0,
     sections: {},
     keyword: '',
+    restoreScrollTop: undefined,
     scrollTarget: '',
     menuScrollTarget: '',
   });
@@ -96,14 +98,14 @@
   const { safeArea } = sheep.$platform.device;
   const pageHeight = computed(() => safeArea.height - 44 - 50 - 48);
   const lastCategoryId = computed(() => state.categoryList[state.categoryList.length - 1]?.id);
-  const statusBarHeight = sheep.$platform.device.statusBarHeight * 2;
-  const sideMenuTop = computed(() => `${Number(statusBarHeight + 180)}rpx`);
-
   let requestToken = 0;
+  let hasLoaded = false;
   let scrollSyncTimer;
   let scrollTargetTimer;
   let menuScrollTargetTimer;
   let rightScrollTop = 0;
+  let pageVisible = true;
+  let visibilityVersion = 0;
   const scrollIntentTracker = createScrollIntentTracker();
   let pendingScrollIntent = null;
 
@@ -197,6 +199,7 @@
   }
 
   function onRightScroll(event) {
+    if (!pageVisible) return;
     const eventScrollTop = Number(event?.detail?.scrollTop);
     if (Number.isFinite(eventScrollTop)) {
       rightScrollTop = eventScrollTop;
@@ -205,6 +208,7 @@
       return;
     }
     const token = requestToken;
+    const version = visibilityVersion;
     scrollSyncTimer = setTimeout(() => {
       scrollSyncTimer = undefined;
       const query = uni.createSelectorQuery().in(instance?.proxy);
@@ -214,6 +218,7 @@
         if (token !== requestToken || !scrollRect || !Array.isArray(sectionRects)) {
           return;
         }
+        if (version !== visibilityVersion) return;
         const firstVisibleIndex = findActiveCategoryIndex(
           sectionRects,
           scrollRect,
@@ -257,6 +262,7 @@
       const response = await CategoryApi.getCategoryList();
       if (token !== requestToken || response?.code !== 0) {
         if (token === requestToken && response?.code !== 0) {
+          hasLoaded = false;
           state.categoryList = [];
           state.sections = {};
           state.activeMenu = 0;
@@ -269,6 +275,7 @@
       initMenuIndex(categories);
     } catch {
       if (token === requestToken) {
+        hasLoaded = false;
         state.categoryList = [];
         state.sections = {};
         state.activeMenu = 0;
@@ -286,7 +293,28 @@
   }
 
   onShow(() => {
+    pageVisible = true;
+    if (hasLoaded) {
+      if (state.categoryList.length) {
+        state.restoreScrollTop = rightScrollTop;
+        syncActiveMenu(state.activeMenu);
+        nextTick(onRightScroll);
+      }
+      return;
+    }
+    hasLoaded = true;
     void getList();
+  });
+
+  onHide(() => {
+    pageVisible = false;
+    visibilityVersion += 1;
+    clearTimeout(scrollSyncTimer);
+    scrollSyncTimer = undefined;
+    scrollIntentTracker.invalidate();
+    pendingScrollIntent = null;
+    state.scrollTarget = '';
+    state.restoreScrollTop = undefined;
   });
 
   onUnload(() => {
@@ -305,7 +333,7 @@
   }
 
   .search-wrap {
-    padding: 12rpx 24rpx 20rpx;
+    padding: 12rpx 24rpx 8rpx;
     background: #f7f7f7;
   }
 
@@ -320,7 +348,8 @@
   }
 
   .side-menu-wrap {
-    position: fixed;
+    position: absolute;
+    top: 0;
     left: 0;
     width: 164rpx;
     height: 100%;
@@ -375,7 +404,7 @@
     width: calc(100vw - 164rpx);
     min-height: 100%;
     margin-left: 164rpx;
-    padding: 20rpx 20rpx 40rpx;
+    padding: 12rpx 20rpx 40rpx;
     box-sizing: border-box;
     background: #fff;
   }

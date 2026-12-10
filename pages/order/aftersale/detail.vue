@@ -100,6 +100,14 @@
         </view>
       </view>
 
+      <view v-if="state.info.way === 20 && state.info.status === 20" class="return-shipment-box ss-m-x-20">
+        <view class="return-shipment-title">退货收件信息</view>
+        <template v-if="state.info.returnRecipient">
+          <view class="return-shipment-row" selectable>{{ state.info.returnRecipient.name }} {{ state.info.returnRecipient.phone }}</view>
+          <view class="return-shipment-row" selectable>{{ state.info.returnRecipient.address }}</view>
+        </template>
+        <view v-else class="return-shipment-row">请联系客服确认退货地址后再寄出。</view>
+      </view>
       <view v-if="state.returnShipment" class="return-shipment-box ss-m-x-20">
         <view class="return-shipment-title ss-flex ss-row-between">
           <text>上门取件</text>
@@ -112,6 +120,9 @@
         >
         <view v-if="state.returnShipment.appointmentTime" class="return-shipment-row"
           >预约时间：{{ state.returnShipment.appointmentTime }}</view
+        >
+        <view v-if="state.info.status !== 20 && state.returnShipment.returnAddress" class="return-shipment-row"
+          >退货地址：{{ state.returnShipment.warehouseName ? `${state.returnShipment.warehouseName}，` : '' }}{{ state.returnShipment.returnAddress }}</view
         >
         <view class="return-shipment-row"
           >费用承担：{{ feePayerText(state.returnShipment.feePayer) }}</view
@@ -138,7 +149,7 @@
         <button
           class="ss-reset-button btn"
           v-if="state.info.buttons?.includes('delivery')"
-          @tap="sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.info.id })"
+          @tap="sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.info.id, mode: 'manual' })"
         >
           填写其他物流
         </button>
@@ -152,6 +163,13 @@
           @tap="sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.info.id })"
         >
           一键退货/预约取件
+        </button>
+        <button
+          v-if="state.info.status === 62 && state.info.orderId"
+          class="ss-reset-button btn"
+          @tap="sheep.$router.go('/pages/order/detail', { id: state.info.orderId })"
+        >
+          返回订单查看售后选项
         </button>
         <button class="ss-reset-button contcat-btn btn" @tap="onContactKefu"> 联系客服 </button>
       </view>
@@ -484,30 +502,29 @@
     margin-top: 8rpx;
   }
 
-  .pickup-btn {
-    background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-    color: #fff;
-  }
-
-  // 底部功能
   .foot_box {
-    height: 100rpx;
-    background-color: #fff;
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 12rpx;
+    padding: 16rpx 20rpx;
+    background-color: #fff;
 
     .btn {
-      width: 160rpx;
+      flex: 0 0 auto;
+      padding: 0 20rpx;
+      margin: 0;
       line-height: 60rpx;
-      background: rgba(238, 238, 238, 1);
+      white-space: nowrap;
       border-radius: 30rpx;
-      padding: 0;
-      margin-right: 20rpx;
       font-size: 26rpx;
+      color: #333;
+      background: #eee;
+    }
 
-      font-weight: 400;
-      color: rgba(51, 51, 51, 1);
+    .pickup-btn {
+      color: #fff;
+      background: var(--ui-BG-Main-gradient);
     }
   }
 </style>

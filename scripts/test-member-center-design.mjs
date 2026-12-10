@@ -38,7 +38,10 @@ const page = new Function(
 assert.deepEqual(page.shortcutSections.value.member.map(({ key }) => key), ['coupon']);
 assert.deepEqual(page.shortcutSections.value.app.map(({ key }) => key), ['waiting-shipment', 'profile']);
 assert.deepEqual(page.shortcutSections.value.order, []);
-assert.equal(page.defaultShortcuts.filter(({ section }) => section === 'member').length, 4);
+assert.deepEqual(
+  page.defaultShortcuts.filter(({ section }) => section === 'member').map(({ key }) => key),
+  ['member-shop', 'points', 'benefits', 'coupon', 'checkin'],
+);
 assert.match(source, /title="个人中心"/);
 assert.match(source, /text: '个人中心'/);
 assert.doesNotMatch(source, /title="会员中心"/);

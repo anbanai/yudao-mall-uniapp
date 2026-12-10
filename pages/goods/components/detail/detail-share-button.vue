@@ -1,12 +1,14 @@
 <template>
   <!-- #ifdef MP-WEIXIN -->
   <button class="ss-reset-button share-button" open-type="share">
-    <text class="cicon-reply" /><text>分享</text>
+    <uni-icons type="redo-filled" size="36rpx" color="#292929" />
+    <text>分享</text>
   </button>
   <!-- #endif -->
   <!-- #ifndef MP-WEIXIN -->
   <button class="ss-reset-button share-button" @tap="showShareModal">
-    <text class="cicon-reply" /><text>分享</text>
+    <uni-icons type="redo-filled" size="36rpx" color="#292929" />
+    <text>分享</text>
   </button>
   <!-- #endif -->
 </template>
@@ -18,11 +20,17 @@
 <style scoped>
   .share-button {
     display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    justify-content: flex-start;
     align-items: center;
-    gap: 6rpx;
+    min-width: 68rpx;
+    min-height: 68rpx;
+    line-height: 26rpx;
     margin-left: 16rpx;
-    color: var(--ui-BG-Main);
-    font-size: 24rpx;
+    color: #333;
+    font-size: 21rpx;
     white-space: nowrap;
+
   }
 </style>
