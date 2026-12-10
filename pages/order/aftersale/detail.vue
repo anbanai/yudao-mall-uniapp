@@ -495,30 +495,29 @@
     margin-top: 8rpx;
   }
 
-  .pickup-btn {
-    background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-    color: #fff;
-  }
-
-  // 底部功能
   .foot_box {
-    height: 100rpx;
-    background-color: #fff;
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 12rpx;
+    padding: 16rpx 20rpx;
+    background-color: #fff;
 
     .btn {
-      width: 160rpx;
+      flex: 0 0 auto;
+      padding: 0 20rpx;
+      margin: 0;
       line-height: 60rpx;
-      background: rgba(238, 238, 238, 1);
+      white-space: nowrap;
       border-radius: 30rpx;
-      padding: 0;
-      margin-right: 20rpx;
       font-size: 26rpx;
+      color: #333;
+      background: #eee;
+    }
 
-      font-weight: 400;
-      color: rgba(51, 51, 51, 1);
+    .pickup-btn {
+      color: #fff;
+      background: var(--ui-BG-Main-gradient);
     }
   }
 </style>

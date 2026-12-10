@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   getGoodsDisplayPrice,
+  getActivityPriceRange,
+  getCardPrices,
   getGoodsPriceRange,
   getSkuMemberPrice,
   getPointExchangeStatus,
@@ -88,7 +90,27 @@ assert.deepEqual(
 );
 assert.equal(getRedeemedCount({ totalStock: 20, stock: 7 }), 13);
 assert.equal(getRedeemedCount({ totalStock: 4, stock: 8 }), 0);
-assert.equal(getPreSaleLabel({ isPreSale: true, deliveryDays: 5 }), '预售 · 付款后5天发货');
+const saleSkus = [
+  { id: 1, stock: 2, price: 1000, promotionType: 4, promotionPrice: 800 },
+  { id: 2, stock: 1, price: 1200, promotionType: 4, promotionPrice: 900 },
+  { id: 3, stock: 1, price: 1000, promotionType: 6, promotionPrice: 700 },
+  { id: 4, stock: 0, price: 100, promotionType: 4, promotionPrice: 50 },
+];
+assert.deepEqual(getActivityPriceRange({ skus: saleSkus }), { min: 800, max: 900 });
+assert.deepEqual(getActivityPriceRange({}, saleSkus[1]), { min: 900, max: 900 });
+assert.equal(getActivityPriceRange({}, saleSkus[2]), null);
+const overlap = { id: 5, price: 1200, activityPrice: 1000, memberPrice: 800,
+  promotionType: 6, promotionPrice: 800, stock: 2, inStock: true };
+assert.deepEqual(getActivityPriceRange({}, overlap), { min: 1000, max: 1000 });
+assert.equal(getSkuMemberPrice(overlap), 800);
+assert.deepEqual(getCardPrices([overlap, { ...overlap, activityPrice: 300, memberPrice: 200, inStock: false }]),
+  { regularPrice: 1200, activityPrice: 1000, memberPrice: 800 });
+assert.deepEqual(getCardPrices(saleSkus.slice(0, 3)), { regularPrice: 1000, activityPrice: 800, memberPrice: 700 });
+assert.deepEqual(getCardPrices([
+  { price: 500, inStock: false },
+  { price: 2000, memberPrice: 1800, inStock: true },
+]), { regularPrice: 2000, activityPrice: 0, memberPrice: 1800 });
+assert.equal(getPreSaleLabel({ isPreSale: true, deliveryDays: 5 }), '预售 · 付款后5天内发货');
 assert.equal(getPreSaleLabel({ isPreSale: false, deliveryDays: 5 }), '');
 assert.deepEqual(getPointExchangeStatus(99, 50, 2), {
   available: 99,
@@ -126,6 +148,8 @@ const cardTemplate = goodsColumn.split('<script')[0];
 assert.doesNotMatch(goodsTemplate, /stock-summary|已售(?!罄)|剩余库存|剩余\s*\{\{/);
 assert.doesNotMatch(cardTemplate, /formatSales\(|formatStock\(|data\.(?:salesCount|stock)\b/);
 assert.match(goodsList, /sort: 'salesCount'/);
+assert.doesNotMatch(skuSelector, /formatStock\(/);
+assert.match(skuSelector, /已售罄/);
 assert.match(goodsPage, /<s-select-sku[\s\S]*?:member="isLogin"/);
 assert.match(
   skuSelector,

@@ -25,8 +25,8 @@
                 </text>
               </view>
             </view>
-            <view class="stock-text ss-m-l-20">
-              {{ formatStock('exact', state.selectedSku.stock ?? goodsInfo.stock) }}
+            <view v-if="(state.selectedSku.stock ?? goodsInfo.stock) === 0" class="stock-text ss-m-l-20">
+              已售罄
             </view>
           </view>
         </view>
@@ -87,7 +87,6 @@
   import { computed, reactive, watch } from 'vue';
   import sheep from '@/sheep';
   import {
-    formatStock,
     convertProductPropertyList,
     fen2yuan,
     getDefaultSku,

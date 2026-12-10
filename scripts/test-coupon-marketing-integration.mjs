@@ -31,7 +31,27 @@ assert.match(newcomerCard, /mode="widthFix"/);
 assert.deepEqual([...newcomerCard.matchAll(/{{(.*?)}}/g)].map((match) => match[1].trim()), [
   "item.claimed ? '去使用' : '立即领取'",
 ]);
-assert.match(detail, /options\.promotionCode/);
+const resolvePromotionCode = new Function('options',
+  detail.slice(detail.indexOf('const scannedCode ='), detail.indexOf('if (state.promotionCode) {', detail.indexOf('const scannedCode =')))
+    .replace('state.promotionCode =', 'return'));
+const code = '0123456789abcdef'.repeat(2);
+assert.equal(resolvePromotionCode({ scene: code }), code);
+assert.equal(resolvePromotionCode({ promotionCode: code }), code);
+assert.equal(resolvePromotionCode({ scene: '123' }), '');
+const boot = detail.slice(detail.indexOf('  onLoad(async (options)'), detail.indexOf('  // 上拉加载更多'));
+let finishTenant;
+const tenant = new Promise((resolve) => { finishTenant = resolve; });
+const scanned = {};
+let lookups = 0;
+const runPage = new Function('onLoad', 'state', 'ensureTenantReady', 'CouponApi', 'getCouponContent',
+  'return ' + boot.trim());
+const loading = runPage((handler) => handler({ scene: code }), scanned, () => tenant,
+  { resolveCouponPromotion: async () => { lookups++; return { code: 0, data: { templateId: 7 } }; } }, () => {});
+assert.equal(lookups, 0);
+finishTenant(true);
+await loading;
+assert.equal(scanned.id, 7);
+assert.equal(lookups, 1);
 assert.match(detail, /state\.promotion\.miniProgramPath/);
 assert.match(detail, /takeCouponPromotion\(state\.promotionCode\)/);
 assert.ok(detail.indexOf("reasonCode === 'CLAIMED'") < detail.indexOf('!result.data?.canTake'));

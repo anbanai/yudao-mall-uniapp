@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import dayjs from 'dayjs';
 import $url from '@/sheep/url';
 import { orderAfterSaleLabel } from '@/sheep/helper/orderStatus.mjs';
+import { getCardPrices } from '@/sheep/helper/productDetail.mjs';
 import { formatDate } from '@/sheep/helper/utils';
 
 /**
@@ -421,15 +422,15 @@ export function appendSettlementProduct(spus, settlementInfos) {
   for (const spu of spus) {
     const settlementInfo = settlementInfos.find((info) => info.spuId === spu.id);
     if (!settlementInfo) {
-      return;
+      continue;
     }
-    // 选择价格最小的 SKU 设置到 SPU 上
-    const settlementSku = settlementInfo.skus
-      .filter((sku) => sku.promotionPrice > 0)
-      .reduce((prev, curr) => (prev.promotionPrice < curr.promotionPrice ? prev : curr), []);
-    if (settlementSku) {
-      spu.promotionType = settlementSku.promotionType;
-      spu.promotionPrice = settlementSku.promotionPrice;
+    const skus = settlementInfo.skus || [];
+    const { regularPrice, activityPrice, memberPrice } = getCardPrices(skus);
+    if (regularPrice !== undefined) spu.price = regularPrice;
+    spu.promotionPrice = activityPrice || memberPrice;
+    spu.promotionType = activityPrice ? 4 : memberPrice ? 6 : undefined;
+    if (memberPrice || skus.some((sku) => sku.inStock !== undefined)) {
+      spu.memberPrice = memberPrice;
     }
     // 设置【满减送】活动
     if (settlementInfo.rewardActivity) {

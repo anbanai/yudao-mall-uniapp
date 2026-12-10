@@ -43,7 +43,7 @@
               <text v-else>{{ state.coupon.status === 1 ? '可使用' : state.coupon.status === 2 ? '已使用' : '已过期' }}</text>
             </button>
             <view v-if="state.newcomer?.reason && state.newcomer.reasonCode !== 'LOGIN_REQUIRED'" class="coupon-reason">{{ state.newcomer.reason }}</view>
-            <view v-if="state.promotionError" class="promotion-error">该推广链接已失效</view>
+            <view v-if="state.promotionError" class="promotion-error">{{ state.promotionError }}</view>
             <view class="time ss-m-y-30" v-if="state.coupon.validityType === 2">
               有效期：领取后 {{ state.coupon.fixedEndTerm }} 天内可用
             </view>
@@ -153,6 +153,7 @@
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import { computed, reactive } from 'vue';
   import { concat } from 'lodash-es';
+  import { ensureTenantReady } from '@/sheep/store/app';
   import CouponApi from '@/sheep/api/promotion/coupon';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
   import SpuApi from '@/sheep/api/product/spu';
@@ -165,7 +166,7 @@
     coupon: {}, // 优惠劵信息
     promotionCode: '',
     promotion: null,
-    promotionError: false,
+    promotionError: '',
     newcomer: null,
     exchangeProduct: null,
 
@@ -333,12 +334,17 @@
   onLoad(async (options) => {
     state.id = Number(options.id || 0);
     state.couponId = Number(options.couponId || 0);
-    state.promotionCode = options.promotionCode || '';
+    const scannedCode = /^[a-f0-9]{32}$/i.test(options.scene || '') ? options.scene : '';
+    state.promotionCode = options.promotionCode || scannedCode;
     if (state.promotionCode) {
+      if (!(await ensureTenantReady())) {
+        state.promotionError = '商城信息加载失败，请重新进入';
+        return;
+      }
       const promotionResult = await CouponApi.resolveCouponPromotion(state.promotionCode);
       state.promotion = promotionResult?.code === 0 ? promotionResult.data : null;
       if (!state.promotion) {
-        state.promotionError = true;
+        state.promotionError = promotionResult?.msg || '暂时无法加载该推广链接';
         return;
       }
       state.id = Number(state.promotion.templateId);

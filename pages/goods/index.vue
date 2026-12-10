@@ -22,7 +22,7 @@
             isPreview
             :list="goodsSwiper"
             dotStyle="tag"
-            imageMode="aspectFill"
+            imageMode="aspectFit"
             dotCur="bg-mask-40"
             :aspectRatio="1"
           />
@@ -63,7 +63,7 @@
           <!-- 价格+标题 -->
           <view class="title-card">
             <view class="price-line">
-              <view class="price-range"><text class="currency">¥</text>{{ priceRangeText }}</view>
+              <view class="price-range"><text v-if="activityPriceRange" class="activity-price-label">活动价 </text><text class="currency">¥</text>{{ priceRangeText }}</view>
             </view>
             <view v-if="memberPriceRangeText" class="member-price-line">
               <text class="member-price-badge">会员价</text>
@@ -238,6 +238,7 @@
   import { isCurrentSession, sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
   import {
     getSkuMemberPrice,
+    getActivityPriceRange,
     getGoodsPriceRange,
     getPreSaleLabel,
   } from '@/sheep/helper/productDetail.mjs';
@@ -272,9 +273,10 @@
 
   const preSaleLabel = computed(() => getPreSaleLabel(state.goodsInfo));
   const rewardRules = computed(() => getRewardActivityRuleItemDescriptions(state.rewardActivity));
+  const activityPriceRange = computed(() => getActivityPriceRange(state.goodsInfo, state.selectedSku));
   const priceRangeText = computed(() => {
-    if (state.selectedSku?.id) return fen2yuanSimple(state.selectedSku.price);
-    const range = getGoodsPriceRange(state.goodsInfo);
+    if (!activityPriceRange.value && state.selectedSku?.id) return fen2yuanSimple(state.selectedSku.price);
+    const range = activityPriceRange.value || getGoodsPriceRange(state.goodsInfo);
     if (!range) return fen2yuanSimple(state.goodsInfo?.price ?? 0);
     return range.min === range.max
       ? fen2yuanSimple(range.min)
@@ -441,6 +443,8 @@
         if (sku.id === item.id) {
           sku.promotionType = item.promotionType;
           sku.promotionPrice = item.promotionPrice;
+          sku.activityPrice = item.activityPrice;
+          if (item.inStock !== undefined) sku.memberPrice = item.memberPrice;
           sku.promotionId = item.promotionId;
           sku.promotionEndTime = item.promotionEndTime;
         }
@@ -623,6 +627,10 @@
     .currency {
       font-size: 0.8em;
       margin-right: 2rpx;
+    }
+
+    .activity-price-label {
+      font-size: 24rpx;
     }
 
     .member-price-line {
