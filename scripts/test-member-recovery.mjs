@@ -7,23 +7,24 @@ import { compile, createSSRApp, computed, nextTick, reactive, ref, watch } from 
 import { createRecovery, discountText, getMemberProgress, getRecoveryMessage } from '../sheep/helper/member.mjs';
 
 const source = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-const levels = [1, 2, 3, 4, 5].map((level) => ({ level, experience: level * 100, discountPercent: 100 - level }));
+const levels = [1, 2, 3, 4, 5].map((level) => ({ level, consumptionThreshold: level * 10000, discountPercent: 100 - level }));
 for (const tier of levels) {
-  test(`第 ${tier.level} 档按成长值升级，只应用当前折扣`, () => {
+  test(`第 ${tier.level} 档按消费门槛展示，只应用当前折扣`, () => {
     const reversed = levels.toReversed();
-    const progress = getMemberProgress({ point: 9999, experience: tier.experience + 17, level: { level: tier.level } }, reversed);
+    const progress = getMemberProgress({ point: 9999, experience: 99999, level: { level: tier.level } }, reversed);
     assert.deepEqual(progress.levels, levels);
     assert.equal(reversed[0].level, 5);
-    assert.equal(progress.remaining, tier.level < 5 ? 83 : 0);
     assert.equal(progress.next?.level, tier.level < 5 ? tier.level + 1 : undefined);
+    assert.equal(progress.next?.consumptionThreshold, tier.level < 5 ? (tier.level + 1) * 10000 : undefined);
     assert.equal(progress.isHighest, tier.level === 5);
     assert.equal(discountText(progress.discount), `会员折扣 ${tier.discountPercent / 10} 折`);
   });
 }
-test('未定级、空配置和越过下一档门槛', () => {
-  assert.equal(getMemberProgress({ experience: 30, point: 4000 }, levels).remaining, 70);
+test('未定级、空配置和下一档消费门槛', () => {
+  const progress = getMemberProgress({ experience: 30000, point: 4000 }, levels);
+  assert.equal(progress.next.consumptionThreshold, 10000);
   assert.equal(getMemberProgress({ level: levels[0] }, []).isHighest, false);
-  assert.equal(getMemberProgress({ experience: 600, level: levels[1] }, levels).remaining, 0);
+  assert.equal(getMemberProgress({ experience: 99999, level: levels[1] }, levels).next.level, 3);
   assert.match(discountText(null), /暂不可用/);
   assert.match(discountText(100), /暂无会员折扣/);
 });
@@ -141,7 +142,7 @@ function setupBenefits(user, getOverview, epoch = ref(1), recoverYouzanAssets = 
     .split('<script setup>')[1].split('</script>')[0].replace(/^\s*import .*$/gm, '');
   let showPage;
   const page = runInNewContext(setup + '\n;({ state, recoveryState, recover, upgradeText, levelExpireText })', {
-    computed, reactive, ref: (value) => ({ value }), watch, createRecovery,
+    computed, reactive, ref: (value) => ({ value }), watch, createRecovery, getMemberProgress,
     sheep: { $store: () => user },
     UserApi: { recoverYouzanAssets },
     BenefitApi: { getOverview },
@@ -242,6 +243,15 @@ test('会员卡显示当前等级有效期和下一级消费门槛', () => {
   assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥3000，即可升级为悦选会员');
 });
 
+test('权益页跳过未设门槛的等级，金额相同时显示可达到的最高等级', () => {
+  const page = setupBenefits({}, async () => ({}));
+  page.state.overview = { level: 1, levels: [{ level: 2, name: '银卡', consumptionThreshold: null }] };
+  assert.equal(page.upgradeText.value, '');
+  page.state.overview.levels.push({ level: 3, name: '金卡', consumptionThreshold: 0 },
+    { level: 4, name: '白金卡', consumptionThreshold: 0 });
+  assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥0，即可升级为白金卡');
+});
+
 test('最高等级会员卡使用当前等级的保级消费门槛', () => {
   const page = setupBenefits({}, async () => ({}));
   assert.equal(page.upgradeText.value, '');
@@ -259,6 +269,13 @@ test('等级名称位于右下方，整卡底图不再叠加独立徽章', () =>
   assert.doesNotMatch(benefitsPage, /\.member-level\s*\{[^}]*position:\s*absolute/s);
   assert.match(benefitsPage, /v-if="!state\.overview\?\.levelBackgroundUrl && state\.overview\?\.levelIcon"/);
   assert.match(benefitsPage, /\.member-level\s*\{[^}]*white-space:\s*nowrap/s);
+});
+
+test('通用会员卡按12个月内消费门槛展示等级规则，不读取成长值', () => {
+  const memberCard = source('sheep/components/s-member-center/s-member-center.vue');
+  assert.match(memberCard, /12个月内累计消费满/);
+  assert.match(memberCard, /12个月内消费门槛/);
+  assert.doesNotMatch(memberCard, /progress\.experience|tier\.experience|成长值/);
 });
 
 test('重新显示权益页时刷新会员卡的积分、等级和成长值', async () => {
