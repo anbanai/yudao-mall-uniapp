@@ -125,9 +125,11 @@
   import sheep from '@/sheep';
   import { resetPagination } from '@/sheep/helper/utils';
   import SpuApi from '@/sheep/api/product/spu';
+  import ActivityApi from '@/sheep/api/promotion/activity';
   import OrderApi from '@/sheep/api/trade/order';
   import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
   import {
+    applyProductOffers,
     appendGoodsToColumns,
     appendUniqueGoods,
   } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
@@ -284,7 +286,13 @@
 
       if (pageList.length) {
         const reactivePageList = state.pagination.list.slice(-pageList.length);
-        void OrderApi.getSettlementProduct(pageList.map((item) => item.id).join(','))
+        const spuIds = pageList.map((item) => item.id).join(',');
+        void ActivityApi.getProductOffers(spuIds).then((res) => {
+          if (generation === requestGeneration && res?.code === 0 && Array.isArray(res.data)) {
+            applyProductOffers(reactivePageList, res.data);
+          }
+        }).catch(() => {});
+        void OrderApi.getSettlementProduct(spuIds)
           .then((res) => {
             if (generation !== requestGeneration || res?.code !== 0) return;
             appendSettlementProduct(reactivePageList, res.data);

@@ -59,7 +59,7 @@
           <view class="item-title">商品金额</view>
           <view class="ss-flex ss-col-center">
             <text class="item-value ss-m-r-24">
-              ￥{{ fen2yuan(state.orderInfo.price.totalPrice) }}
+              {{ state.quoteValid && state.orderInfo.price.totalPrice != null ? '￥' + fen2yuan(state.orderInfo.price.totalPrice) : '待计价' }}
             </text>
           </view>
         </view>
@@ -119,7 +119,8 @@
         >
           <view class="item-title">运费</view>
           <view class="ss-flex ss-col-center">
-            <text class="item-value ss-m-r-24" v-if="state.orderInfo.price.deliveryPrice > 0">
+            <text class="item-value ss-m-r-24" v-if="!state.quoteValid || state.orderInfo.price.deliveryPrice == null">待计价</text>
+            <text class="item-value ss-m-r-24" v-else-if="state.orderInfo.price.deliveryPrice > 0">
               +￥{{ fen2yuan(state.orderInfo.price.deliveryPrice) }}
             </text>
             <view class="item-value ss-m-r-24" v-else>免运费</view>
