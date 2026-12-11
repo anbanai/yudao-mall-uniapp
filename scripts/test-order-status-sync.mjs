@@ -13,6 +13,20 @@ const orderStatus = await import('../sheep/helper/orderStatus.mjs').catch(() => 
 assert.ok(orderMenu, 'order menu mapping must be available as a testable module');
 assert.ok(orderStatus, 'order status synchronization helpers must be available');
 
+const now = Date.UTC(2026, 11, 11, 8);
+assert.equal(typeof orderStatus.paymentCountdownText, 'function', '订单列表需要支付倒计时');
+const unpaid = { status: 0, payExpireTime: now + 3601000 };
+assert.equal(orderStatus.remainingPaymentSeconds(unpaid, now), 3601);
+assert.equal(orderStatus.paymentCountdownText(3601), '剩余支付时间 01:00:01');
+assert.equal(orderStatus.remainingPaymentSeconds(unpaid, now + 3600999), 1);
+assert.equal(orderStatus.paymentCountdownText(1), '剩余支付时间 00:00:01');
+assert.equal(orderStatus.remainingPaymentSeconds(unpaid, unpaid.payExpireTime), 0);
+assert.equal(orderStatus.paymentCountdownText(0), '支付已超时');
+assert.equal(orderStatus.remainingPaymentSeconds({ ...unpaid, status: 10 }, now), null);
+for (const payExpireTime of [null, undefined, 0, 'invalid']) {
+  assert.equal(orderStatus.remainingPaymentSeconds({ status: 0, payExpireTime }, now), null);
+}
+
 for (const [status, items, label] of [
   [10, [{ afterSaleStatus: 10 }], '售后中'],
   [10, [{ afterSaleStatus: 10 }, { afterSaleStatus: 0 }], ''],

@@ -28,6 +28,9 @@
             {{ formatOrderStatus(order) }}{{ combinationStatusLabel(order) && combinationStatusLabel(order) !== formatOrderStatus(order) ? " · " + combinationStatusLabel(order) : "" }}
           </view>
         </view>
+        <view v-if="secondsLeft[order.id] != null" class="payment-countdown ss-p-x-20">
+          {{ paymentCountdownText(secondsLeft[order.id]) }}
+        </view>
         <view class="border-bottom" v-for="item in order.items" :key="item.id">
           <s-goods-item
             :img="item.picUrl"
@@ -105,9 +108,9 @@
               删除订单
             </button>
             <button
-              v-if="order.buttons.includes('pay')"
+              v-if="order.buttons.includes('pay') && secondsLeft[order.id] !== 0"
               class="tool-btn ss-reset-button ui-BG-Main-Gradient"
-              @tap.stop="onPay(order.payOrderId)"
+              @tap.stop="onPay(order)"
             >
               继续支付
             </button>
@@ -129,9 +132,9 @@
 </template>
 
 <script setup>
-  import { combinationStatusLabel } from '@/sheep/helper/orderStatus.mjs';
-  import { reactive } from 'vue';
-  import { onLoad, onReachBottom, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
+  import { combinationStatusLabel, paymentCountdownText, remainingPaymentSeconds } from '@/sheep/helper/orderStatus.mjs';
+  import { computed, reactive, ref, watch } from 'vue';
+  import { onHide, onLoad, onReachBottom, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
   import {
     fen2yuan,
     formatOrderColor,
@@ -188,6 +191,30 @@
   let hasLoaded = false;
   let orderListRequest = 0;
 
+  const visible = ref(false);
+  const now = ref(Date.now());
+  const unpaidOrders = computed(() => state.pagination.list.filter((order) => order.status === 0));
+  const secondsLeft = computed(() => {
+    const seconds = {};
+    for (const order of unpaidOrders.value) {
+      seconds[order.id] = remainingPaymentSeconds(order, now.value);
+    }
+    return seconds;
+  });
+  const lastDeadline = computed(() => unpaidOrders.value.reduce((latest, order) =>
+    Number.isFinite(order.payExpireTime) ? Math.max(latest, order.payExpireTime) : latest, 0));
+
+  watch([visible, lastDeadline], ([shown, deadline], _, onCleanup) => {
+    if (!shown) return;
+    now.value = Date.now();
+    if (deadline <= now.value) return;
+    const timer = setInterval(() => {
+      now.value = Date.now();
+      if (now.value >= deadline) clearInterval(timer);
+    }, 1000);
+    onCleanup(() => clearInterval(timer));
+  });
+
   // 切换选项卡
   function onTabsChange(e) {
     if (tabMaps[e.index].path) {
@@ -218,9 +245,13 @@
   }
 
   // 继续支付
-  function onPay(payOrderId) {
+  function onPay(order) {
+    if (remainingPaymentSeconds(order, Date.now()) === 0) {
+      now.value = Date.now();
+      return;
+    }
     sheep.$router.go('/pages/pay/index', {
-      id: payOrderId,
+      id: order.payOrderId,
     });
   }
 
@@ -344,6 +375,7 @@
   });
 
   onShow(async () => {
+    visible.value = true;
     if (!hasLoaded) {
       return;
     }
@@ -351,6 +383,10 @@
     await sheep.$store('user').refreshOrderCount();
     resetPagination(state.pagination);
     await getOrderList();
+  });
+
+  onHide(() => {
+    visible.value = false;
   });
 
   // 加载更多
@@ -432,6 +468,13 @@
   }
 
   .order-list-card-box {
+    .payment-countdown {
+      color: var(--ui-BG-Main);
+      font-size: 24rpx;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
     .order-card-header {
       height: 80rpx;
 

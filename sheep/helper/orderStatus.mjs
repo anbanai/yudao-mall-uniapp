@@ -56,3 +56,19 @@ export function combinationStatusLabel(order) {
   if (order.type !== 3) return '';
   return ['拼团中', '拼团成功', '拼团失败'][order.combinationStatus] || '';
 }
+
+export function remainingPaymentSeconds(order, now) {
+  if (order.status !== 0 || !Number.isFinite(order.payExpireTime) || order.payExpireTime <= 0) {
+    return null;
+  }
+  return Math.max(0, Math.ceil((order.payExpireTime - now) / 1000));
+}
+
+export function paymentCountdownText(seconds) {
+  if (seconds == null) return '';
+  if (seconds === 0) return '支付已超时';
+  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((value) => String(value).padStart(2, '0'))
+    .join(':');
+  return `剩余支付时间 ${time}`;
+}
