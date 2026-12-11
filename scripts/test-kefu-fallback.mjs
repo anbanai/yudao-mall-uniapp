@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { navigateToKefuChat } from '../sheep/helper/kefu.mjs';
+import { navigateToKefuChat, shouldUseKefuImageModal } from '../sheep/helper/kefu.mjs';
+
+test('selects the configured customer-service mode', () => {
+  assert.equal(shouldUseKefuImageModal({ kefuType: 1, kefuWechatQrCodeUrl: '/qr.png' }), false);
+  assert.equal(shouldUseKefuImageModal({ kefuType: 2 }), true);
+  assert.equal(shouldUseKefuImageModal({ kefuWechatQrCodeUrl: '/qr.png' }), true);
+  assert.equal(shouldUseKefuImageModal({}), false);
+});
 
 test('uses the app router when it is available', () => {
   const calls = [];

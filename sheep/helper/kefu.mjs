@@ -1,3 +1,9 @@
+export function shouldUseKefuImageModal(config = {}) {
+  return (
+    config?.kefuType === 2 || (config?.kefuType == null && Boolean(config?.kefuWechatQrCodeUrl))
+  );
+}
+
 export function navigateToKefuChat(router, options = {}) {
   if (typeof router?.go === 'function') {
     router.go('/pages/chat/index', options);
