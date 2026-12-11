@@ -15,3 +15,17 @@ export function groupOrderItems(items = []) {
   }
   return [...groups.values()];
 }
+
+export function groupShippingOrigins(items) {
+  const parcels = new Map();
+  for (const item of items) {
+    const key = item.shippingOriginId ?? 'legacy';
+    if (!parcels.has(key)) {
+      parcels.set(key, { key, senderCity: item.senderCity, deliveryPrice: 0, items: [] });
+    }
+    const parcel = parcels.get(key);
+    parcel.items.push(item);
+    parcel.deliveryPrice += item.deliveryPrice ?? 0;
+  }
+  return [...parcels.values()];
+}

@@ -11,16 +11,21 @@
         class="merchant-group ss-p-x-20 ss-p-t-16"
       >
         <view class="merchant-name ss-font-26 ss-m-b-10">{{ merchant.name }}</view>
-        <s-goods-item
-          v-for="item in merchant.items"
-          :key="item.skuId"
-          :img="item.picUrl"
-          :title="item.spuName"
-          :skuText="item.properties.map((property) => property.valueName).join(' ')"
-          :price="item.price"
-          :num="item.count"
-          marginBottom="10"
-        />
+        <view v-for="(parcel, index) in merchant.parcels" :key="parcel.key">
+          <view v-if="addressState.deliveryType === 1 && parcel.senderCity" class="ss-font-24 ss-m-b-10">
+            包裹 {{ index + 1 }} · {{ parcel.senderCity }}发货
+            <text v-if="state.quoteValid && addressState.addressInfo?.id"> · 运费 ¥{{ fen2yuan(parcel.deliveryPrice) }}</text>
+          </view>
+          <s-goods-item
+            v-for="item in parcel.items"
+            :key="item.skuId"
+            :img="item.picUrl"
+            :title="item.spuName"
+            :skuText="item.properties.map((property) => property.valueName).join(' ')"
+            :price="item.price"
+            :num="item.count"
+            marginBottom="10"
+          />
         </view>
       </view>
       <template v-if="!merchantGroups.length">
@@ -252,7 +257,7 @@
 </template>
 
 <script setup>
-  import { groupOrderItems } from '@/sheep/helper/orderMerchant.mjs';
+  import { groupOrderItems, groupShippingOrigins } from '@/sheep/helper/orderMerchant.mjs';
   import SDiscountList from './components/s-discount-list.vue';
   import SCouponSelect from './components/s-coupon-select.vue';
   import { computed, reactive, ref, watch } from 'vue';
@@ -287,7 +292,10 @@
     submitting: false,
   });
 
-  const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items));
+  const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items).map((merchant) => ({
+    ...merchant,
+    parcels: groupShippingOrigins(merchant.items),
+  })));
 
   const addressState = ref({
     addressInfo: {}, // 选择的收货地址

@@ -45,6 +45,12 @@
             </template>
           </s-goods-item>
         </view>
+        <view v-for="(parcel, index) in order.subOrders" :key="parcel.id">
+          <view v-if="order.deliveryType === 1 && parcel.senderCity" class="ss-flex ss-row-between ss-p-x-20 ss-m-t-10 ss-font-24">
+            <text>包裹 {{ index + 1 }} · {{ parcel.senderCity }}发货 · {{ parcelStatus(order, parcel) }}</text>
+            <text v-if="parcel.logisticsNo" @tap.stop="openOrderLogistics(order.id, parcel.id)">查看物流</text>
+          </view>
+        </view>
         <view v-if="order.userRemark" class="order-remark ss-p-x-20 ss-m-t-10">
           <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
         </view>
@@ -154,6 +160,13 @@
   import { openOrderLogistics } from './hooks/useOrderLogistics';
 
   // 数据
+  function parcelStatus(order, parcel) {
+    return formatOrderStatus(
+      { ...parcel, commentStatus: order.commentStatus },
+      order.items.filter((item) => item.subOrderId === parcel.id),
+    );
+  }
+
   const state = reactive({
     currentTab: 0, // 选中的 tabMaps 下标
     tabsKey: 0,

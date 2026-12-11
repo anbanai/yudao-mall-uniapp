@@ -70,13 +70,17 @@
     >
       <view v-if="state.orderInfo.subOrders?.length" class="merchant-orders ss-m-b-14">
         <view
-          v-for="subOrder in state.orderInfo.subOrders"
+          v-for="(subOrder, index) in state.orderInfo.subOrders"
           :key="subOrder.id"
           class="merchant-order-card"
         >
           <view class="ss-flex ss-row-between ss-p-x-20 ss-p-y-16">
             <text class="ss-font-28">{{ orderMerchantName(subOrder.merchantName) }}</text>
             <text class="ss-font-24">履约单号：{{ subOrder.no }}</text>
+          </view>
+          <view v-if="state.orderInfo.deliveryType === 1 && subOrder.senderCity" class="ss-p-x-20 ss-p-b-16 ss-font-24">
+            <view>包裹 {{ index + 1 }} · {{ subOrder.senderCity }}发货 · 运费 ¥{{ fen2yuan(subOrder.deliveryPrice) }}</view>
+            <view v-for="item in subOrder.items" :key="item.id">{{ item.spuName }} × {{ item.count }}</view>
           </view>
           <view class="ss-flex ss-row-between ss-p-x-20 ss-p-b-16 ss-font-24">
             <text>状态：{{ formatOrderStatus(subOrder) }}</text>
@@ -88,6 +92,7 @@
             class="ss-flex ss-col-center ss-row-between ss-p-x-20 ss-p-b-16 ss-font-24"
           >
             <text>物流单号：{{ subOrder.logisticsNo }}</text>
+            <button class="ss-reset-button copy-btn" @tap.stop="openOrderLogistics(state.orderInfo.id, subOrder.id)">查看物流</button>
             <button
               class="ss-reset-button copy-btn"
               @tap.stop="sheep.$helper.copyText(subOrder.logisticsNo)"
@@ -440,6 +445,7 @@
     if (res.code === 0) {
       state.orderInfo = res.data;
       for (const subOrder of state.orderInfo.subOrders || []) {
+        subOrder.commentStatus = state.orderInfo.commentStatus;
         subOrder.items = (state.orderInfo.items || []).filter((item) => item.subOrderId === subOrder.id);
       }
       handleOrderButtons(state.orderInfo);

@@ -2,23 +2,25 @@
 <template>
   <s-layout title="物流追踪">
     <view class="log-wrap">
+      <view v-if="state.info.subOrders?.length > 1" class="parcel-options">
+        <button v-for="(parcel, index) in state.info.subOrders" :key="parcel.id"
+          class="ss-reset-button parcel-option" :class="{ active: selectedParcel?.id === parcel.id }"
+          @tap="selectParcel(parcel)">包裹 {{ index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity : '' }}</button>
+      </view>
       <!-- 商品信息 -->
-      <view class="log-card ss-flex ss-m-20 ss-r-10" v-if="goodsImages.length > 0">
-        <uni-swiper-dot :info="goodsImages" :current="state.current" mode="round">
+      <view class="log-card ss-flex ss-m-20 ss-r-10" v-if="state.info.id">
+        <uni-swiper-dot v-if="goodsImages.length" :info="goodsImages" :current="state.current" mode="round">
           <swiper class="swiper-box">
             <swiper-item v-for="(item, index) in goodsImages" :key="index">
-              <image class="log-card-img" :src="sheep.$url.static(item.image)" />
+              <image class="log-card-img" :src="sheep.$url.cdn(item.picUrl)" />
             </swiper-item>
           </swiper>
         </uni-swiper-dot>
         <view class="log-card-msg">
-          <!-- TODO 芋艿：【物流】优化点：展示状态 -->
-          <!--          <view class="ss-flex ss-m-b-8">-->
-          <!--            <view>物流状态：</view>-->
-          <!--            <view class="warning-color">{{ state.info.status_text }}</view>-->
-          <!--          </view>-->
-          <view class="ss-m-b-8">快递单号：{{ state.info.logisticsNo }}</view>
-          <view>快递公司：{{ state.info.logisticsName }}</view>
+          <view v-if="selectedParcel?.senderCity" class="ss-m-b-8">{{ selectedParcel.senderCity }}发货</view>
+          <view v-if="selectedParcel" class="ss-m-b-8">{{ parcelNames }}</view>
+          <view class="ss-m-b-8">快递单号：{{ shipment.logisticsNo || '待发货' }}</view>
+          <view v-if="shipment.logisticsName">快递公司：{{ shipment.logisticsName }}</view>
         </view>
       </view>
 
@@ -97,26 +99,28 @@
 
   const state = reactive({
     orderId: undefined,
+    subOrderId: undefined,
     info: {},
     tracks: [],
     trackStatus: 'loading',
     trackError: '',
   });
 
-  const goodsImages = computed(() => {
-    let array = [];
-    if (state.info?.items) {
-      state.info.items.forEach((item) => {
-        array.push({
-          image: item.picUrl,
-        });
-      });
-    }
-    return array;
-  });
+  const selectedParcel = computed(() =>
+    (state.info.subOrders || []).find(
+      (parcel) => String(parcel.id) === String(state.subOrderId),
+    ),
+  );
+  const shipment = computed(() => selectedParcel.value || state.info);
+  const parcelItems = computed(() => (state.info.items || []).filter((item) =>
+    !state.subOrderId || String(item.subOrderId) === String(state.subOrderId),
+  ));
+  const goodsImages = computed(() => parcelItems.value.filter((item) => item.picUrl));
+  const parcelNames = computed(() => parcelItems.value.map((item) => item.spuName).join('、'));
 
   const loadExpressTracks = createExpressTrackLoader({
-    getOrderExpressTrackList: (id) => OrderApi.getOrderExpressTrackList(id),
+    getOrderExpressTrackList: (id, subOrderId) =>
+      OrderApi.getOrderExpressTrackList(id, subOrderId),
     onStateChange: ({ status, tracks, message }) => {
       state.trackStatus = status;
       state.tracks = tracks;
@@ -124,12 +128,17 @@
     },
   });
 
-  async function getExpressDetail(id) {
-    await loadExpressTracks(id);
+  async function getExpressDetail(id, subOrderId) {
+    await loadExpressTracks(id, subOrderId);
   }
 
   function retryExpressDetail() {
-    getExpressDetail(state.orderId);
+    getExpressDetail(state.orderId, state.subOrderId);
+  }
+
+  function selectParcel(parcel) {
+    state.subOrderId = parcel.id;
+    getExpressDetail(state.orderId, state.subOrderId);
   }
 
   async function getOrderDetail(id) {
@@ -137,11 +146,17 @@
       (orderId) => OrderApi.getOrderDetail(orderId, undefined, { showError: false }),
       id,
     );
+    if (!state.subOrderId) {
+      const parcels = state.info.subOrders || [];
+      if (parcels.length) selectParcel(parcels.find((parcel) => parcel.logisticsNo) || parcels[0]);
+      else getExpressDetail(state.orderId);
+    }
   }
 
   onLoad((options) => {
     state.orderId = options.id;
-    getExpressDetail(state.orderId);
+    state.subOrderId = options.subOrderId;
+    if (state.subOrderId) getExpressDetail(state.orderId, state.subOrderId);
     getOrderDetail(state.orderId);
   });
 
@@ -195,6 +210,9 @@
 </script>
 
 <style lang="scss" scoped>
+  .parcel-options { display: flex; flex-wrap: wrap; gap: 12rpx; margin: 16rpx 0; }
+  .parcel-option { padding: 12rpx 20rpx; color: #555; background: #fff; border-radius: 12rpx; }
+  .parcel-option.active { color: var(--ui-BG-Main); font-weight: 600; }
   .highlight {
     color: red; /* 高亮颜色 */
     font-weight: bold;

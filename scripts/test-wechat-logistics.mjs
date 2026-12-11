@@ -5,6 +5,25 @@ import { parse as parseSfc } from '@vue/compiler-sfc';
 
 import * as orderLogistics from '../sheep/helper/orderLogistics.mjs';
 
+import { groupOrderItems, groupShippingOrigins } from '../sheep/helper/orderMerchant.mjs';
+
+const quoteItems = [
+  { skuId: 1, merchantId: 3, shippingOriginId: 10, senderCity: '广州', deliveryPrice: 300 },
+  { skuId: 2, merchantId: 3, shippingOriginId: 20, senderCity: '广州', deliveryPrice: 400 },
+  { skuId: 3, merchantId: 3, shippingOriginId: 10, senderCity: '广州', deliveryPrice: 100 },
+  { skuId: 4, merchantId: 4, deliveryPrice: 0 },
+];
+const checkoutParcels = groupOrderItems(quoteItems).map(({ items }) =>
+  groupShippingOrigins(items).map(({ items, deliveryPrice }) => ({
+    skuIds: items.map((item) => item.skuId),
+    deliveryPrice,
+  })),
+);
+assert.deepEqual(checkoutParcels, [
+  [{ skuIds: [1, 3], deliveryPrice: 400 }, { skuIds: [2], deliveryPrice: 400 }],
+  [{ skuIds: [4], deliveryPrice: 0 }],
+]);
+
 const {
   createExpressTrackLoader,
   loadOrderInfo,
@@ -27,7 +46,7 @@ const logisticsHookSource = await readFile(
 );
 assert.match(
   logisticsHookSource,
-  /sheep\.\$router\.go\('\/pages\/order\/express\/log',\s*\{\s*id:\s*orderId\s*\}\)/,
+  /sheep\.\$router\.go\('\/pages\/order\/express\/log',\s*\{\s*id:\s*orderId,/,
   'order logistics should open the in-app tracking page',
 );
 assert.doesNotMatch(logisticsHookSource, /requirePlugin|ensureWechatWaybillToken/);
@@ -226,7 +245,7 @@ assert.match(
   'the fallback page must suppress raw backend errors from its optional order detail request',
 );
 
-const expressApiStart = orderApiSource.indexOf('getOrderExpressTrackList: (id) => {');
+const expressApiStart = orderApiSource.indexOf('getOrderExpressTrackList: (id, subOrderId) => {');
 const expressApiEnd = orderApiSource.indexOf(
   '\n  },\n  // 生成微信物流查询组件运单令牌',
   expressApiStart,
@@ -249,4 +268,18 @@ assert.deepEqual(expressApiFactory(2006), {
   custom: { showError: false },
 });
 
+assert.deepEqual(expressApiFactory(2006, 35).params, { id: 2006, subOrderId: 35 });
+const states = [];
+let finishFirst;
+const load = createExpressTrackLoader({
+  getOrderExpressTrackList: (_, parcelId) => parcelId === 1
+    ? new Promise((resolve) => { finishFirst = resolve; })
+    : Promise.resolve({ code: 0, data: [track] }),
+  onStateChange: (state) => states.push(state),
+});
+const first = load(2006, 1);
+await load(2006, 2);
+finishFirst({ code: 0, data: [] });
+await first;
+assert.deepEqual(states.at(-1).tracks, [track]);
 console.log('in-app logistics checks passed');

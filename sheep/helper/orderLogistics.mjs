@@ -1,17 +1,19 @@
 export function createExpressTrackLoader({ getOrderExpressTrackList, onStateChange }) {
-  const publish = (state) => {
-    onStateChange(state);
+  let latest = 0;
+  const publish = (request, state) => {
+    if (request === latest) onStateChange(state);
     return state;
   };
 
-  return async function loadExpressTracks(orderId) {
-    publish({ status: 'loading', tracks: [], message: '' });
+  return async function loadExpressTracks(orderId, subOrderId) {
+    const request = ++latest;
+    publish(request, { status: 'loading', tracks: [], message: '' });
 
     let response;
     try {
-      response = await getOrderExpressTrackList(orderId);
+      response = await getOrderExpressTrackList(orderId, subOrderId);
     } catch (_error) {
-      return publish({
+      return publish(request, {
         status: 'error',
         tracks: [],
         message: '物流信息加载失败，请稍后重试',
@@ -19,16 +21,16 @@ export function createExpressTrackLoader({ getOrderExpressTrackList, onStateChan
     }
 
     if (response?.code !== 0 || !Array.isArray(response.data)) {
-      return publish({
+      return publish(request, {
         status: 'error',
         tracks: [],
         message: '物流信息加载失败，请稍后重试',
       });
     }
     if (response.data.length === 0) {
-      return publish({ status: 'empty', tracks: [], message: '' });
+      return publish(request, { status: 'empty', tracks: [], message: '' });
     }
-    return publish({ status: 'success', tracks: response.data, message: '' });
+    return publish(request, { status: 'success', tracks: response.data, message: '' });
   };
 }
 
