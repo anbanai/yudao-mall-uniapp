@@ -55,7 +55,7 @@ function setup(fetchAreas = async () => ({ code: 0, data: tree })) {
     reactive,
     unref,
     resolveImportedRegion,
-    mobile: {},
+    phone: {},
     AddressApi: {
       createAddress: async (data) => {
         submitted = data;
@@ -185,6 +185,7 @@ test('地址列表请求失败后，页面仍能显示导入入口', async () =>
       'list',
       {
         reactive,
+        getCurrentInstance: () => ({ proxy: {} }),
         onLoad() {},
         onShow(callback) {
           refresh = callback;
@@ -196,5 +197,25 @@ test('地址列表请求失败后，页面仍能显示导入入口', async () =>
     await refresh();
     assert.deepEqual(state.list, []);
     assert.equal(state.loading, false);
+  }
+});
+
+
+test('取件地址仅回传给打开地址簿的页面，原有收货地址选择保持兼容', () => {
+  const addressInfo = { id: 7 };
+  for (const type of ['selectByChannel', 'select', undefined]) {
+    const calls = [];
+    let load;
+    const eventChannel = { emit: (...args) => calls.push(['channel', ...args]) };
+    const select = setupPage('list', {
+      reactive, onLoad(fn) { load = fn; }, onShow() {},
+      getCurrentInstance: () => ({ proxy: { getOpenerEventChannel: () => eventChannel } }),
+      uni: { $emit: (...args) => calls.push(['global', ...args]) },
+      sheep: { $router: { back: () => calls.push(['back']) } },
+    }, 'onSelect');
+    load({ type });
+    select(addressInfo);
+    const target = type === 'selectByChannel' ? 'channel' : 'global';
+    assert.deepEqual(calls, type ? [[target, 'SELECT_ADDRESS', { addressInfo }], ['back']] : []);
   }
 });

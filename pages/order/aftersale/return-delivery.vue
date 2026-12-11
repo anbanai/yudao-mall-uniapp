@@ -39,26 +39,10 @@
         class="list borRadius14"
       >
         <view class="pickup-hint">顺丰上门取件，填写信息后即可预约</view>
-        <view class="item acea-row row-between-wrapper" style="display: flex; align-items: center">
-          <view>取件地址</view>
-          <view v-if="state.addresses.length" style="flex: 1">
-            <picker
-              mode="selector"
-              :value="state.addressIndex"
-              :range="state.addresses"
-              range-key="addressText"
-              @change="bindAddressChange"
-            >
-              <view
-                class="picker acea-row row-between-wrapper"
-                style="display: flex; justify-content: space-between"
-              >
-                <view class="reason">{{ state.addresses[state.addressIndex].addressText }}</view>
-                <text class="iconfont _icon-forward" />
-              </view>
-            </picker>
-          </view>
-          <view v-else class="address-empty" @tap="chooseAddress">请选择地址</view>
+        <view class="item pickup-address" @tap="chooseAddress">
+          <text>取件地址</text>
+          <text class="pickup-address-value">{{ state.pickupAddress?.addressText || '请选择地址' }}</text>
+          <text class="iconfont _icon-forward" />
         </view>
         <view class="item textarea acea-row row-between" style="display: flex; align-items: center">
           <view>联系人</view>
@@ -178,7 +162,7 @@
 </template>
 
 <script setup>
-  import { onLoad, onUnload } from '@dcloudio/uni-app';
+  import { onLoad } from '@dcloudio/uni-app';
   import { computed, reactive } from 'vue';
   import dayjs from 'dayjs';
   import sheep from '@/sheep';
@@ -190,8 +174,7 @@
     id: 0, // 售后编号
     expressIndex: 0, // 选中的 expresses 下标
     expresses: [], // 可选的快递列表
-    addresses: [],
-    addressIndex: 0,
+    pickupAddress: null,
     preview: null,
     returnRecipient: null,
     shipment: null,
@@ -209,7 +192,7 @@
     requestNo: '',
   });
 
-  const selectedAddress = computed(() => state.addresses[state.addressIndex] || {});
+  let addressChosen = false;
   const canArrangeReturn = computed(() =>
     state.waitingForReturn && state.shipmentLoaded &&
     (!state.shipment || ['CREATE_FAILED', 'CANCELLED'].includes(state.shipment.status)),
@@ -284,34 +267,28 @@
   function normalizeAddress(item) {
     const name = item.name || item.consignee || item.receiverName || '';
     const mobile = item.mobile || item.receiverMobile || '';
+    const areaName = item.areaName || [item.provinceName, item.cityName, item.districtName].filter(Boolean).join(' ');
     const addressText =
       item.addressText ||
-      [item.provinceName, item.cityName, item.districtName, item.detailAddress || item.address]
+      [areaName, item.detailAddress || item.address]
         .filter(Boolean)
         .join(' ');
     return { ...item, name, mobile, addressText };
   }
 
   async function loadPickup() {
-    const addressRes = await AddressApi.getAddressList();
-    if (addressRes.code === 0) {
-      state.addresses = (addressRes.data || []).map(normalizeAddress);
-      const defaultIndex = state.addresses.findIndex((item) => item.defaultStatus);
-      state.addressIndex = defaultIndex >= 0 ? defaultIndex : 0;
-      state.contactName = selectedAddress.value.name || '';
-      state.contactMobile = selectedAddress.value.mobile || '';
+    const addressRes = await AddressApi.getAddressList().catch(() => null);
+    const addresses = addressRes?.code === 0 && Array.isArray(addressRes.data) ? addressRes.data : [];
+    if (!addressChosen && addresses.length) {
+      setPickupAddress(addresses.find((item) => item.defaultStatus) || addresses[0]);
     }
     try {
       const previewRes = await AfterSaleApi.previewReturnShipment(state.id);
       if (previewRes.code === 0) {
         state.preview = previewRes.data || {};
-        const previewAddressIndex = state.addresses.findIndex(
-          (item) => state.preview.addressId != null && String(item.id) === String(state.preview.addressId),
-        );
-        if (previewAddressIndex >= 0) {
-          state.addressIndex = previewAddressIndex;
-          state.contactName = selectedAddress.value.name || '';
-          state.contactMobile = selectedAddress.value.mobile || '';
+        const previewAddress = addresses.find((item) => String(item.id) === String(state.preview.addressId));
+        if (!addressChosen && previewAddress && previewAddress.id !== state.pickupAddress?.id) {
+          setPickupAddress(previewAddress);
         }
         state.weight = String(state.preview.defaultWeight || state.preview.packageWeight || 1);
         if (state.preview.appointmentTime) {
@@ -346,19 +323,22 @@
     sheep.$helper.toast('取件状态读取失败，请重试');
   }
 
-  function bindAddressChange(e) {
-    state.addressIndex = Number(e.detail.value);
-    state.contactName = selectedAddress.value.name || '';
-    state.contactMobile = selectedAddress.value.mobile || '';
+  function setPickupAddress(item) {
+    const address = normalizeAddress(item);
+    state.pickupAddress = address;
+    state.contactName = address.name;
+    state.contactMobile = address.mobile;
   }
 
   function chooseAddress() {
-    sheep.$router.go('/pages/user/address/list', { type: 'select' });
+    sheep.$router.go('/pages/user/address/list', { type: 'selectByChannel' }, {
+      success: ({ eventChannel }) => eventChannel.once('SELECT_ADDRESS', onAddressSelected),
+    });
   }
 
   async function createShipment() {
     if (state.submitting) return;
-    if (!selectedAddress.value.id) {
+    if (!state.pickupAddress?.id) {
       sheep.$helper.toast('请选择取件地址');
       return;
     }
@@ -384,7 +364,7 @@
       state.requestNo = `mini-${state.id}-${Date.now()}`;
       uni.setStorageSync(`return-shipment-request-${state.id}`, state.requestNo);
     }
-    const address = selectedAddress.value;
+    const address = state.pickupAddress;
     try {
       const response = await AfterSaleApi.createReturnShipment(state.id, {
         requestNo: state.requestNo,
@@ -502,23 +482,13 @@
     });
     refreshShipment();
     loadPickup();
-    uni.$on('SELECT_ADDRESS', onAddressSelected);
   });
 
   function onAddressSelected(event = {}) {
-    if (!event.addressInfo) return;
-    const address = normalizeAddress(event.addressInfo);
-    const index = state.addresses.findIndex((item) => item.id === address.id);
-    if (index >= 0) state.addressIndex = index;
-    else {
-      state.addresses.push(address);
-      state.addressIndex = state.addresses.length - 1;
-    }
-    state.contactName = address.name || '';
-    state.contactMobile = address.mobile || '';
+    if (!event.addressInfo?.id) return;
+    addressChosen = true;
+    setPickupAddress(event.addressInfo);
   }
-
-  onUnload(() => uni.$off('SELECT_ADDRESS', onAddressSelected));
 </script>
 <style lang="scss" scoped>
   .apply-return {
@@ -588,6 +558,20 @@
     border-bottom: 1rpx solid #eee;
     font-size: 30rpx;
     color: #333;
+  }
+
+  .pickup-address {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+  }
+
+  .pickup-address-value {
+    flex: 1;
+    min-width: 0;
+    padding: 16rpx 0;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
 
   .apply-return .list .item .num {
