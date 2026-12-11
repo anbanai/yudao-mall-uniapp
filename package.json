@@ -16,7 +16,7 @@
     "test:datetime-picker-package": "node scripts/test-datetime-picker-package.mjs",
     "test:uni-icons-package": "node scripts/test-uni-icons-package.mjs",
     "test:remote-static-assets": "node scripts/test-remote-static-assets.mjs",
-    "test:share-poster-package": "node scripts/test-share-poster-package.mjs",
+    "test:share-poster-package": "node scripts/test-share-poster-package.mjs && node scripts/test-product-poster-scan.mjs",
     "test:pay-methods": "node scripts/test-pay-methods.mjs",
     "test:product-group": "node scripts/test-product-group.mjs",
     "test:order-points": "node scripts/test-order-points.mjs",

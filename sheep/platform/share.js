@@ -48,6 +48,9 @@ const getShareInfo = (
   // 自动拼接分享用户参数
   const query = buildSpmQuery(params);
   shareInfo.query = query;
+  if (poster?.type === 'goods') {
+    shareInfo.poster = { ...poster, query: buildSpmQuery({ ...params, from: 'poster' }) };
+  }
 
   // 配置分享链接地址
   shareInfo.link = buildSpmLink(query, shareConfig.linkAddress);
@@ -91,7 +94,7 @@ const buildSpmQuery = (params) => {
   let platform = platformMap.indexOf($platform.name) + 1;
   let from = '1';
   if (typeof params.from !== 'undefined') {
-    from = platformMap.indexOf(params.from) + 1;
+    from = fromMap.indexOf(params.from) + 1;
   }
   // spmParams = ...  可按需扩展
   return `spm=${shareId}.${page}.${query}.${platform}.${from}`;
@@ -174,7 +177,7 @@ const decryptSpm = async (spm) => {
   }
   shareParams.platform = platformMap[shareParamsArray[3] - 1];
   shareParams.from = fromMap[shareParamsArray[4] - 1];
-  if (shareParams.shareId !== 0) {
+  if (isBrokerageUserId(shareParams.shareId)) {
     // 记录分享者编号
     uni.setStorageSync('shareId', shareParams.shareId);
     // 已登录 绑定推广员
@@ -189,11 +192,14 @@ const decryptSpm = async (spm) => {
   return shareParams;
 };
 
+// 店铺公共码的编号为 0，有效推广员编号为正整数。
+const isBrokerageUserId = (id) => /^[1-9]\d*$/.test(id);
+
 // 绑定推广员
 const bindBrokerageUser = async (val = undefined) => {
   try {
     const shareId = val || uni.getStorageSync('shareId');
-    if (!shareId) {
+    if (!isBrokerageUserId(shareId)) {
       return;
     }
     // 绑定成功返回 true，失败返回 false

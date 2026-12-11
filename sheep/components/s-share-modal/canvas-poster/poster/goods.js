@@ -14,7 +14,10 @@ const goods = async (poster) => {
       ),
   );
   // #ifdef MP-WEIXIN
-  const wxa_qrcode = await getWxaQrcode(poster.shareInfo.path, poster.shareInfo.query);
+  const wxa_qrcode = await getWxaQrcode(
+    poster.shareInfo.path,
+    poster.shareInfo.poster.query ?? poster.shareInfo.query,
+  );
   // #endif
   return [
     {
