@@ -67,6 +67,7 @@ assert.equal(page.goodsSwiper.value[0], 'tea.jpg');
 assert.equal(page.shareInfo.value.params.page, 'point');
 assert.equal(page.shareInfo.value.params.query, activity.id);
 assert.equal(page.shareInfo.value.poster.point, 200);
+assert.equal(page.shareInfo.value.poster.price, '5');
 assert.equal(page.shareInfo.value.forward.query, 'id=12&spm=test');
 assert.equal(page.shareInfo.value.forward.path, 'pages/index/index?spm=test');
 assert.equal(page.priceRangeText.value, '12');

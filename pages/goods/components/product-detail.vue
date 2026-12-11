@@ -1,6 +1,6 @@
 <template>
   <view>
-    <s-layout :onShareAppMessage="shareInfo" navbar="goods">
+    <s-layout @goods-poster="showGoodsPoster = true" :onShareAppMessage="shareInfo" navbar="goods">
       <!-- 标题栏 -->
       <detailNavbar compact :title="state.goodsInfo?.name || ''" />
 
@@ -223,10 +223,12 @@
         />
       </block>
     </s-layout>
+    <goods-poster v-if="showGoodsPoster" :share-info="shareInfo" @close="showGoodsPoster = false" />
   </view>
 </template>
 
 <script setup>
+  import GoodsPoster from '@/sheep/components/s-share-modal/goods-poster.vue';
   import SCountDown from './s-count-down.vue';
   import SSelectSku from './s-select-sku.vue';
   import SActivityPop from './s-activity-pop.vue';
@@ -270,6 +272,8 @@
 
   import OrderApi from '@/sheep/api/trade/order';
   import { SharePageEnum } from '@/sheep/helper/const';
+
+  const showGoodsPoster = ref(false);
 
   const props = defineProps({
     detailId: { type: [String, Number], required: true },
@@ -518,6 +522,8 @@
   const shareInfo = computed(() => {
     if (isEmpty(state.goodsInfo)) return {};
     const quote = props.pointMode ? pointQuote.value || activity.value : null;
+    const range = getGoodsPriceRange(state.goodsInfo);
+    const hasRange = !quote && range && range.min < range.max;
     const info = sheep.$platform.share.getShareInfo(
       {
         title: state.goodsInfo.name,
@@ -532,7 +538,10 @@
         type: 'goods', // 商品海报
         title: state.goodsInfo.name, // 商品名称
         image: sheep.$url.cdn(state.goodsInfo.picUrl), // 商品主图
-        price: quote ? fen2yuan(quote.price || 0) : fen2yuan(state.goodsInfo.price),
+        price: quote ? fen2yuanSimple(quote.price || 0) : hasRange
+          ? `${fen2yuanSimple(range.min)}-${fen2yuanSimple(range.max)}`
+          : fen2yuanSimple(range?.min ?? state.goodsInfo.price),
+        priceSuffix: hasRange ? '起' : '',
         point: quote?.point,
         original_price: fen2yuan(state.goodsInfo.marketPrice), // 商品原价
       },

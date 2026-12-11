@@ -1,6 +1,6 @@
 <!-- 拼团商品详情 -->
 <template>
-  <s-layout :onShareAppMessage="shareInfo" navbar="goods">
+  <s-layout @goods-poster="showGoodsPoster = true" :onShareAppMessage="shareInfo" navbar="goods">
     <!-- 标题栏 -->
     <detailNavbar />
     <!-- 骨架屏 -->
@@ -142,10 +142,12 @@
       </detail-tabbar>
     </block>
   </s-layout>
+  <goods-poster v-if="showGoodsPoster" :share-info="shareInfo" @close="showGoodsPoster = false" />
 </template>
 
 <script setup>
-  import { reactive, computed } from 'vue';
+  import GoodsPoster from '@/sheep/components/s-share-modal/goods-poster.vue';
+  import { reactive, computed, ref } from 'vue';
   import { onLoad, onPageScroll } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import { isEmpty } from '@/sheep/helper/lodash';
@@ -161,6 +163,8 @@
   import CombinationApi from '@/sheep/api/promotion/combination';
   import SpuApi from '@/sheep/api/product/spu';
   import { SharePageEnum, TimeStatusEnum } from '@/sheep/helper/const';
+
+  const showGoodsPoster = ref(false);
 
   const headerBg = sheep.$url.css('/static/img/shop/goods/groupon-bg.png');
   const btnBg = sheep.$url.css('/static/img/shop/goods/groupon-btn.png');
