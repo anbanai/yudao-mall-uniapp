@@ -88,6 +88,14 @@
               }}
             </view>
           </template>
+          <view
+            v-if="shouldShowMarketPrice(data, goodsFields, variant)"
+            class="goods-origin-price xs-goods-origin-price font-OPPOSANS ss-flex"
+            :style="[{ color: goodsFields.marketPrice?.color || originPriceColor }]"
+          >
+            <text class="price-unit ss-font-20">{{ priceUnit }}</text>
+            <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
+          </view>
         </view>
       </view>
     </view>
@@ -180,6 +188,14 @@
               }}
             </view>
           </template>
+          <view
+            v-if="shouldShowMarketPrice(data, goodsFields, variant)"
+            class="goods-origin-price sm-goods-origin-price font-OPPOSANS ss-flex"
+            :style="[{ color: goodsFields.marketPrice?.color || originPriceColor }]"
+          >
+            <text class="price-unit ss-font-20">{{ priceUnit }}</text>
+            <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
+          </view>
         </view>
       </view>
     </view>
@@ -292,8 +308,7 @@
           <view class="md-point-action ss-flex ss-col-center ss-row-between">
             <view
               v-if="
-                (goodsFields.original_price?.show || goodsFields.marketPrice?.show) &&
-                (data.original_price > 0 || data.marketPrice > 0)
+                shouldShowMarketPrice(data, goodsFields)
               "
               class="goods-origin-price font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
@@ -357,8 +372,7 @@
             </view>
             <view
               v-if="
-                (goodsFields.original_price?.show || goodsFields.marketPrice?.show) &&
-                (data.original_price > 0 || data.marketPrice > 0)
+                shouldShowMarketPrice(data, goodsFields)
               "
               class="goods-origin-price ss-m-t-16 font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
@@ -487,8 +501,7 @@
             </view>
             <view
               v-if="
-                (goodsFields.original_price?.show || goodsFields.marketPrice?.show) &&
-                (data.original_price > 0 || data.marketPrice > 0)
+                shouldShowMarketPrice(data, goodsFields)
               "
               class="goods-origin-price ss-m-t-16 font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
@@ -606,8 +619,7 @@
             </view>
             <view
               v-if="
-                (goodsFields.original_price?.show || goodsFields.marketPrice?.show) &&
-                (data.original_price > 0 || data.marketPrice > 0)
+                shouldShowMarketPrice(data, goodsFields)
               "
               class="goods-origin-price ss-m-t-16 font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
@@ -663,6 +675,7 @@
   import {
     getGoodsImageHeight,
     getPreSaleDeliveryLabel,
+    shouldShowMarketPrice,
     shouldShowGoodsSubtitle,
   } from './goods-column.mjs';
 
