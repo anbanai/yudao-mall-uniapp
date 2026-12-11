@@ -2,6 +2,9 @@
   <s-layout title="确认订单">
     <!-- 头部地址选择【配送地址】【自提地址】 -->
     <AddressSelection v-model="addressState" />
+    <view v-if="shippingNotice" class="shipping-notice">
+      {{ shippingNotice }}
+    </view>
 
     <!-- 商品信息 -->
     <view class="order-card-box ss-m-b-14">
@@ -258,6 +261,7 @@
 
 <script setup>
   import { groupOrderItems, groupShippingOrigins } from '@/sheep/helper/orderMerchant.mjs';
+  import { getOrderShippingNotice } from '@/sheep/helper/orderShippingNotice.mjs';
   import SDiscountList from './components/s-discount-list.vue';
   import SCouponSelect from './components/s-coupon-select.vue';
   import { computed, reactive, ref, watch } from 'vue';
@@ -290,6 +294,7 @@
     settling: false,
     quoteValid: false,
     submitting: false,
+    deliveryShippingNotice: '',
   });
 
   const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items).map((merchant) => ({
@@ -305,6 +310,10 @@
     receiverName: '', // 收件人名称
     receiverMobile: '', // 收件人手机
   });
+
+  const shippingNotice = computed(() =>
+    getOrderShippingNotice(state.deliveryShippingNotice, addressState.value.deliveryType),
+  );
 
   const pointView = computed(() => getPointView(state.orderInfo, state.pointStatus));
   const selectedCouponText = computed(() => {
@@ -530,6 +539,7 @@
     const { data, code } = await TradeConfigApi.getTradeConfig();
     if (code === 0) {
       addressState.value.isPickUp = data.deliveryPickUpEnabled;
+      state.deliveryShippingNotice = data.deliveryShippingNotice || '';
     }
 
     // 价格计算
@@ -564,6 +574,18 @@
 </script>
 
 <style lang="scss" scoped>
+  .shipping-notice {
+    margin: 0 20rpx 14rpx;
+    padding: 16rpx 20rpx;
+    border-radius: 10rpx;
+    background-color: #fff7e6;
+    color: #ad6800;
+    font-size: 24rpx;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
   .coupon-exclusion {
     padding: 0 20rpx 12rpx;
     color: #a34a35;
