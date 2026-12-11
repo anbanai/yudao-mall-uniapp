@@ -21,9 +21,6 @@
           :num="item.count"
           marginBottom="10"
         />
-        <view v-if="merchant.id != null" class="order-item ss-flex ss-col-center ss-row-between">
-          <text>给商家留言</text>
-          <uni-easyinput v-model="merchantRemarks[merchant.id]" maxlength="200" placeholder="选填" :inputBorder="false" />
         </view>
       </view>
       <template v-if="!merchantGroups.length">
@@ -38,12 +35,12 @@
           marginBottom="10"
         />
       </template>
-      <view v-if="merchantGroups.some((group) => group.id == null)" class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
-        <view class="item-title">订单备注</view>
+      <view class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
+        <view class="item-title">订单留言</view>
         <view class="ss-flex ss-col-center">
           <uni-easyinput
-            maxlength="20"
-            placeholder="建议留言前先与商家沟通"
+            maxlength="200"
+            placeholder="给所有商家留言（选填）"
             v-model="state.orderPayload.remark"
             :inputBorder="false"
             :clearable="false"
@@ -290,7 +287,6 @@
     submitting: false,
   });
 
-  const merchantRemarks = reactive({});
   const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items));
 
   const addressState = ref({
@@ -447,10 +443,7 @@
       items: state.orderPayload.items,
       couponId: state.orderPayload.couponId,
       couponIds: state.orderPayload.couponIds || [],
-      remark: state.orderPayload.remark,
-      merchantRemarks: Object.fromEntries(merchantGroups.value
-        .filter((group) => group.id != null && merchantRemarks[group.id]?.trim())
-        .map((group) => [group.id, merchantRemarks[group.id].trim()])),
+      remark: state.orderPayload.remark?.trim() || undefined,
       ...buildDeliveryPayload(),
       pointStatus: state.pointStatus && state.orderInfo.usePoint > 0,
       combinationActivityId: state.orderPayload.combinationActivityId,

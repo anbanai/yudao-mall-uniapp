@@ -163,6 +163,11 @@
       ref="pickUpVerifyRef"
     ></PickUpVerify>
 
+    <view v-if="state.orderInfo.userRemark" class="order-remark-section">
+      <view class="order-remark-title">订单留言</view>
+      <view class="order-remark-content">{{ state.orderInfo.userRemark }}</view>
+    </view>
+
     <!-- 订单信息 -->
     <view class="notice-box">
       <view class="notice-box__content">
@@ -482,6 +487,26 @@
 </script>
 
 <style lang="scss" scoped>
+  .order-remark-section {
+    margin: 20rpx;
+    padding: 20rpx;
+    background: #fff;
+    border-radius: 10rpx;
+  }
+
+  .order-remark-title {
+    margin-bottom: 12rpx;
+    color: #333;
+    font-size: 28rpx;
+    font-weight: 600;
+  }
+
+  .order-remark-content {
+    color: #666;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+
   .score-img {
     width: 36rpx;
     height: 36rpx;

@@ -34,6 +34,16 @@ test('both checkout requests include only the active delivery mode fields', () =
   assert.equal(confirm.split('...buildDeliveryPayload()').length - 1, 2);
 });
 
+test('checkout sends one order remark and user orders display it once', async () => {
+  const list = await read('pages/order/list.vue');
+  const detail = await read('pages/order/detail.vue');
+  assert.ok(confirm.includes('订单留言'));
+  assert.ok(confirm.includes("remark: state.orderPayload.remark?.trim() || undefined"));
+  assert.ok(!confirm.includes('merchantRemarks:'));
+  assert.ok(list.includes('order.userRemark'));
+  assert.ok(detail.includes('state.orderInfo.userRemark'));
+});
+
 test('an ordinary product exposes its activity directly below the main price', async () => {
   const pos = goods.indexOf('<detail-activity-tip');
   assert.ok(pos > goods.indexOf('class="price-range"') && pos < goods.indexOf('class="title-row"'));

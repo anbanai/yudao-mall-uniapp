@@ -45,6 +45,9 @@
             </template>
           </s-goods-item>
         </view>
+        <view v-if="order.userRemark" class="order-remark ss-p-x-20 ss-m-t-10">
+          <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
+        </view>
         <view class="pay-box ss-m-t-30 ss-flex ss-row-right ss-p-r-20">
           <view class="ss-flex ss-col-center">
             <view class="discounts-title pay-color"
@@ -414,6 +417,17 @@
 </script>
 
 <style lang="scss" scoped>
+  .order-remark {
+    color: #666;
+    font-size: 24rpx;
+    line-height: 1.6;
+  }
+
+  .order-remark-label {
+    color: #333;
+    font-weight: 500;
+  }
+
   .score-img {
     width: 36rpx;
     height: 36rpx;
