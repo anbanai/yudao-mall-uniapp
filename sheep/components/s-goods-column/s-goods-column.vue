@@ -20,14 +20,18 @@
         v-if="goodsFields.title?.show || goodsFields.name?.show || goodsFields.price?.show"
         class="xs-goods-content ss-flex-col ss-row-around"
       >
-        <view
-          v-if="goodsFields.title?.show || goodsFields.name?.show"
-          class="xs-goods-title ss-line-1"
-          :style="[{ color: titleColor, width: titleWidth ? titleWidth + 'rpx' : '' }]"
-        >
-          {{ data.title || data.name }}
+        <view class="goods-title-line">
+          <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{
+            preSaleDeliveryLabel
+          }}</view>
+          <view
+            v-if="goodsFields.title?.show || goodsFields.name?.show"
+            class="xs-goods-title ss-line-1"
+            :style="[{ color: titleColor, width: titleWidth ? titleWidth + 'rpx' : '' }]"
+          >
+            {{ data.title || data.name }}
+          </view>
         </view>
-        <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{ preSaleDeliveryLabel }}</view>
         <view v-if="data.merchantName" class="merchant-name ss-font-20 ss-line-1">
           {{ data.merchantName }}
         </view>
@@ -127,7 +131,6 @@
         >
           {{ data.title || data.name }}
         </view>
-        <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{ preSaleDeliveryLabel }}</view>
         <view v-if="data.merchantName" class="merchant-name ss-font-20 ss-line-1">
           {{ data.merchantName }}
         </view>
@@ -142,60 +145,61 @@
             {{ item }}
           </view>
         </view>
-        <view
-          v-if="goodsFields.price?.show"
-          class="sm-goods-price font-OPPOSANS"
-          :style="[{ color: goodsFields.price.color }]"
-        >
-          <!-- 活动价格 -->
-          <view
-            class="ss-flex"
-            v-if="data.activityType && data.activityType === PromotionActivityTypeEnum.POINT.type"
-          >
-            <image
-              :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
-              class="point-img"
-            ></image>
-            <text class="point-text ss-m-r-16">
-              {{ data.point }}
-              {{
-                !data.pointPrice || data.pointPrice === 0
-                  ? ''
-                  : `+${priceUnit}${fen2yuan(data.pointPrice)}`
-              }}
-            </text>
-          </view>
-          <template v-else>
-            <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-            <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
-              fen2yuan(data.promotionPrice)
-            }}</text>
-            <text v-else>
-              {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
-            </text>
+        <view v-if="goodsFields.price?.show" class="sm-price-line">
+          <view class="sm-goods-price font-OPPOSANS" :style="[{ color: goodsFields.price.color }]">
+            <!-- 活动价格 -->
             <view
-              v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
-              class="member-price-note"
+              class="ss-flex"
+              v-if="data.activityType && data.activityType === PromotionActivityTypeEnum.POINT.type"
             >
-              会员价
-              {{
-                priceUnit +
-                fen2yuan(
-                  data.promotionPrice > 0 && data.promotionType === 6
-                    ? data.promotionPrice
-                    : data.memberPrice,
-                )
-              }}
+              <image
+                :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
+                class="point-img"
+              ></image>
+              <text class="point-text ss-m-r-16">
+                {{ data.point }}
+                {{
+                  !data.pointPrice || data.pointPrice === 0
+                    ? ''
+                    : `+${priceUnit}${fen2yuan(data.pointPrice)}`
+                }}
+              </text>
             </view>
-          </template>
-          <view
-            v-if="shouldShowMarketPrice(data, goodsFields, variant)"
-            class="goods-origin-price sm-goods-origin-price font-OPPOSANS ss-flex"
-            :style="[{ color: goodsFields.marketPrice?.color || originPriceColor }]"
-          >
-            <text class="price-unit ss-font-20">{{ priceUnit }}</text>
-            <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
+            <template v-else>
+              <text class="price-unit ss-font-24">{{ priceUnit }}</text>
+              <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
+                fen2yuan(data.promotionPrice)
+              }}</text>
+              <text v-else>
+                {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
+              </text>
+              <view
+                v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
+                class="member-price-note"
+              >
+                会员价
+                {{
+                  priceUnit +
+                  fen2yuan(
+                    data.promotionPrice > 0 && data.promotionType === 6
+                      ? data.promotionPrice
+                      : data.memberPrice,
+                  )
+                }}
+              </view>
+            </template>
+            <view
+              v-if="shouldShowMarketPrice(data, goodsFields, variant)"
+              class="goods-origin-price sm-goods-origin-price font-OPPOSANS ss-flex"
+              :style="[{ color: goodsFields.marketPrice?.color || originPriceColor }]"
+            >
+              <text class="price-unit ss-font-20">{{ priceUnit }}</text>
+              <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
+            </view>
           </view>
+          <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{
+            preSaleDeliveryLabel
+          }}</view>
         </view>
       </view>
     </view>
@@ -233,14 +237,18 @@
         class="md-goods-content ss-flex-col ss-row-around ss-p-b-20 ss-p-t-20 ss-p-x-16"
         :id="elId"
       >
-        <view
-          v-if="goodsFields.title?.show || goodsFields.name?.show"
-          class="md-goods-title ss-line-1"
-          :style="[{ color: titleColor, width: titleWidth ? titleWidth + 'rpx' : '' }]"
-        >
-          {{ data.title || data.name }}
+        <view class="goods-title-line">
+          <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{
+            preSaleDeliveryLabel
+          }}</view>
+          <view
+            v-if="goodsFields.title?.show || goodsFields.name?.show"
+            class="md-goods-title ss-line-1"
+            :style="[{ color: titleColor, width: titleWidth ? titleWidth + 'rpx' : '' }]"
+          >
+            {{ data.title || data.name }}
+          </view>
         </view>
-        <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{ preSaleDeliveryLabel }}</view>
         <view v-if="data.merchantName" class="merchant-name ss-font-20 ss-line-1">
           {{ data.merchantName }}
         </view>
@@ -412,14 +420,18 @@
       <image class="lg-img-box" :src="goodsImage" mode="aspectFill" lazy-load />
       <view class="lg-goods-content ss-flex-1 ss-flex-col ss-row-between ss-p-b-10 ss-p-t-20">
         <view>
-          <view
-            v-if="goodsFields.title?.show || goodsFields.name?.show"
-            class="lg-goods-title ss-line-2"
-            :style="[{ color: titleColor }]"
-          >
-            {{ data.title || data.name }}
+          <view class="goods-title-line">
+            <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{
+              preSaleDeliveryLabel
+            }}</view>
+            <view
+              v-if="goodsFields.title?.show || goodsFields.name?.show"
+              class="lg-goods-title ss-line-2"
+              :style="[{ color: titleColor }]"
+            >
+              {{ data.title || data.name }}
+            </view>
           </view>
-          <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{ preSaleDeliveryLabel }}</view>
           <view v-if="data.merchantName" class="merchant-name ss-font-20 ss-line-1">
             {{ data.merchantName }}
           </view>
@@ -526,14 +538,18 @@
       <image class="sl-img-box" :src="goodsImage" mode="aspectFill" lazy-load />
       <view class="sl-goods-content">
         <view>
-          <view
-            v-if="goodsFields.title?.show || goodsFields.name?.show"
-            class="sl-goods-title ss-line-1"
-            :style="[{ color: titleColor }]"
-          >
-            {{ data.title || data.name }}
+          <view class="goods-title-line">
+            <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{
+              preSaleDeliveryLabel
+            }}</view>
+            <view
+              v-if="goodsFields.title?.show || goodsFields.name?.show"
+              class="sl-goods-title ss-line-1"
+              :style="[{ color: titleColor }]"
+            >
+              {{ data.title || data.name }}
+            </view>
           </view>
-          <view v-if="preSaleDeliveryLabel" class="pre-sale-delivery">{{ preSaleDeliveryLabel }}</view>
           <view v-if="data.merchantName" class="merchant-name ss-font-20 ss-line-1">
             {{ data.merchantName }}
           </view>
@@ -972,15 +988,33 @@
 
   .pre-sale-delivery {
     width: fit-content;
-    max-width: 100%;
-    padding: 2rpx 8rpx;
-    margin-top: 6rpx;
+    flex-shrink: 0;
+    margin-left: 8rpx;
+    margin-right: 0;
+    padding: 1rpx 6rpx;
     border-radius: 4rpx;
     background: #fff1eb;
     color: #d94c20;
-    font-size: 20rpx;
-    line-height: 30rpx;
-    white-space: normal;
+    font-size: 18rpx;
+    line-height: 26rpx;
+    white-space: nowrap;
+  }
+
+  .sm-price-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 38rpx;
+
+    .sm-goods-price {
+      flex-shrink: 0;
+    }
+  }
+
+  .goods-title-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
   }
 
   // xs

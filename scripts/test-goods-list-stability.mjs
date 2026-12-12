@@ -52,7 +52,8 @@ assert.equal(column.getPreSaleDeliveryLabel({ isPreSale: false, deliveryDays: 7 
 assert.equal(column.getPreSaleDeliveryLabel({ isPreSale: true }), '预售');
 assert.equal(
   column.getPreSaleDeliveryLabel({ isPreSale: true, deliveryDays: 7 }),
-  '预售 · 付款后7天内发货',
+  '预售',
+  'product cards should show only the presale status',
 );
 assert.equal(
   column.getPreSaleDeliveryLabel({ isPreSale: true, deliveryDays: 0 }),
@@ -93,6 +94,11 @@ assert.match(
   'other surfaces must retain lazy image loading by default',
 );
 assert.match(goodsColumn, /preSaleDeliveryLabel/);
+assert.match(
+  goodsColumn,
+  /class="sm-price-line"[\s\S]*?class="sm-goods-price[\s\S]*?preSaleDeliveryLabel/,
+  'three-column cards should keep price on the left and the presale tag on the right',
+);
 assert.match(
   goodsColumn,
   /class="sm-img-box"[\s\S]*?:lazy-load="lazyLoad"/,

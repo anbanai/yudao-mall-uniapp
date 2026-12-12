@@ -37,10 +37,7 @@ export function shouldShowMarketPrice(data = {}, fields = {}, variant = '') {
 }
 
 export function getPreSaleDeliveryLabel(data = {}) {
-  if (data.isPreSale !== true) return '';
-  const deliveryDays = Number(data.deliveryDays);
-  if (!Number.isInteger(deliveryDays) || deliveryDays < 1) return '预售';
-  return `预售 · 付款后${deliveryDays}天内发货`;
+  return data.isPreSale === true ? '预售' : '';
 }
 
 export function getGoodsImageHeight(width, imageWh) {
