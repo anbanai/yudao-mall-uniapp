@@ -20,13 +20,13 @@ test('preserves multiline notice content', () => {
   assert.equal(getOrderShippingNotice('第一行\n第二行', 1), '第一行\n第二行');
 });
 
-test('renders the configured notice below address selection', () => {
+test('renders the configured notice between freight and coupons', () => {
   const confirmPage = readFileSync(new URL('../pages/order/confirm.vue', import.meta.url), 'utf8');
-  const addressIndex = confirmPage.indexOf('<AddressSelection');
+  const freightIndex = confirmPage.indexOf('>运费</view>');
   const noticeIndex = confirmPage.indexOf('v-if="shippingNotice"');
-  const goodsIndex = confirmPage.indexOf('<!-- 商品信息 -->');
+  const couponIndex = confirmPage.indexOf('>优惠券</view>');
 
   assert.match(confirmPage, /deliveryShippingNotice/);
-  assert.ok(addressIndex >= 0 && addressIndex < noticeIndex);
-  assert.ok(noticeIndex < goodsIndex);
+  assert.ok(freightIndex >= 0 && freightIndex < noticeIndex);
+  assert.ok(noticeIndex < couponIndex);
 });

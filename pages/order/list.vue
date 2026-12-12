@@ -19,46 +19,59 @@
         @tap="onOrderDetail(order.id)"
       >
         <view class="order-card-header ss-flex ss-col-center ss-row-between ss-p-x-20">
-          <view class="order-no ss-flex ss-col-center" @tap.stop>
-            <text>订单号：</text>
-            <text user-select>{{ order.no }}</text>
-            <button class="ss-reset-button copy-label" @tap.stop="sheep.$helper.copyText(order.no, '请长按订单号选择复制')">复制</button>
+          <view>
+            <view v-if="order.merchantLabel" class="order-merchant">
+              <text class="cicon-home-o" /> {{ order.merchantLabel }}
+            </view>
+            <view class="order-no ss-flex ss-col-center" @tap.stop>
+              <text>订单号：</text>
+              <text user-select>{{ order.no }}</text>
+              <button class="ss-reset-button copy-label" @tap.stop="sheep.$helper.copyText(order.no, '请长按订单号选择复制')">复制</button>
+            </view>
           </view>
-          <view class="order-state ss-font-26" :class="formatOrderColor(order)">
+          <view class="order-state ss-font-26" :class="order.status === 0 ? 'warning-color' : formatOrderColor(order)">
             {{ formatOrderStatus(order) }}{{ combinationStatusLabel(order) && combinationStatusLabel(order) !== formatOrderStatus(order) ? " · " + combinationStatusLabel(order) : "" }}
           </view>
         </view>
-        <view v-if="secondsLeft[order.id] != null" class="payment-countdown ss-p-x-20">
-          {{ paymentCountdownText(secondsLeft[order.id]) }}
-        </view>
-        <view class="border-bottom" v-for="item in order.items" :key="item.id">
-          <s-goods-item
-            :img="item.picUrl"
-            :title="item.spuName"
-            :skuText="item.properties.map((property) => property.valueName).join(' ')"
-            :price="item.price"
-            :num="item.count"
-          >
-            <template #tool>
+        <view class="list-product border-bottom" v-for="(item, index) in order.items" :key="item.id">
+          <image class="list-picture" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
+          <view class="list-info">
+            <view class="list-line">
+              <text class="ss-line-2 list-title">{{ item.spuName }}</text>
+              <text>￥{{ fen2yuan(item.price) }}</text>
+            </view>
+            <view class="list-line list-sku">
+              <text>{{ item.properties?.length ? '【' + item.properties.map((property) => property.valueName).join(' ') + '】' : '' }}</text>
+              <text>x{{ item.count }}</text>
+            </view>
+            <view class="list-line list-service">
+              <text v-if="order.singleItem && order.preSaleDays > 0" class="presale">
+                预售 · 付款后{{ order.preSaleDays }}天内发货
+              </text>
               <text v-if="item.afterSaleStatus === 10">售后中</text>
-              <text v-if="item.afterSaleStatus === 20">已退款</text>
-            </template>
-          </s-goods-item>
+              <text v-else-if="item.afterSaleStatus === 20">已退款</text>
+            </view>
+            <view class="list-line">
+              <text class="return-label">7天无理由退货</text>
+              <text v-if="index === 0 && secondsLeft[order.id] != null" class="payment-countdown">
+                {{ paymentCountdownText(secondsLeft[order.id], true) }}
+              </text>
+            </view>
+          </view>
+        </view>
+        <view v-if="!order.singleItem && order.preSaleDays > 0" class="ss-p-x-20">
+          <text class="presale">预售 · 付款后{{ order.preSaleDays }}天内发货</text>
         </view>
         <view v-for="(parcel, index) in order.subOrders" :key="parcel.id">
-          <view v-if="order.deliveryType === 1 && parcel.senderCity" class="ss-flex ss-row-between ss-p-x-20 ss-m-t-10 ss-font-24">
-            <text>包裹 {{ index + 1 }} · {{ parcel.senderCity }}发货 · {{ parcelStatus(order, parcel) }}</text>
+          <view v-if="order.deliveryType === 1 && (parcel.senderCity || parcel.logisticsNo)" class="ss-flex ss-row-between ss-p-x-20 ss-m-t-10 ss-font-24">
+            <text>包裹 {{ index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity + '发货' : '' }} · {{ parcelStatus(order, parcel) }}</text>
             <text v-if="parcel.logisticsNo" @tap.stop="openOrderLogistics(order.id, parcel.id)">查看物流</text>
           </view>
         </view>
         <view v-if="order.userRemark" class="order-remark ss-p-x-20 ss-m-t-10">
           <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
         </view>
-        <view class="order-service-notice ss-p-x-20 ss-m-t-10">
-          <text>七天无理由退货</text>
-          <text v-if="order.preSaleDays > 0">预售·付款后{{ order.preSaleDays }}天内发货</text>
-        </view>
-        <view class="pay-box ss-m-t-30 ss-flex ss-row-right ss-p-r-20">
+        <view class="pay-box ss-m-t-14 ss-flex ss-row-right ss-p-r-20">
           <view class="ss-flex ss-col-center">
             <view class="discounts-title pay-color"
               >整单共 {{ order.productCount }} 件商品，总金额：</view
@@ -70,7 +83,11 @@
           class="order-card-footer ss-flex ss-col-center ss-p-x-20"
           :class="order.buttons.length > 3 ? 'ss-row-between' : 'ss-row-right'"
         >
-          <view class="ss-flex ss-col-center">
+          <view class="order-actions">
+            <button v-if="order.canApply" class="tool-btn apply-btn ss-reset-button"
+              @tap.stop="applyAfterSale(order)">申请售后</button>
+            <button v-if="order.canReorder" class="tool-btn ss-reset-button"
+              @tap.stop="buyAgain(order)">再来一单</button>
             <button
               v-if="order.buttons.includes('combination')"
               class="tool-btn ss-reset-button"
@@ -79,7 +96,7 @@
               拼团详情
             </button>
             <button
-              v-if="order.buttons.length === 0"
+              v-if="order.status !== 0 || !order.buttons.length"
               class="tool-btn ss-reset-button"
               @tap.stop="onOrderDetail(order.id)"
             >
@@ -111,7 +128,7 @@
               class="tool-btn ss-reset-button"
               @tap.stop="onComment(order.id)"
             >
-              评价
+              去评价
             </button>
             <button
               v-if="order.buttons.includes('delete')"
@@ -145,9 +162,10 @@
 </template>
 
 <script setup>
-  import { combinationStatusLabel, paymentCountdownText, remainingPaymentSeconds } from '@/sheep/helper/orderStatus.mjs';
-  import { computed, reactive, ref, watch } from 'vue';
-  import { onHide, onLoad, onReachBottom, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
+  import { afterSaleCandidates, combinationStatusLabel, loadReorderItems, paymentCountdownText, remainingPaymentSeconds, reorderItems } from '@/sheep/helper/orderStatus.mjs';
+  import { computed, reactive } from 'vue';
+  import { usePaymentClock } from './hooks/usePaymentClock';
+  import { onLoad, onReachBottom, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
   import {
     fen2yuan,
     formatOrderColor,
@@ -211,8 +229,7 @@
   let hasLoaded = false;
   let orderListRequest = 0;
 
-  const visible = ref(false);
-  const now = ref(Date.now());
+  const now = usePaymentClock(() => state.pagination.list);
   const unpaidOrders = computed(() => state.pagination.list.filter((order) => order.status === 0));
   const secondsLeft = computed(() => {
     const seconds = {};
@@ -221,19 +238,29 @@
     }
     return seconds;
   });
-  const lastDeadline = computed(() => unpaidOrders.value.reduce((latest, order) =>
-    Number.isFinite(order.payExpireTime) ? Math.max(latest, order.payExpireTime) : latest, 0));
+  function applyAfterSale(order) {
+    const items = afterSaleCandidates(order);
+    if (items.length !== 1) return onOrderDetail(order.id);
+    sheep.$router.go('/pages/order/aftersale/apply', { orderId: order.id, itemId: items[0].id });
+  }
 
-  watch([visible, lastDeadline], ([shown, deadline], _, onCleanup) => {
-    if (!shown) return;
-    now.value = Date.now();
-    if (deadline <= now.value) return;
-    const timer = setInterval(() => {
-      now.value = Date.now();
-      if (now.value >= deadline) clearInterval(timer);
-    }, 1000);
-    onCleanup(() => clearInterval(timer));
-  });
+  let reordering = false;
+  async function buyAgain(order) {
+    if (reordering) return;
+    reordering = true;
+    const request = orderListRequest;
+    try {
+      const items = await loadReorderItems(order, (id) =>
+        OrderApi.getOrderDetail(id, undefined, { showError: false }));
+      if (request !== orderListRequest) return;
+      if (!items.length) return sheep.$helper.toast('订单商品信息不完整，请刷新后重试');
+      sheep.$router.go('/pages/order/confirm', { data: JSON.stringify({ items }) });
+    } catch {
+      if (request === orderListRequest) sheep.$helper.toast('订单加载失败，请重试');
+    } finally {
+      reordering = false;
+    }
+  }
 
   // 切换选项卡
   function onTabsChange(e) {
@@ -343,6 +370,7 @@
           const orderInfo = state.pagination.list[index];
           orderInfo.status = 40;
           handleOrderButtons(orderInfo);
+          orderInfo.canReorder = reorderItems(orderInfo).length > 0;
         }
       },
     });
@@ -380,7 +408,14 @@
     if (request !== orderListRequest || code !== 0) {
       return;
     }
-    data.list.forEach((order) => handleOrderButtons(order));
+    data.list.forEach((order) => {
+      handleOrderButtons(order);
+      // 待发货页可能只剩一行，混合订单的预售承诺仍应归属于整单。
+      order.singleItem = order.items?.length === 1 && order.items[0].count === order.productCount;
+      order.canApply = afterSaleCandidates(order).length > 0;
+      order.canReorder = order.status !== 0 && reorderItems(order).length > 0;
+      order.merchantLabel = [...new Set(order.subOrders?.map((parcel) => parcel.merchantName).filter(Boolean))].join('、');
+    });
     state.pagination.list = concat(state.pagination.list, data.list);
     state.pagination.total = data.total;
     state.loadStatus = state.pagination.list.length < state.pagination.total ? 'more' : 'noMore';
@@ -395,7 +430,6 @@
   });
 
   onShow(async () => {
-    visible.value = true;
     if (!hasLoaded) {
       return;
     }
@@ -403,10 +437,6 @@
     await sheep.$store('user').refreshOrderCount();
     resetPagination(state.pagination);
     await getOrderList();
-  });
-
-  onHide(() => {
-    visible.value = false;
   });
 
   // 加载更多
@@ -445,12 +475,62 @@
     font-weight: 500;
   }
 
-  .order-service-notice {
+  .order-merchant, .list-title {
+    font-weight: 600;
+  }
+  .order-merchant {
+    font-size: 24rpx;
+    margin-bottom: 6rpx;
+  }
+  .list-product {
     display: flex;
+    padding: 8rpx 20rpx 18rpx;
+    gap: 24rpx;
+  }
+  .list-picture {
+    width: 162rpx;
+    height: 162rpx;
+    border-radius: 10rpx;
+  }
+  .list-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 26rpx;
+  }
+  .list-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12rpx;
-    color: #888;
+    gap: 6rpx;
+  }
+  .list-title {
+    flex: 1;
+    min-width: 0;
+  }
+  .list-sku, .list-service {
+    color: #999;
+    font-size: 23rpx;
+  }
+  .return-label {
+    color: #ff9300;
     font-size: 22rpx;
+  }
+  .presale {
+    color: #dc0015;
+    font-size: 17rpx;
+    background: #fff1f1;
+    padding: 3rpx 8rpx;
+  }
+  .order-actions {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10rpx;
+    justify-content: flex-end;
   }
 
   .score-img {
@@ -460,12 +540,12 @@
   }
 
   .tool-btn {
-    width: 160rpx;
+    width: 158rpx;
     height: 60rpx;
     background: #f6f6f6;
     font-size: 26rpx;
     border-radius: 30rpx;
-    margin-right: 10rpx;
+    margin-right: 0;
 
     &:last-of-type {
       margin-right: 0;
@@ -488,13 +568,10 @@
   }
 
   .apply-btn {
-    width: 140rpx;
-    height: 50rpx;
-    border-radius: 25rpx;
-    font-size: 24rpx;
-    border: 2rpx solid #dcdcdc;
-    line-height: normal;
-    margin-left: 16rpx;
+    box-sizing: border-box;
+    border: 1rpx solid #ff3000;
+    background: white;
+    color: #ff3000;
   }
 
   .swiper-box {
@@ -508,18 +585,19 @@
 
   .order-list-card-box {
     .payment-countdown {
-      color: var(--ui-BG-Main);
-      font-size: 24rpx;
+      color: #e60000;
+      font-size: 22rpx;
       font-variant-numeric: tabular-nums;
       text-align: right;
     }
 
     .order-card-header {
-      height: 80rpx;
+      padding-top: 20rpx;
+      padding-bottom: 12rpx;
+      align-items: flex-start;
 
       .order-no {
-        height: 100%;
-        font-size: 26rpx;
+        font-size: 24rpx;
         font-weight: 500;
       }
 
@@ -530,6 +608,7 @@
       }
 
       .order-state {
+        flex-shrink: 0;
       }
     }
 
@@ -553,7 +632,8 @@
     }
 
     .order-card-footer {
-      height: 100rpx;
+      padding-top: 22rpx;
+      padding-bottom: 20rpx;
 
       .more-item-box {
         padding: 20rpx;

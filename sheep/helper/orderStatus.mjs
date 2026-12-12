@@ -64,11 +64,41 @@ export function remainingPaymentSeconds(order, now) {
   return Math.max(0, Math.ceil((order.payExpireTime - now) / 1000));
 }
 
-export function paymentCountdownText(seconds) {
+export function paymentCountdownText(seconds, compact = false) {
   if (seconds == null) return '';
   if (seconds === 0) return '支付已超时';
   const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((value) => String(value).padStart(2, '0'))
     .join(':');
+  if (compact) return `剩余付款时间${seconds < 3600 ? time.slice(3) : time}`;
   return `剩余支付时间 ${time}`;
+}
+
+export function canApplyAfterSale(order, item) {
+  return [10, 20, 30].includes(order.status) && item.afterSaleStatus === 0
+    && !(order.type === 3 && order.combinationStatus === 0);
+}
+
+export function afterSaleCandidates(order) {
+  return (order.items || []).filter((item) => canApplyAfterSale(order, item));
+}
+
+export function reorderItems(order) {
+  // 活动订单不能当作普通订单按原规格直接重下。
+  if (order.type !== 0 || !order.items?.length) return [];
+  if (order.items.some((item) => !item.skuId || !(item.count > 0))) return [];
+  return order.items.map(({ skuId, count }) => ({ skuId, count }));
+}
+
+export async function loadReorderItems(order, getDetail) {
+  const items = reorderItems(order);
+  if (!items.length) return [];
+  const count = items.reduce((sum, item) => sum + item.count, 0);
+  if (count === order.productCount) return items;
+
+  // 待发货分页只返回未发货的明细，整单复购前必须补齐其他包裹。
+  const response = await getDetail(order.id);
+  if (response?.code !== 0 || response.data?.id !== order.id) return [];
+  const all = reorderItems(response.data);
+  return all.reduce((sum, item) => sum + item.count, 0) === order.productCount ? all : [];
 }

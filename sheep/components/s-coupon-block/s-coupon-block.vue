@@ -121,11 +121,7 @@
       sheep.$router.go(item.useUrl);
       return;
     }
-    if (item.couponType === 2 || (item.productScope && item.productScope !== 1)) {
-      sheep.$router.go('/pages/coupon/detail', { id: item.templateId || item.id });
-      return;
-    }
-    sheep.$router.go('/pages/index/category');
+    sheep.$router.go('/pages/coupon/list', { templateId: item.templateId || item.id, type: 'unused' });
   }
 
   function artwork(id) {
@@ -286,6 +282,14 @@
     background: #b64b35;
     color: #fff;
     font-size: 22rpx;
+  }
+  .newcomer-coupon .newcomer-button {
+    right: 5%;
+    max-width: 20%;
+    box-sizing: border-box;
+    padding: 0;
+    width: 132rpx;
+    white-space: nowrap;
   }
   .newcomer-button.vertical-button {
     width: 50rpx;

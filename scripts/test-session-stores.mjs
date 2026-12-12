@@ -197,3 +197,38 @@ test('profile waiter never follows or returns a replacement session profile', as
   assert.equal(store.userInfo.mobile, '13900000000');
   assert.equal(reads(), 2);
 });
+
+test('cart add reports the write result independently of the later list refresh', async () => {
+  let code = 500;
+  let refreshes = 0;
+  const store = loadStore('../sheep/store/cart.js', { CartApi: {
+    addCart: async (payload) => {
+      assert.deepEqual(payload, { skuId: 3, count: 2 });
+      return { code };
+    },
+    getCartList: async () => { refreshes++; return { code: 500 }; },
+  } });
+  assert.equal(await store.add({ id: 3, goods_num: 2 }), false);
+  assert.equal(refreshes, 0);
+  code = 0;
+  assert.equal(await store.add({ id: 3, goods_num: 2 }), true);
+  assert.equal(refreshes, 1);
+});
+
+test('a delayed post-add refresh cannot undo a more recent cart quantity update', async () => {
+  const pending = defer();
+  const response = (count) => ({ code: 0, data: {
+    validList: [{ id: 7, selected: true, count, sku: { price: 80 } }], invalidList: [],
+  } });
+  let requests = 0;
+  const store = loadStore('../sheep/store/cart.js', { CartApi: {
+    addCart: async () => ({ code: 0 }),
+    getCartList: () => ++requests === 1 ? pending.promise : Promise.resolve(response(3)),
+  } });
+  assert.equal(await store.add({ id: 7, goods_num: 1 }), true);
+  await store.getList();
+  pending.resolve(response(1));
+  await new Promise(setImmediate);
+  assert.equal(store.list[0].count, 3);
+  assert.equal(store.totalPriceSelected, 240);
+});

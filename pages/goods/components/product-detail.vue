@@ -280,6 +280,7 @@
     detailId: { type: [String, Number], required: true },
     pointMode: Boolean,
     refreshKey: Number,
+    selectSku: Boolean,
   });
 
   const bgColor = {
@@ -432,13 +433,22 @@
   }
 
   // 添加购物车
+  let addingCart = false;
   function onAddCart(e) {
     if (!e.id) {
       sheep.$helper.toast('请选择商品规格');
       return;
     }
     const selection = { id: e.id, goods_num: e.goods_num };
-    return sheep.$router.requireFormalAuth(() => sheep.$store('cart').add(selection));
+    return sheep.$router.requireFormalAuth(async () => {
+      if (addingCart) return;
+      addingCart = true;
+      try {
+        if (await sheep.$store('cart').add(selection)) state.showSelectSku = false;
+      } finally {
+        addingCart = false;
+      }
+    });
   }
 
   function onBuyTap() {
@@ -656,6 +666,7 @@
         return;
       }
       state.goodsInfo = data;
+      if (props.selectSku && data.stock > 0) state.showSelectSku = true;
       state.skeletonLoading = false;
     } catch (error) {
       // 对应商品服务的 SPU_NOT_EXISTS 和 SPU_NOT_ENABLE。

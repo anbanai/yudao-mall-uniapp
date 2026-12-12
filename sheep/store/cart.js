@@ -2,6 +2,9 @@ import { sessionEpoch, isCurrentSession } from '@/sheep/helper/sessionEpoch.mjs'
 import { defineStore } from 'pinia';
 import CartApi from '@/sheep/api/trade/cart';
 
+// 加购后会在后台刷新，避免旧请求覆盖后续操作的结果。
+let latestListRequest = 0;
+
 const cart = defineStore('cart', {
   state: () => ({
     list: [], // 购物车列表（invalidList + validList）
@@ -14,9 +17,10 @@ const cart = defineStore('cart', {
   actions: {
     // 获取购物车列表
     async getList() {
+      const request = ++latestListRequest;
       const epoch = sessionEpoch();
       const { data, code } = await CartApi.getCartList();
-      if (!isCurrentSession(epoch)) return;
+      if (request !== latestListRequest || !isCurrentSession(epoch)) return;
       if (code === 0) {
         this.list = [...data.validList, ...data.invalidList.map((item) => ({ ...item, unavailable: true }))];
         this.newList = data.validList;
@@ -50,10 +54,10 @@ const cart = defineStore('cart', {
         skuId: goodsInfo.id,
         count: goodsInfo.goods_num,
       });
-      // 刷新购物车列表
-      if (code === 0) {
-        await this.getList();
-      }
+      if (code !== 0) return false;
+      // 写入成功即可关闭规格层，列表刷新失败不能让用户重复加购。
+      this.getList().catch((error) => console.warn('购物车刷新失败', error));
+      return true;
     },
 
     // 更新购物车
@@ -107,6 +111,7 @@ const cart = defineStore('cart', {
 
     // 清空购物车。注意，仅用于用户退出时，重置数据
     emptyList() {
+      latestListRequest++;
       this.newList = [];
       this.editMode = false;
       this.list = [];

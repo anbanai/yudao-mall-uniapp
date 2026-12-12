@@ -9,11 +9,9 @@
     :onShareAppMessage="shareInfo"
     @search="onSearch"
   >
-    <view class="group-filter">
+    <view v-if="state.configuredGroupIds.length > 1" class="group-filter">
       <view class="group-filter__heading">
-        <text>{{ selectedGroupNames || '分组商品' }}</text>
         <button
-          v-if="state.configuredGroupIds.length > 1"
           class="group-filter__button ss-reset-button"
           @tap="openFilter"
         >筛选分组</button>
@@ -155,9 +153,6 @@
   );
   const pageTitle = computed(() =>
     pagerState.groups.length === 1 ? pagerState.groups[0].name : '分组商品',
-  );
-  const selectedGroupNames = computed(() =>
-    pagerState.groups.map((group) => group.name).join(' · '),
   );
   const filteredGroups = computed(() =>
     state.availableGroups.filter((group) =>
@@ -301,7 +296,7 @@
   .group-filter__heading {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 20rpx;
     font-size: 28rpx;
   }

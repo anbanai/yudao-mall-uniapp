@@ -22,15 +22,8 @@
         ]"
       >
         <view class="ss-flex ss-m-t-32 ss-m-b-20">
-          <!-- 待支付 -->
           <image
-            v-if="state.orderInfo.status === 0"
-            class="state-img"
-            :src="sheep.$url.static('/static/img/shop/order/no_pay.png')"
-          />
-          <!-- 待发货 -->
-          <image
-            v-if="state.orderInfo.status === 10"
+            v-if="[0, 10, 20].includes(state.orderInfo.status)"
             class="state-img"
             :src="sheep.$url.static('/static/img/shop/order/order_loading.png')"
           />
@@ -46,12 +39,6 @@
             class="state-img"
             :src="sheep.$url.static('/static/img/shop/order/order_close.png')"
           />
-          <!-- 已发货 -->
-          <image
-            v-else-if="state.orderInfo.status === 20"
-            class="state-img"
-            :src="sheep.$url.static('/static/img/shop/order/order_express.png')"
-          />
           <view class="ss-font-30">{{ formatOrderStatus(state.orderInfo) }}</view>
           <view
             v-if="
@@ -63,7 +50,9 @@
           </view>
         </view>
         <view class="ss-font-26 ss-m-x-20 state-description">
-          {{ formatOrderStatusDescription(state.orderInfo) }}
+          {{ state.orderInfo.status === 0 ? '买家未付款，请及时付款' :
+            state.orderInfo.status === 20 && formatOrderStatus(state.orderInfo) === '待收货'
+              ? '商品已发货，请及时签收' : formatOrderStatusDescription(state.orderInfo) }}
         </view>
       </view>
 
@@ -82,9 +71,9 @@
         ]"
       >
         <view v-for="(group, index) in merchantGroups" :key="group.key">
-          <view v-if="state.orderInfo.deliveryType === 1 && group.subOrder?.senderCity" class="merchant-heading">
+          <view v-if="merchantGroups.length > 1 && state.orderInfo.deliveryType === 1 && group.subOrder?.senderCity" class="merchant-logistics-row">
             <text>包裹 {{ index + 1 }} · {{ group.subOrder.senderCity }}发货 · 运费 ¥{{ fen2yuan(group.subOrder.deliveryPrice) }}</text>
-            <button v-if="group.subOrder.logisticsNo" class="ss-reset-button copy-btn"
+            <button v-if="group.subOrder.logisticsNo && (isCompletedOrder || !group.items.length)" class="ss-reset-button copy-btn"
               @tap.stop="openOrderLogistics(state.orderInfo.id, group.subOrder.id)">查看物流</button>
           </view>
           <template v-if="isCompletedOrder">
@@ -107,6 +96,7 @@
               <view class="completed-product-main">
                 <text class="completed-product-title">{{ item.spuName }}</text>
                 <text class="completed-product-sku">{{ itemProperties(item) }}</text>
+                <text v-if="singlePresale" class="presale">{{ singlePresale }}</text>
               </view>
               <view class="completed-product-actions">
                 <button
@@ -133,20 +123,20 @@
               </view>
               <text class="completed-product-price"
                 >¥ {{ fen2yuan(item.price) }}
-                <text class="product-count">x {{ item.count }}</text></text
-              >
+                <text class="product-count">x {{ item.count }}</text>
+                <text class="completed-return">7天无理由退货</text>
+              </text>
             </view>
           </template>
           <template v-else>
             <view
-              v-if="merchantGroups.length > 1"
               class="merchant-heading"
               @tap="showFulfillment(group)"
             >
               <text class="cicon-home-o merchant-heading-icon" /><text>{{ group.name }}</text>
             </view>
             <view
-              v-for="item in group.items"
+              v-for="(item, itemIndex) in group.items"
               :key="item.id"
               class="order-product-card"
               @tap="onGoodsDetail(item.spuId)"
@@ -159,11 +149,25 @@
               <view class="order-product-main">
                 <text class="order-product-title">{{ item.spuName }}</text>
                 <text class="order-product-sku">{{ itemProperties(item) }}</text>
-                <text class="order-product-price"
-                  >¥ {{ fen2yuan(item.price) }}
-                  <text class="product-count">x {{ item.count }}</text></text
-                >
-                <view class="order-product-actions">
+                <view class="product-terms">
+                  <text v-if="singlePresale" class="presale">{{ singlePresale }}</text>
+                  <text v-if="!index && !itemIndex && secondsLeft != null" class="time-left">
+                    {{ paymentCountdownText(secondsLeft, true) }}
+                  </text>
+                </view>
+                <view class="order-product-price">
+                  <text>¥ {{ fen2yuan(item.price) }} <text class="product-count">x {{ item.count }}</text></text>
+                  <text class="return-label">7天无理由退货</text>
+                </view>
+              </view>
+              <view class="order-product-actions">
+                  <button
+                    v-if="hasTracking(group)"
+                    class="ss-reset-button action-button"
+                    @tap.stop="openOrderLogistics(state.orderInfo.id, group.subOrder?.id)"
+                  >
+                    查看物流
+                  </button>
                   <button
                     v-if="afterSaleAction(item)"
                     class="ss-reset-button action-button"
@@ -172,35 +176,20 @@
                     {{ afterSaleAction(item) }}
                   </button>
                   <button
-                    v-if="state.orderInfo.status === 10"
+                    v-if="state.orderInfo.type === 0 && [0, 10, 20].includes(state.orderInfo.status)"
                     class="ss-reset-button action-button"
                     @tap.stop="onBuyAgain(item)"
                   >
                     再来一单
                   </button>
-                </view>
               </view>
             </view>
           </template>
         </view>
-      </view>
-
-      <view v-if="!isCompletedOrder && merchantGroups.length <= 1" class="merchant-section">
-        <view v-for="group in merchantGroups" :key="group.key">
-          <view class="merchant-heading" @tap="showFulfillment(group)">
-            <text class="cicon-home-o merchant-heading-icon" /><text>{{ group.name }}</text>
-            <text v-if="group.subOrder" class="cicon-forward" />
-          </view>
+        <view v-if="state.orderInfo.items?.length > 1 && state.orderInfo.preSaleDays > 0" class="ss-p-x-20">
+          <text class="presale">预售 · 付款后{{ state.orderInfo.preSaleDays }}天内发货</text>
         </view>
       </view>
-
-      <view class="order-service-notice ss-p-x-20 ss-m-t-10">
-        <text>七天无理由退货</text>
-        <text v-if="state.orderInfo.preSaleDays > 0"
-          >预售·付款后{{ state.orderInfo.preSaleDays }}天内发货</text
-        >
-      </view>
-
       <!--  自提核销  -->
       <PickUpVerify
         v-show="state.orderInfo.deliveryType === 2"
@@ -208,35 +197,6 @@
         :systemStore="systemStore"
         ref="pickUpVerifyRef"
       ></PickUpVerify>
-
-      <!-- 订单信息 -->
-      <view v-if="!isCompletedOrder" class="notice-box">
-        <view class="notice-box__content">
-          <view v-if="state.orderInfo.no" class="notice-item--center">
-            <view class="ss-flex ss-flex-1">
-              <text class="title">订单编号：</text>
-              <text class="detail" user-select>{{ state.orderInfo.no }}</text>
-            </view>
-            <button class="ss-reset-button copy-btn" @tap="onCopy">复制</button>
-          </view>
-          <view class="notice-item">
-            <text class="title">下单时间：</text>
-            <text class="detail">
-              {{ sheep.$helper.timeFormat(state.orderInfo.createTime, 'yyyy-mm-dd hh:MM:ss') }}
-            </text>
-          </view>
-          <view class="notice-item" v-if="state.orderInfo.payTime">
-            <text class="title">支付时间：</text>
-            <text class="detail">
-              {{ sheep.$helper.timeFormat(state.orderInfo.payTime, 'yyyy-mm-dd hh:MM:ss') }}
-            </text>
-          </view>
-          <view class="notice-item">
-            <text class="title">支付方式：</text>
-            <text class="detail">{{ state.orderInfo.payChannelName || '-' }}</text>
-          </view>
-        </view>
-      </view>
 
       <!-- 价格信息 -->
       <view class="order-price-box">
@@ -274,7 +234,7 @@
           <text class="detail">-¥{{ fen2yuan(state.orderInfo.vipPrice) }}</text>
         </view>
         <view class="notice-item all-rpice-item ss-flex ss-m-t-20">
-          <text class="title">{{ state.orderInfo.payStatus ? '实付' : '需付款' }}</text>
+          <text class="title">{{ state.orderInfo.payStatus ? '实付金额' : '需付款' }}</text>
           <text class="detail paid-summary"
             >{{ state.orderInfo.productCount || state.orderInfo.items?.length || 0 }}件商品共
             <text class="all-price">¥ {{ fen2yuan(state.orderInfo.payPrice) }}</text></text
@@ -286,6 +246,35 @@
         >
           <text class="title">已退款</text>
           <text class="detail all-price">¥ {{ fen2yuan(state.orderInfo.refundPrice) }}</text>
+        </view>
+      </view>
+
+      <!-- 订单信息 -->
+      <view v-if="!isCompletedOrder" class="notice-box">
+        <view class="notice-box__content">
+          <view v-if="state.orderInfo.no" class="notice-item--center">
+            <view class="ss-flex ss-flex-1">
+              <text class="title">订单编号：</text>
+              <text class="detail" user-select>{{ state.orderInfo.no }}</text>
+            </view>
+            <button class="ss-reset-button copy-btn" @tap="onCopy">复制</button>
+          </view>
+          <view class="notice-item">
+            <text class="title">下单时间：</text>
+            <text class="detail">
+              {{ sheep.$helper.timeFormat(state.orderInfo.createTime, 'yyyy-mm-dd hh:MM:ss') }}
+            </text>
+          </view>
+          <view class="notice-item" v-if="state.orderInfo.payTime">
+            <text class="title">支付时间：</text>
+            <text class="detail">
+              {{ sheep.$helper.timeFormat(state.orderInfo.payTime, 'yyyy-mm-dd hh:MM:ss') }}
+            </text>
+          </view>
+          <view v-if="state.orderInfo.payStatus" class="notice-item">
+            <text class="title">支付方式：</text>
+            <text class="detail">{{ state.orderInfo.payChannelName || '-' }}</text>
+          </view>
         </view>
       </view>
 
@@ -357,7 +346,7 @@
           </button>
           <button
             class="ss-reset-button pay-btn ui-BG-Main-Gradient"
-            v-if="state.orderInfo.buttons?.includes('pay')"
+            v-if="state.orderInfo.buttons?.includes('pay') && secondsLeft !== 0"
             @tap="onPay(state.orderInfo.payOrderId)"
           >
             继续支付
@@ -375,7 +364,7 @@
           </button>
           <button
             class="ss-reset-button cancel-btn"
-            v-if="state.orderInfo.buttons?.includes('express')"
+            v-if="state.orderInfo.buttons?.includes('express') && (isCompletedOrder || !merchantGroups.some(hasTracking))"
             @tap="onExpress(state.orderInfo.id)"
           >
             查看物流
@@ -469,7 +458,8 @@
 </template>
 
 <script setup>
-  import { combinationStatusLabel } from '@/sheep/helper/orderStatus.mjs';
+  import { usePaymentClock } from './hooks/usePaymentClock';
+  import { canApplyAfterSale, combinationStatusLabel, paymentCountdownText, remainingPaymentSeconds } from '@/sheep/helper/orderStatus.mjs';
   import { orderFulfillmentGroups } from '@/sheep/helper/orderMerchant.mjs';
   import sheep from '@/sheep';
   import { onLoad, onShow } from '@dcloudio/uni-app';
@@ -498,6 +488,8 @@
     loadError: '',
   });
 
+  const now = usePaymentClock(() => [state.orderInfo]);
+  const secondsLeft = computed(() => remainingPaymentSeconds(state.orderInfo, now.value));
   const isCompletedOrder = computed(() => state.orderInfo.status === 30);
   const merchantGroups = computed(() => orderFulfillmentGroups(state.orderInfo));
   const allItemsCommented = computed(
@@ -514,9 +506,19 @@
   function afterSaleAction(item) {
     if (item.afterSaleStatus === 10) return '售后中';
     if (item.afterSaleStatus === 20) return '退款成功';
-    return [10, 20, 30].includes(state.orderInfo.status) && item.afterSaleStatus === 0
-      ? '申请售后'
-      : '';
+    return canApplyAfterSale(state.orderInfo, item) ? '申请售后' : '';
+  }
+
+  const singlePresale = computed(() => {
+    const order = state.orderInfo;
+    return order.items?.length === 1 && order.preSaleDays > 0
+      ? `预售 · 付款后${order.preSaleDays}天内发货` : '';
+  });
+
+  function hasTracking(group) {
+    const order = state.orderInfo;
+    const parcel = group.subOrder || order;
+    return order.deliveryType === 1 && order.status !== 0 && Boolean(parcel.logisticsNo);
   }
 
   function onBuyAgain(item) {
@@ -585,6 +587,8 @@
 
   // 去支付
   function onPay(payOrderId) {
+    now.value = Date.now();
+    if (secondsLeft.value === 0) return;
     sheep.$router.go('/pages/pay/index', {
       id: payOrderId,
     });
@@ -771,12 +775,34 @@
     border-radius: 10rpx;
   }
 
-  .order-service-notice {
+  .product-terms, .order-product-price {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 12rpx;
-    color: #888;
+    gap: 4rpx;
+    min-height: 30rpx;
+    margin-top: 10rpx;
+  }
+  .presale {
+    background: #fff1f1;
+    color: #dc0015;
+    font-size: 17rpx;
+    padding: 3rpx 8rpx;
+  }
+  .time-left {
+    margin-left: auto;
+    color: #d90000;
     font-size: 22rpx;
+  }
+  .return-label, .completed-return {
+    color: #ff9300;
+    margin-left: auto;
+    font-size: 23rpx;
+  }
+  .completed-return {
+    display: block;
+    margin-top: 42rpx;
+    text-align: right;
   }
 
   .order-remark-content {
@@ -825,22 +851,17 @@
     margin: -50rpx 18rpx 14rpx;
   }
   .detail-goods,
-  .merchant-section,
   .notice-box,
   .order-price-box,
   .contact-service-box {
     margin: 0 18rpx;
     background: white;
   }
-  .detail-goods,
-  .notice-box {
-    margin-bottom: 14rpx;
-  }
   .merchant-heading,
   .completed-section-title {
     display: flex;
     align-items: center;
-    min-height: 80rpx;
+    min-height: 76rpx;
     margin: 0 20rpx;
     border-bottom: 1rpx solid #f2f2f2;
     font-size: 28rpx;
@@ -856,7 +877,7 @@
     flex-wrap: wrap;
     align-content: flex-start;
     box-sizing: border-box;
-    padding: 38rpx 20rpx 28rpx;
+    padding: 0 20rpx 8rpx;
     min-height: 234rpx;
   }
   .order-product-image {
@@ -880,7 +901,7 @@
   .order-product-sku,
   .completed-product-sku {
     display: block;
-    margin-top: 18rpx;
+    margin-top: 0;
     color: #999;
     font-size: 23rpx;
     line-height: 34rpx;
@@ -889,10 +910,6 @@
   .completed-product-price {
     font-size: 23rpx;
     line-height: 34rpx;
-  }
-  .order-product-price {
-    display: block;
-    margin-top: 28rpx;
   }
   .product-count {
     color: #999;
@@ -905,8 +922,11 @@
     gap: 14rpx;
   }
   .order-product-actions {
-    margin-top: -30rpx;
-    margin-left: 148rpx;
+    width: 100%;
+    border-top: 1rpx solid #ddd;
+    margin-top: 24rpx;
+    padding-top: 26rpx;
+    &:empty { display: none; }
   }
   .action-button {
     min-width: 136rpx;
@@ -965,7 +985,9 @@
     font-size: 25rpx;
   }
   .all-price {
-    color: #a93d40;
+    color: #d60000;
+    font-size: 36rpx;
+    font-weight: 500;
   }
   .contact-service-box {
     display: flex;
@@ -985,6 +1007,10 @@
   }
   .completed-section-title {
     margin: 0 32rpx;
+    font-size: 30rpx;
+  }
+  .detail-goods .merchant-heading {
+    border-bottom: 0;
     font-size: 30rpx;
   }
   .completed .detail-goods,
@@ -1012,7 +1038,7 @@
   .completed-product-actions {
     order: 1;
     width: 100%;
-    margin-top: 56rpx;
+    margin-top: 52rpx;
   }
   .completed-product-actions .action-button {
     min-width: 150rpx;

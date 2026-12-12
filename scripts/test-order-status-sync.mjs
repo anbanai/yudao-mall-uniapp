@@ -22,6 +22,8 @@ assert.equal(orderStatus.remainingPaymentSeconds(unpaid, now + 3600999), 1);
 assert.equal(orderStatus.paymentCountdownText(1), '剩余支付时间 00:00:01');
 assert.equal(orderStatus.remainingPaymentSeconds(unpaid, unpaid.payExpireTime), 0);
 assert.equal(orderStatus.paymentCountdownText(0), '支付已超时');
+assert.equal(orderStatus.paymentCountdownText(1769, true), '剩余付款时间29:29');
+assert.equal(orderStatus.paymentCountdownText(3601, true), '剩余付款时间01:00:01');
 assert.equal(orderStatus.remainingPaymentSeconds({ ...unpaid, status: 10 }, now), null);
 for (const payExpireTime of [null, undefined, 0, 'invalid']) {
   assert.equal(orderStatus.remainingPaymentSeconds({ status: 0, payExpireTime }, now), null);

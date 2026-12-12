@@ -32,7 +32,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) {
   const scope = effectScope();
   const instance = scope.run(() => runInNewContext(setup +
-    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap })', {
+    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart })', {
     computed, reactive, ref, watch, defineProps: () => props, ...helpers, getPointOffers,
     isCurrentSession, sessionEpoch, createDeliveryAddressLoader,
     isEmpty: (value) => !value || !Object.keys(value).length,
@@ -49,7 +49,7 @@ async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) 
     showAuthModal() { authOpened = true; },
     sheep: { $store: () => user, $url: { cdn: (url) => url },
       $platform: { share: { getShareInfo: (info, poster) => ({ ...info, query: 'spm=test', forward: { path: 'pages/index/index?spm=test' }, poster }) } },
-      $router: { go: (path, { data }) => { assert.equal(path, '/pages/order/confirm'); orders.push(JSON.parse(data)); } },
+      $router: { requireFormalAuth: (fn) => fn(), go: (path, { data }) => { assert.equal(path, '/pages/order/confirm'); orders.push(JSON.parse(data)); } },
       $helper: { toast: (message) => messages.push(message) } },
   }));
   await tick();
@@ -148,5 +148,20 @@ const single = await mount({ campaign: { ...activity, stock: 0 },
 assert.equal(single.remainingStock.value, 0);
 await single.onBuyTap();
 assert.equal(orders.pop().items[0].skuId, 1);
+single.state.showSelectSku = true;
+let calls = 0;
+user.add = async (selection) => {
+  calls++;
+  assert.equal(selection.id, 1);
+  assert.equal(selection.goods_num, 2);
+  return false;
+};
+const selected = { id: 1, goods_num: 2 };
+await Promise.all([single.onAddCart(selected), single.onAddCart(selected)]);
+assert.equal(calls, 1);
+assert.equal(single.state.showSelectSku, true);
+user.add = async () => true;
+await single.onAddCart(selected);
+assert.equal(single.state.showSelectSku, false);
 single.unmount();
 console.log('point detail checks passed');

@@ -5,7 +5,7 @@
       <view class="value">
         <view>{{ order.receiverAreaName }}</view>
         <view
-          >· {{ order.receiverDetailAddress }} {{ order.receiverName }}
+          ><text v-if="!compact">· </text>{{ order.receiverDetailAddress }} {{ order.receiverName }}
           {{ order.receiverMobile }}</view
         >
       </view>
@@ -58,5 +58,10 @@
   }
   .compact .address-row {
     padding: 32rpx 0;
+    gap: 34rpx;
+  }
+  .compact .address-row .value {
+    flex: 1;
+    text-align: left;
   }
 </style>

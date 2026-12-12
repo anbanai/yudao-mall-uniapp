@@ -39,10 +39,11 @@ const context = {
 const page = new Function(
   ...Object.keys(context),
   `${script}
-  return { state, addressState, getOrderInfo, onSelectCoupon, onConfirm, submitOrder, pointView };`,
+  return { state, addressState, getOrderInfo, onSelectCoupon, onConfirm, submitOrder, pointView, usedCouponCount };`,
 )(...Object.values(context));
 
 const quote = {
+  type: 0,
   coupons: [
     { id: 1, match: true },
     { id: 2, match: false },
@@ -57,6 +58,7 @@ const quote = {
 page.state.orderPayload.items = quote.items;
 response = { code: 0, data: quote };
 await page.getOrderInfo();
+assert.equal(page.usedCouponCount.value, 1);
 assert.deepEqual(
   page.state.couponInfo.filter((c) => c.match).map((c) => c.id),
   [1, 4],
@@ -89,6 +91,7 @@ response = {
   data: { ...quote, effectiveCouponIds: [], price: { payPrice: 1000, couponPrice: 0 } },
 };
 await page.onSelectCoupon([]);
+assert.equal(page.usedCouponCount.value, 0);
 await page.submitOrder();
 assert.deepEqual(creates[2].couponIds, []);
 assert.equal(creates[2].couponId, undefined);
