@@ -1,98 +1,453 @@
 <!-- 订单详情 -->
 <template>
-  <s-layout title="订单详情" class="index-wrap" navbar="inner">
-    <view
-      class="state-box ss-flex-col ss-col-center ss-row-right"
-      :style="[
-        {
-          marginTop: '-' + Number(statusBarHeight + 88) + 'rpx',
-          paddingTop: Number(statusBarHeight + 88) + 'rpx',
-        },
-      ]"
-    >
-      <view class="ss-flex ss-m-t-32 ss-m-b-20">
-        <!-- 待支付 -->
-        <image
-          v-if="state.orderInfo.status === 0"
-          class="state-img"
-          :src="sheep.$url.static('/static/img/shop/order/no_pay.png')"
-        />
-        <!-- 待发货 -->
-        <image
-          v-if="state.orderInfo.status === 10"
-          class="state-img"
-          :src="sheep.$url.static('/static/img/shop/order/order_loading.png')"
-        />
-        <!-- 已完成 -->
-        <image
-          v-else-if="state.orderInfo.status === 30"
-          class="state-img"
-          :src="sheep.$url.static('/static/img/shop/order/order_success.png')"
-        />
-        <!-- 已关闭 -->
-        <image
-          v-else-if="state.orderInfo.status === 40"
-          class="state-img"
-          :src="sheep.$url.static('/static/img/shop/order/order_close.png')"
-        />
-        <!-- 已发货 -->
-        <image
-          v-else-if="state.orderInfo.status === 20"
-          class="state-img"
-          :src="sheep.$url.static('/static/img/shop/order/order_express.png')"
-        />
-        <view class="ss-font-30">{{ formatOrderStatus(state.orderInfo) }}</view>
-        <view v-if="combinationStatusLabel(state.orderInfo) && combinationStatusLabel(state.orderInfo) !== formatOrderStatus(state.orderInfo)">
-          {{ combinationStatusLabel(state.orderInfo) }}
+  <s-layout
+    title="订单详情"
+    class="index-wrap"
+    :navbar="isCompletedOrder ? 'normal' : 'inner'"
+    :class="{ completed: isCompletedOrder }"
+  >
+    <view v-if="!state.orderInfo.id" class="detail-loading">
+      <uni-load-more v-if="!state.loadError" status="loading" />
+      <text v-else>{{ state.loadError }}</text>
+    </view>
+    <template v-else>
+      <view
+        v-if="!isCompletedOrder"
+        class="state-box ss-flex-col ss-col-center ss-row-right"
+        :style="[
+          {
+            marginTop: -sheep.$platform.navbar + 'px',
+            paddingTop: sheep.$platform.navbar + 'px',
+          },
+        ]"
+      >
+        <view class="ss-flex ss-m-t-32 ss-m-b-20">
+          <!-- 待支付 -->
+          <image
+            v-if="state.orderInfo.status === 0"
+            class="state-img"
+            :src="sheep.$url.static('/static/img/shop/order/no_pay.png')"
+          />
+          <!-- 待发货 -->
+          <image
+            v-if="state.orderInfo.status === 10"
+            class="state-img"
+            :src="sheep.$url.static('/static/img/shop/order/order_loading.png')"
+          />
+          <!-- 已完成 -->
+          <image
+            v-else-if="state.orderInfo.status === 30"
+            class="state-img"
+            :src="sheep.$url.static('/static/img/shop/order/order_success.png')"
+          />
+          <!-- 已关闭 -->
+          <image
+            v-else-if="state.orderInfo.status === 40"
+            class="state-img"
+            :src="sheep.$url.static('/static/img/shop/order/order_close.png')"
+          />
+          <!-- 已发货 -->
+          <image
+            v-else-if="state.orderInfo.status === 20"
+            class="state-img"
+            :src="sheep.$url.static('/static/img/shop/order/order_express.png')"
+          />
+          <view class="ss-font-30">{{ formatOrderStatus(state.orderInfo) }}</view>
+          <view
+            v-if="
+              combinationStatusLabel(state.orderInfo) &&
+              combinationStatusLabel(state.orderInfo) !== formatOrderStatus(state.orderInfo)
+            "
+          >
+            {{ combinationStatusLabel(state.orderInfo) }}
+          </view>
+        </view>
+        <view class="ss-font-26 ss-m-x-20 state-description">
+          {{ formatOrderStatusDescription(state.orderInfo) }}
         </view>
       </view>
-      <view class="ss-font-26 ss-m-x-20 ss-m-b-70">
-        {{ formatOrderStatusDescription(state.orderInfo) }}
-      </view>
-    </view>
 
-    <!-- 收货地址 -->
-    <view class="order-address-box" v-if="state.orderInfo.receiverAreaId > 0">
-      <view class="ss-flex ss-col-center">
-        <text class="address-username">
-          {{ state.orderInfo.receiverName }}
-        </text>
-        <text class="address-phone">{{ state.orderInfo.receiverMobile }}</text>
+      <view
+        v-if="state.orderInfo.receiverAreaId > 0"
+        :class="isCompletedOrder ? 'completed-delivery-section' : 'order-address-box'"
+      >
+        <view v-if="isCompletedOrder" class="completed-section-title">快递信息</view>
+        <DeliverySummary :order="state.orderInfo" :compact="!isCompletedOrder" />
       </view>
-      <view class="address-detail">
-        {{ state.orderInfo.receiverAreaName }} {{ state.orderInfo.receiverDetailAddress }}
-      </view>
-    </view>
 
-    <view
-      class="detail-goods"
-      :style="[{ marginTop: state.orderInfo.receiverAreaId > 0 ? '0' : '-40rpx' }]"
-    >
-      <view v-if="state.orderInfo.subOrders?.length" class="merchant-orders ss-m-b-14">
-        <view
-          v-for="(subOrder, index) in state.orderInfo.subOrders"
-          :key="subOrder.id"
-          class="merchant-order-card"
-        >
-          <view class="ss-flex ss-row-between ss-p-x-20 ss-p-y-16">
-            <text class="ss-font-28">{{ orderMerchantName(subOrder.merchantName) }}</text>
-            <text class="ss-font-24">履约单号：{{ subOrder.no }}</text>
+      <view
+        class="detail-goods"
+        :style="[
+          { marginTop: isCompletedOrder || state.orderInfo.receiverAreaId > 0 ? '0' : '-40rpx' },
+        ]"
+      >
+        <view v-for="(group, index) in merchantGroups" :key="group.key">
+          <view v-if="state.orderInfo.deliveryType === 1 && group.subOrder?.senderCity" class="merchant-heading">
+            <text>包裹 {{ index + 1 }} · {{ group.subOrder.senderCity }}发货 · 运费 ¥{{ fen2yuan(group.subOrder.deliveryPrice) }}</text>
+            <button v-if="group.subOrder.logisticsNo" class="ss-reset-button copy-btn"
+              @tap.stop="openOrderLogistics(state.orderInfo.id, group.subOrder.id)">查看物流</button>
           </view>
-          <view v-if="state.orderInfo.deliveryType === 1 && subOrder.senderCity" class="ss-p-x-20 ss-p-b-16 ss-font-24">
-            <view>包裹 {{ index + 1 }} · {{ subOrder.senderCity }}发货 · 运费 ¥{{ fen2yuan(subOrder.deliveryPrice) }}</view>
-            <view v-for="item in subOrder.items" :key="item.id">{{ item.spuName }} × {{ item.count }}</view>
+          <template v-if="isCompletedOrder">
+            <view class="merchant-heading" @tap="showFulfillment(group)">
+              <text class="cicon-home-o merchant-heading-icon" />
+              <text>{{ group.name }}</text>
+              <text v-if="group.subOrder" class="cicon-forward" />
+            </view>
+            <view
+              v-for="item in group.items"
+              :key="item.id"
+              class="completed-product-card"
+              @tap="onGoodsDetail(item.spuId)"
+            >
+              <image
+                class="completed-product-image"
+                :src="sheep.$url.cdn(item.picUrl)"
+                mode="aspectFill"
+              />
+              <view class="completed-product-main">
+                <text class="completed-product-title">{{ item.spuName }}</text>
+                <text class="completed-product-sku">{{ itemProperties(item) }}</text>
+              </view>
+              <view class="completed-product-actions">
+                <button
+                  v-if="afterSaleAction(item)"
+                  class="ss-reset-button action-button"
+                  @tap.stop="onApplyAfterSale(item)"
+                >
+                  {{ afterSaleAction(item) }}
+                </button>
+                <button
+                  v-if="state.orderInfo.status === 30 && !item.commentStatus"
+                  class="ss-reset-button action-button"
+                  @tap.stop="onComment(state.orderInfo.id)"
+                >
+                  去评价
+                </button>
+                <button
+                  v-if="state.orderInfo.status === 30"
+                  class="ss-reset-button action-button"
+                  @tap.stop="onAddToCart(item)"
+                >
+                  加入购物车
+                </button>
+              </view>
+              <text class="completed-product-price"
+                >¥ {{ fen2yuan(item.price) }}
+                <text class="product-count">x {{ item.count }}</text></text
+              >
+            </view>
+          </template>
+          <template v-else>
+            <view
+              v-if="merchantGroups.length > 1"
+              class="merchant-heading"
+              @tap="showFulfillment(group)"
+            >
+              <text class="cicon-home-o merchant-heading-icon" /><text>{{ group.name }}</text>
+            </view>
+            <view
+              v-for="item in group.items"
+              :key="item.id"
+              class="order-product-card"
+              @tap="onGoodsDetail(item.spuId)"
+            >
+              <image
+                class="order-product-image"
+                :src="sheep.$url.cdn(item.picUrl)"
+                mode="aspectFill"
+              />
+              <view class="order-product-main">
+                <text class="order-product-title">{{ item.spuName }}</text>
+                <text class="order-product-sku">{{ itemProperties(item) }}</text>
+                <text class="order-product-price"
+                  >¥ {{ fen2yuan(item.price) }}
+                  <text class="product-count">x {{ item.count }}</text></text
+                >
+                <view class="order-product-actions">
+                  <button
+                    v-if="afterSaleAction(item)"
+                    class="ss-reset-button action-button"
+                    @tap.stop="onApplyAfterSale(item)"
+                  >
+                    {{ afterSaleAction(item) }}
+                  </button>
+                  <button
+                    v-if="state.orderInfo.status === 10"
+                    class="ss-reset-button action-button"
+                    @tap.stop="onBuyAgain(item)"
+                  >
+                    再来一单
+                  </button>
+                </view>
+              </view>
+            </view>
+          </template>
+        </view>
+      </view>
+
+      <view v-if="!isCompletedOrder && merchantGroups.length <= 1" class="merchant-section">
+        <view v-for="group in merchantGroups" :key="group.key">
+          <view class="merchant-heading" @tap="showFulfillment(group)">
+            <text class="cicon-home-o merchant-heading-icon" /><text>{{ group.name }}</text>
+            <text v-if="group.subOrder" class="cicon-forward" />
           </view>
-          <view class="ss-flex ss-row-between ss-p-x-20 ss-p-b-16 ss-font-24">
-            <text>状态：{{ formatOrderStatus(subOrder) }}</text>
-            <text>实付：￥{{ fen2yuan(subOrder.payPrice) }}</text>
+        </view>
+      </view>
+
+      <!--  自提核销  -->
+      <PickUpVerify
+        v-show="state.orderInfo.deliveryType === 2"
+        :order-info="state.orderInfo"
+        :systemStore="systemStore"
+        ref="pickUpVerifyRef"
+      ></PickUpVerify>
+
+      <!-- 订单信息 -->
+      <view v-if="!isCompletedOrder" class="notice-box">
+        <view class="notice-box__content">
+          <view v-if="state.orderInfo.no" class="notice-item--center">
+            <view class="ss-flex ss-flex-1">
+              <text class="title">订单编号：</text>
+              <text class="detail" user-select>{{ state.orderInfo.no }}</text>
+            </view>
+            <button class="ss-reset-button copy-btn" @tap="onCopy">复制</button>
           </view>
-          <view v-if="subOrder.buyerRemark" class="ss-p-x-20 ss-p-b-16 ss-font-24">给商家留言：{{ subOrder.buyerRemark }}</view>
-          <view
-            v-if="subOrder.logisticsNo"
-            class="ss-flex ss-col-center ss-row-between ss-p-x-20 ss-p-b-16 ss-font-24"
+          <view class="notice-item">
+            <text class="title">下单时间：</text>
+            <text class="detail">
+              {{ sheep.$helper.timeFormat(state.orderInfo.createTime, 'yyyy-mm-dd hh:MM:ss') }}
+            </text>
+          </view>
+          <view class="notice-item" v-if="state.orderInfo.payTime">
+            <text class="title">支付时间：</text>
+            <text class="detail">
+              {{ sheep.$helper.timeFormat(state.orderInfo.payTime, 'yyyy-mm-dd hh:MM:ss') }}
+            </text>
+          </view>
+          <view class="notice-item">
+            <text class="title">支付方式：</text>
+            <text class="detail">{{ state.orderInfo.payChannelName || '-' }}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 价格信息 -->
+      <view class="order-price-box">
+        <view class="notice-item ss-flex ss-row-between">
+          <text class="title">商品总额</text>
+          <view class="ss-flex">
+            <text class="detail">¥ {{ fen2yuan(state.orderInfo.totalPrice) }}</text>
+          </view>
+        </view>
+        <view class="notice-item ss-flex ss-row-between">
+          <text class="title">运费</text>
+          <text class="detail">¥ {{ fen2yuan(state.orderInfo.deliveryPrice) }}</text>
+        </view>
+        <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.couponPrice > 0">
+          <text class="title">优惠券金额</text>
+          <text class="detail">-¥{{ fen2yuan(state.orderInfo.couponPrice) }}</text>
+        </view>
+        <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.pointPrice > 0">
+          <text class="title">积分抵扣</text>
+          <text class="detail">-¥{{ fen2yuan(state.orderInfo.pointPrice) }}</text>
+        </view>
+        <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.givePoint > 0">
+          <text class="title">赠送积分</text>
+          <text class="detail">
+            {{ state.orderInfo.pointGiveTiming === 2 ? '收货后到账' : '支付后到账' }}
+            {{ state.orderInfo.givePoint }} 分
+          </text>
+        </view>
+        <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.discountPrice > 0">
+          <text class="title">商品优惠</text>
+          <text class="detail">−¥{{ fen2yuan(state.orderInfo.discountPrice) }}</text>
+        </view>
+        <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.vipPrice > 0">
+          <text class="title">会员优惠</text>
+          <text class="detail">-¥{{ fen2yuan(state.orderInfo.vipPrice) }}</text>
+        </view>
+        <view class="notice-item all-rpice-item ss-flex ss-m-t-20">
+          <text class="title">{{ state.orderInfo.payStatus ? '实付' : '需付款' }}</text>
+          <text class="detail paid-summary"
+            >{{ state.orderInfo.productCount || state.orderInfo.items?.length || 0 }}件商品共
+            <text class="all-price">¥ {{ fen2yuan(state.orderInfo.payPrice) }}</text></text
           >
+        </view>
+        <view
+          class="notice-item all-rpice-item ss-flex ss-m-t-20"
+          v-if="state.orderInfo.refundPrice > 0"
+        >
+          <text class="title">已退款</text>
+          <text class="detail all-price">¥ {{ fen2yuan(state.orderInfo.refundPrice) }}</text>
+        </view>
+      </view>
+
+      <view class="contact-service-box" @tap="onContactKefu">
+        <uni-icons class="contact-service-icon" type="chatbubble" size="30rpx" color="#333" />
+        <text>联系客服</text>
+      </view>
+
+      <view v-if="state.orderInfo.userRemark" class="order-remark-section">
+        <view class="completed-section-title">订单留言</view>
+        <view class="order-remark-content">{{ state.orderInfo.userRemark }}</view>
+      </view>
+
+      <view v-if="isCompletedOrder" class="completed-order-info-box">
+        <view class="completed-section-title">订单信息</view>
+        <view class="completed-order-info-row" @tap="snapshotOpen = true">
+          <text class="completed-info-label">交易快照：</text>
+          <text class="completed-info-value"
+            >发生交易争议时，可作为判断依据 <text class="cicon-forward"
+          /></text>
+        </view>
+        <view class="completed-order-info-row">
+          <text class="completed-info-label">订单编号：</text>
+          <view class="completed-info-value">
+            <text user-select>{{ state.orderInfo.no }}</text>
+            <button class="ss-reset-button inline-copy-button" @tap.stop="onCopy">
+              复制
+            </button>
+          </view>
+        </view>
+        <view class="completed-order-info-row">
+          <text class="completed-info-label">创建时间：</text>
+          <text class="completed-info-value">{{
+            formatOrderTime(state.orderInfo.createTime)
+          }}</text>
+        </view>
+        <view class="completed-order-info-row">
+          <text class="completed-info-label">付款时间：</text>
+          <text class="completed-info-value">{{ formatOrderTime(state.orderInfo.payTime) }}</text>
+        </view>
+        <view class="completed-order-info-row">
+          <text class="completed-info-label">发货时间：</text>
+          <text class="completed-info-value">{{
+            formatOrderTime(state.orderInfo.deliveryTime)
+          }}</text>
+        </view>
+        <view class="completed-order-info-row">
+          <text class="completed-info-label">完成时间：</text>
+          <text class="completed-info-value">{{
+            formatOrderTime(state.orderInfo.finishTime || state.orderInfo.receiveTime)
+          }}</text>
+        </view>
+      </view>
+
+      <!-- 底部按钮 -->
+      <su-fixed
+        bottom
+        placeholder
+        bg="bg-white"
+        v-if="isCompletedOrder || state.orderInfo.buttons?.length"
+      >
+        <view class="footer-box ss-flex ss-col-center ss-row-right">
+          <button
+            class="ss-reset-button cancel-btn"
+            v-if="state.orderInfo.buttons?.includes('cancel')"
+            @tap="onCancel(state.orderInfo.id)"
+          >
+            取消订单
+          </button>
+          <button
+            class="ss-reset-button pay-btn ui-BG-Main-Gradient"
+            v-if="state.orderInfo.buttons?.includes('pay')"
+            @tap="onPay(state.orderInfo.payOrderId)"
+          >
+            继续支付
+          </button>
+          <button
+            class="ss-reset-button cancel-btn"
+            v-if="state.orderInfo.buttons?.includes('combination')"
+            @tap="
+              sheep.$router.go('/pages/activity/groupon/detail', {
+                id: state.orderInfo.combinationRecordId,
+              })
+            "
+          >
+            拼团详情
+          </button>
+          <button
+            class="ss-reset-button cancel-btn"
+            v-if="state.orderInfo.buttons?.includes('express')"
+            @tap="onExpress(state.orderInfo.id)"
+          >
+            查看物流
+          </button>
+          <button
+            class="ss-reset-button cancel-btn"
+            v-if="state.orderInfo.buttons?.includes('confirm')"
+            @tap="onConfirm(state.orderInfo)"
+          >
+            确认收货
+          </button>
+          <button
+            class="ss-reset-button cancel-btn"
+            v-if="!isCompletedOrder && state.orderInfo.buttons?.includes('comment')"
+            @tap="onComment(state.orderInfo.id)"
+          >
+            评价
+          </button>
+          <button
+            v-if="state.orderInfo.buttons?.includes('delete')"
+            class="ss-reset-button cancel-btn"
+            @tap="onDelete(state.orderInfo.id)"
+          >
+            删除订单
+          </button>
+          <button
+            v-if="isCompletedOrder"
+            class="ss-reset-button cancel-btn"
+            :disabled="allItemsCommented"
+            @tap="onComment(state.orderInfo.id)"
+          >
+            {{ allItemsCommented ? '已晒单' : '我要晒单' }}
+          </button>
+        </view>
+      </su-fixed>
+      <su-popup
+        :show="snapshotOpen"
+        type="bottom"
+        round="16"
+        showClose
+        @close="snapshotOpen = false"
+      >
+        <view class="completed-section-title">交易快照</view>
+        <scroll-view scroll-y class="order-information-sheet">
+          <view v-for="item in state.orderInfo.items" :key="item.id" class="snapshot-item">
+            <view>{{ item.spuName }}</view
+            ><view>{{ itemProperties(item) }}</view>
+            <view>¥ {{ fen2yuan(item.price) }} × {{ item.count }}</view>
+          </view>
+        </scroll-view>
+      </su-popup>
+      <su-popup
+        :show="!!selectedFulfillment"
+        type="bottom"
+        round="16"
+        showClose
+        @close="selectedFulfillment = null"
+      >
+        <view class="completed-section-title">履约信息</view>
+        <view v-if="selectedFulfillment" class="snapshot-item">
+          <view>{{ selectedFulfillment.name }}</view>
+          <view>履约单号：{{ selectedFulfillment.subOrder.no }}</view>
+          <view
+            >状态：{{
+              formatOrderStatus(selectedFulfillment.subOrder, selectedFulfillment.items)
+            }}</view
+          >
+          <view>实付：¥ {{ fen2yuan(selectedFulfillment.subOrder.payPrice) }}</view>
+          <view v-if="selectedFulfillment.subOrder.buyerRemark"
+            >给商家留言：{{ selectedFulfillment.subOrder.buyerRemark }}</view
+          >
+          <view v-if="subOrder.logisticsNo" class="merchant-logistics-row">
             <text>物流单号：{{ subOrder.logisticsNo }}</text>
-            <button class="ss-reset-button copy-btn" @tap.stop="openOrderLogistics(state.orderInfo.id, subOrder.id)">查看物流</button>
+            <button
+              class="ss-reset-button copy-btn"
+              @tap.stop="openOrderLogistics(state.orderInfo.id, subOrder.id)"
+            >
+              查看物流
+            </button>
             <button
               class="ss-reset-button copy-btn"
               @tap.stop="sheep.$helper.copyText(subOrder.logisticsNo)"
@@ -101,216 +456,17 @@
             </button>
           </view>
         </view>
-      </view>
-      <!-- 订单信 -->
-      <view class="order-list" v-for="item in state.orderInfo.items" :key="item.id">
-        <view class="order-card">
-          <s-goods-item
-            @tap="onGoodsDetail(item.spuId)"
-            :img="item.picUrl"
-            :title="item.spuName"
-            :skuText="item.properties.map((property) => property.valueName).join(' ')"
-            :price="item.price"
-            :num="item.count"
-          >
-            <template #tool>
-              <view class="ss-flex">
-                <button
-                  class="ss-reset-button apply-btn"
-                  v-if="[10, 20, 30].includes(state.orderInfo.status) && item.afterSaleStatus === 0"
-                  @tap.stop="
-                    sheep.$router.go('/pages/order/aftersale/apply', {
-                      orderId: state.orderInfo.id,
-                      itemId: item.id,
-                    })
-                  "
-                >
-                  申请售后
-                </button>
-                <button
-                  class="ss-reset-button apply-btn"
-                  v-if="item.afterSaleStatus === 10"
-                  @tap.stop="
-                    sheep.$router.go('/pages/order/aftersale/detail', {
-                      id: item.afterSaleId,
-                    })
-                  "
-                >
-                  售后中
-                </button>
-                <button
-                  class="ss-reset-button apply-btn"
-                  v-if="item.afterSaleStatus === 20"
-                  @tap.stop="
-                    sheep.$router.go('/pages/order/aftersale/detail', {
-                      id: item.afterSaleId,
-                    })
-                  "
-                >
-                  退款成功
-                </button>
-              </view>
-            </template>
-            <template #priceSuffix>
-              <button class="ss-reset-button tag-btn" v-if="item.status_text">
-                {{ item.status_text }}
-              </button>
-            </template>
-          </s-goods-item>
-        </view>
-      </view>
-    </view>
-
-    <!--  自提核销  -->
-    <PickUpVerify
-      :order-info="state.orderInfo"
-      :systemStore="systemStore"
-      ref="pickUpVerifyRef"
-    ></PickUpVerify>
-
-    <view v-if="state.orderInfo.userRemark" class="order-remark-section">
-      <view class="order-remark-title">订单留言</view>
-      <view class="order-remark-content">{{ state.orderInfo.userRemark }}</view>
-    </view>
-
-    <!-- 订单信息 -->
-    <view class="notice-box">
-      <view class="notice-box__content">
-        <view v-if="state.orderInfo.no" class="notice-item--center">
-          <view class="ss-flex ss-flex-1">
-            <text class="title">订单编号：</text>
-            <text class="detail" user-select>{{ state.orderInfo.no }}</text>
-          </view>
-          <button class="ss-reset-button copy-btn" @tap="onCopy">复制</button>
-        </view>
-        <view class="notice-item">
-          <text class="title">下单时间：</text>
-          <text class="detail">
-            {{ sheep.$helper.timeFormat(state.orderInfo.createTime, 'yyyy-mm-dd hh:MM:ss') }}
-          </text>
-        </view>
-        <view class="notice-item" v-if="state.orderInfo.payTime">
-          <text class="title">支付时间：</text>
-          <text class="detail">
-            {{ sheep.$helper.timeFormat(state.orderInfo.payTime, 'yyyy-mm-dd hh:MM:ss') }}
-          </text>
-        </view>
-        <view class="notice-item">
-          <text class="title">支付方式：</text>
-          <text class="detail">{{ state.orderInfo.payChannelName || '-' }}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 价格信息 -->
-    <view class="order-price-box">
-      <view class="notice-item ss-flex ss-row-between">
-        <text class="title">商品总额</text>
-        <view class="ss-flex">
-          <text class="detail">￥{{ fen2yuan(state.orderInfo.totalPrice) }}</text>
-        </view>
-      </view>
-      <view class="notice-item ss-flex ss-row-between">
-        <text class="title">运费</text>
-        <text class="detail">￥{{ fen2yuan(state.orderInfo.deliveryPrice) }}</text>
-      </view>
-      <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.couponPrice > 0">
-        <text class="title">优惠劵金额</text>
-        <text class="detail">-¥{{ fen2yuan(state.orderInfo.couponPrice) }}</text>
-      </view>
-      <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.pointPrice > 0">
-        <text class="title">积分抵扣</text>
-        <text class="detail">-¥{{ fen2yuan(state.orderInfo.pointPrice) }}</text>
-      </view>
-      <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.givePoint > 0">
-        <text class="title">赠送积分</text>
-        <text class="detail">
-          {{ state.orderInfo.pointGiveTiming === 2 ? '收货后到账' : '支付后到账' }}
-          {{ state.orderInfo.givePoint }} 分
-        </text>
-      </view>
-      <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.discountPrice > 0">
-        <text class="title">活动优惠</text>
-        <text class="detail">¥{{ fen2yuan(state.orderInfo.discountPrice) }}</text>
-      </view>
-      <view class="notice-item ss-flex ss-row-between" v-if="state.orderInfo.vipPrice > 0">
-        <text class="title">会员优惠</text>
-        <text class="detail">-¥{{ fen2yuan(state.orderInfo.vipPrice) }}</text>
-      </view>
-      <view class="notice-item all-rpice-item ss-flex ss-m-t-20">
-        <text class="title">{{ state.orderInfo.payStatus ? '已付款' : '需付款' }}</text>
-        <text class="detail all-price">￥{{ fen2yuan(state.orderInfo.payPrice) }}</text>
-      </view>
-      <view
-        class="notice-item all-rpice-item ss-flex ss-m-t-20"
-        v-if="state.orderInfo.refundPrice > 0"
-      >
-        <text class="title">已退款</text>
-        <text class="detail all-price">￥{{ fen2yuan(state.orderInfo.refundPrice) }}</text>
-      </view>
-    </view>
-
-    <!-- 底部按钮 -->
-    <!-- TODO: 查看物流、等待成团、评价完后返回页面没刷新页面 -->
-    <su-fixed bottom placeholder bg="bg-white" v-if="state.orderInfo.buttons?.length">
-      <view class="footer-box ss-flex ss-col-center ss-row-right">
-        <button
-          class="ss-reset-button cancel-btn"
-          v-if="state.orderInfo.buttons?.includes('cancel')"
-          @tap="onCancel(state.orderInfo.id)"
-        >
-          取消订单
-        </button>
-        <button
-          class="ss-reset-button pay-btn ui-BG-Main-Gradient"
-          v-if="state.orderInfo.buttons?.includes('pay')"
-          @tap="onPay(state.orderInfo.payOrderId)"
-        >
-          继续支付
-        </button>
-        <button
-          class="ss-reset-button cancel-btn"
-          v-if="state.orderInfo.buttons?.includes('combination')"
-          @tap="
-            sheep.$router.go('/pages/activity/groupon/detail', {
-              id: state.orderInfo.combinationRecordId,
-            })
-          "
-        >
-          拼团详情
-        </button>
-        <button
-          class="ss-reset-button cancel-btn"
-          v-if="state.orderInfo.buttons?.includes('express')"
-          @tap="onExpress(state.orderInfo.id)"
-        >
-          查看物流
-        </button>
-        <button
-          class="ss-reset-button cancel-btn"
-          v-if="state.orderInfo.buttons?.includes('confirm')"
-          @tap="onConfirm(state.orderInfo)"
-        >
-          确认收货
-        </button>
-        <button
-          class="ss-reset-button cancel-btn"
-          v-if="state.orderInfo.buttons?.includes('comment')"
-          @tap="onComment(state.orderInfo.id)"
-        >
-          评价
-        </button>
-      </view>
-    </su-fixed>
+      </su-popup>
+    </template>
   </s-layout>
 </template>
 
 <script setup>
   import { combinationStatusLabel } from '@/sheep/helper/orderStatus.mjs';
-  import { orderMerchantName } from '@/sheep/helper/orderMerchant.mjs';
+  import { orderFulfillmentGroups } from '@/sheep/helper/orderMerchant.mjs';
   import sheep from '@/sheep';
   import { onLoad, onShow } from '@dcloudio/uni-app';
-  import { reactive, ref, watch } from 'vue';
+  import { computed, nextTick, reactive, ref } from 'vue';
   // #ifdef MP-WEIXIN
   import { startWechatReceipt } from '@/sheep/helper/wechatOrderReceipt.mjs';
   // #endif
@@ -323,15 +479,44 @@
   import OrderApi from '@/sheep/api/trade/order';
   import DeliveryApi from '@/sheep/api/trade/delivery';
   import PayOrderApi from '@/sheep/api/pay/order';
+  import DeliverySummary from './components/DeliverySummary.vue';
   import PickUpVerify from '@/pages/order/pickUpVerify.vue';
+  import { showKefuModal } from '@/sheep/hooks/useModal';
   import { openOrderLogistics } from './hooks/useOrderLogistics';
 
-  const statusBarHeight = sheep.$platform.device.statusBarHeight * 2;
   const headerBg = sheep.$url.css('/static/img/shop/order/order_bg.png');
 
   const state = reactive({
     orderInfo: {},
+    loadError: '',
   });
+
+  const isCompletedOrder = computed(() => state.orderInfo.status === 30);
+  const merchantGroups = computed(() => orderFulfillmentGroups(state.orderInfo));
+  const allItemsCommented = computed(
+    () => !state.orderInfo.items?.some((item) => !item.commentStatus),
+  );
+  const snapshotOpen = ref(false);
+  const selectedFulfillment = ref(null);
+  const subOrder = computed(() => selectedFulfillment.value?.subOrder || {});
+
+  function showFulfillment(group) {
+    if (group.subOrder) selectedFulfillment.value = group;
+  }
+
+  function afterSaleAction(item) {
+    if (item.afterSaleStatus === 10) return '售后中';
+    if (item.afterSaleStatus === 20) return '退款成功';
+    return [10, 20, 30].includes(state.orderInfo.status) && item.afterSaleStatus === 0
+      ? '申请售后'
+      : '';
+  }
+
+  function onBuyAgain(item) {
+    sheep.$router.go('/pages/order/confirm', {
+      data: JSON.stringify({ items: [{ skuId: item.skuId, count: item.count }] }),
+    });
+  }
 
   // ========== 门店自提（核销） ==========
   const systemStore = ref({}); // 门店信息
@@ -340,6 +525,56 @@
   const onCopy = () => {
     sheep.$helper.copyText(state.orderInfo.no, '请长按订单号选择复制');
   };
+
+  function itemProperties(item) {
+    const [first, ...rest] = (item.properties || []).map((property) => property.valueName);
+    return first ? [`【${first}】`, ...rest].join(' ') : '';
+  }
+
+  function formatOrderTime(value) {
+    return value ? sheep.$helper.timeFormat(value, 'yyyy-mm-dd hh:MM:ss') : '-';
+  }
+
+  function onApplyAfterSale(item) {
+    if (item.afterSaleStatus === 10 || item.afterSaleStatus === 20) {
+      sheep.$router.go('/pages/order/aftersale/detail', { id: item.afterSaleId });
+      return;
+    }
+    sheep.$router.go('/pages/order/aftersale/apply', {
+      orderId: state.orderInfo.id,
+      itemId: item.id,
+    });
+  }
+
+  async function onAddToCart(item) {
+    await sheep.$store('cart').add({
+      id: item.skuId,
+      goods_num: item.count || 1,
+    });
+  }
+
+  function onContactKefu() {
+    void showKefuModal({}, sheep.$router);
+  }
+
+  function onDelete(orderId) {
+    if (!state.orderInfo.buttons?.includes('delete')) {
+      sheep.$helper.toast('目前仅支持删除已取消的订单');
+      return;
+    }
+    uni.showModal({
+      title: '提示',
+      content: '确定要删除订单吗?',
+      success: async (result) => {
+        if (!result.confirm) return;
+        const { code } = await OrderApi.deleteOrder(orderId);
+        if (code === 0) {
+          await sheep.$store('user').refreshOrderCount();
+          sheep.$router.back();
+        }
+      },
+    });
+  }
 
   // 去支付
   function onPay(payOrderId) {
@@ -394,9 +629,11 @@
 
     if (order.wechatReceipt?.required) {
       // #ifdef MP-WEIXIN
-      if (startWechatReceipt(order, wx, refreshAfterReceipt, () => {
-        sheep.$helper.toast('无法打开微信收货组件，请从微信服务通知确认收货');
-      })) {
+      if (
+        startWechatReceipt(order, wx, refreshAfterReceipt, () => {
+          sheep.$helper.toast('无法打开微信收货组件，请从微信服务通知确认收货');
+        })
+      ) {
         return;
       }
       // #endif
@@ -430,41 +667,54 @@
     const request = ++orderDetailRequest;
     // 对详情数据进行适配
     let res;
-    if (state.comeinType === 'wechat') {
-      // TODO 芋艿：【微信物流】微信场景下
-      res = await OrderApi.getOrderDetail(id, {
-        merchant_trade_no: state.merchantTradeNo,
-      });
-    } else {
-      // 主动同步服务端可能异步更新的支付、发货状态
-      res = await OrderApi.getOrderDetail(id, true);
+    try {
+      if (state.comeinType === 'wechat') {
+        // TODO 芋艿：【微信物流】微信场景下
+        res = await OrderApi.getOrderDetail(id, {
+          merchant_trade_no: state.merchantTradeNo,
+        });
+      } else {
+        // 主动同步服务端可能异步更新的支付、发货状态
+        res = await OrderApi.getOrderDetail(id, true);
+      }
+    } catch {
+      if (request !== orderDetailRequest) return;
+      state.orderInfo = {};
+      state.loadError = '订单加载失败，请返回重试';
+      return;
     }
     if (request !== orderDetailRequest) {
       return;
     }
-    if (res.code === 0) {
+    if (res?.code === 0 && res.data?.id) {
+      state.loadError = '';
       state.orderInfo = res.data;
-      for (const subOrder of state.orderInfo.subOrders || []) {
-        subOrder.commentStatus = state.orderInfo.commentStatus;
-        subOrder.items = (state.orderInfo.items || []).filter((item) => item.subOrderId === subOrder.id);
-      }
       handleOrderButtons(state.orderInfo);
+      systemStore.value = {};
       // 配送方式：门店自提
       if (res.data.pickUpStoreId) {
-        const { data } = await DeliveryApi.getDeliveryPickUpStore(res.data.pickUpStoreId);
-        systemStore.value = data || {};
+        let store;
+        try {
+          store = await DeliveryApi.getDeliveryPickUpStore(res.data.pickUpStoreId);
+        } catch {
+          // 门店资料查询失败时仍展示订单和核销码。
+        }
+        if (request !== orderDetailRequest) return;
+        systemStore.value = store?.code === 0 ? store.data || {} : {};
       }
       if (state.orderInfo.deliveryType === 2 && state.orderInfo.payStatus) {
+        await nextTick();
+        if (request !== orderDetailRequest) return;
         pickUpVerifyRef.value && pickUpVerifyRef.value.markCode(res.data.pickUpVerifyCode);
       }
     } else {
-      sheep.$router.back();
+      state.orderInfo = {};
+      state.loadError = res?.code === 0 ? '订单不存在或已删除' : '订单加载失败，请返回重试';
     }
   }
 
   onShow(async () => {
-    // onShow 中获取订单列表,保证跳转后页面为最新状态
-    // 有几率在 onLoad 完成 state.orderInfo.id 赋值前进入 onShow
+    // 初次加载由 onLoad 负责，从售后或评价页返回时刷新详情。
     if (state.orderInfo.id) {
       await getOrderDetail(state.orderInfo.id);
       await sheep.$store('user').refreshOrderCount();
@@ -481,14 +731,28 @@
     // （小程序商品订单详情 path）配置参考：pages/order/detail?payOrderNo=${商品订单号} 。其中：${商品订单号} out_trade_no 为 payOrderNo
     if (!id && options.payOrderNo) {
       // 查询支付订单：根据 payOrderNo 取 merchantOrderId ，merchantOrderId 即 tradeOrderId
-      const payOrder = await PayOrderApi.getOrder(undefined, undefined, options.payOrderNo);
-      if (payOrder.code === 0) {
-        id = payOrder.data?.merchantOrderId;
+      let payOrder;
+      try {
+        payOrder = await PayOrderApi.getOrder(undefined, undefined, options.payOrderNo);
+      } catch {
+        state.loadError = '订单加载失败，请返回重试';
+        return;
+      }
+      if (payOrder?.code !== 0) {
+        state.loadError = '订单加载失败，请返回重试';
+        return;
+      }
+      id = payOrder.data?.merchantOrderId;
+      if (!id) {
+        state.loadError = '订单不存在或已删除';
+        return;
       }
     }
-    state.orderInfo.id = id;
-    // 完成 state.orderInfo.id 赋值后加载一次detail，但有几率与 onShow 重复可能导致 detail 会加载两次。
-    await getOrderDetail(state.orderInfo.id);
+    if (!id) {
+      state.loadError = '缺少订单编号';
+      return;
+    }
+    await getOrderDetail(id);
   });
 </script>
 
@@ -500,238 +764,300 @@
     border-radius: 10rpx;
   }
 
-  .order-remark-title {
-    margin-bottom: 12rpx;
-    color: #333;
-    font-size: 28rpx;
-    font-weight: 600;
-  }
-
   .order-remark-content {
     color: #666;
     line-height: 1.6;
     word-break: break-word;
   }
 
-  .score-img {
-    width: 36rpx;
-    height: 36rpx;
-    margin: 0 4rpx;
+  .detail-loading {
+    text-align: center;
+    padding: 100rpx 20rpx;
+    color: #777;
   }
-
-  .apply-btn {
-    width: 140rpx;
-    height: 50rpx;
-    border-radius: 25rpx;
-    font-size: 24rpx;
-    border: 2rpx solid #dcdcdc;
-    line-height: normal;
-    margin-left: 16rpx;
+  .order-information-sheet {
+    max-height: 65vh;
   }
-
+  .snapshot-item {
+    padding: 24rpx 32rpx;
+    font-size: 28rpx;
+    line-height: 1.6;
+  }
+  .index-wrap {
+    color: #222;
+    font-family: 'Helvetica Neue', 'PingFang SC', sans-serif;
+    :deep(.page-body) {
+      background-color: #f7f9fa;
+    }
+  }
   .state-box {
-    color: rgba(#fff, 0.9);
-    width: 100%;
-    background: v-bind(headerBg) no-repeat,
-      linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-    background-size: 750rpx 100%;
     box-sizing: border-box;
-
+    width: 100%;
+    color: rgba(#fff, 0.94);
+    background: v-bind(headerBg) no-repeat center / 100% 100%,
+      linear-gradient(90deg, #b92d33, #d56874);
+    .state-description {
+      margin-bottom: 64rpx;
+    }
     .state-img {
       width: 60rpx;
       height: 60rpx;
       margin-right: 20rpx;
     }
   }
-
   .order-address-box {
-    background-color: #fff;
-    border-radius: 10rpx;
-    margin: -50rpx 20rpx 16rpx 20rpx;
-    padding: 44rpx 34rpx 42rpx 20rpx;
-    font-size: 30rpx;
-    box-sizing: border-box;
-    font-weight: 500;
-    color: rgba(51, 51, 51, 1);
-
-    .address-username {
-      margin-right: 20rpx;
-    }
-
-    .address-detail {
-      font-size: 26rpx;
-      font-weight: 500;
-      color: rgba(153, 153, 153, 1);
-      margin-top: 20rpx;
-    }
+    position: relative;
+    margin: -50rpx 18rpx 14rpx;
   }
-
-  .detail-goods {
-    border-radius: 10rpx;
-    margin: 0 20rpx 20rpx 20rpx;
-
-    .order-list {
-      margin-bottom: 20rpx;
-      background-color: #fff;
-
-      .order-card {
-        padding: 20rpx 0;
-
-        .order-sku {
-          font-size: 24rpx;
-
-          font-weight: 400;
-          color: rgba(153, 153, 153, 1);
-          width: 450rpx;
-          margin-bottom: 20rpx;
-
-          .order-num {
-            margin-right: 10rpx;
-          }
-        }
-
-        .tag-btn {
-          margin-left: 16rpx;
-          font-size: 24rpx;
-          height: 36rpx;
-          color: var(--ui-BG-Main);
-          border: 2rpx solid var(--ui-BG-Main);
-          border-radius: 14rpx;
-          padding: 0 4rpx;
-        }
-      }
-    }
+  .detail-goods,
+  .merchant-section,
+  .notice-box,
+  .order-price-box,
+  .contact-service-box {
+    margin: 0 18rpx;
+    background: white;
   }
-
-  // 订单信息。
+  .detail-goods,
   .notice-box {
-    background: #fff;
-    border-radius: 10rpx;
-    margin: 0 20rpx 20rpx 20rpx;
-
-    .notice-box__head {
-      font-size: 30rpx;
-
-      font-weight: 500;
-      color: rgba(51, 51, 51, 1);
-      line-height: 80rpx;
-      border-bottom: 1rpx solid #dfdfdf;
-      padding: 0 25rpx;
-    }
-
-    .notice-box__content {
-      padding: 20rpx;
-
-      .self-pickup-box {
-        width: 100%;
-
-        .self-pickup--img {
-          width: 200rpx;
-          height: 200rpx;
-          margin: 40rpx 0;
-        }
-      }
-    }
-
-    .notice-item,
-    .notice-item--center {
-      display: flex;
-      align-items: center;
-      line-height: normal;
-      margin-bottom: 24rpx;
-
-      .title {
-        font-size: 28rpx;
-        color: #999;
-      }
-
-      .detail {
-        font-size: 28rpx;
-        color: #333;
-        flex: 1;
-      }
-    }
+    margin-bottom: 14rpx;
   }
-
-  .copy-btn {
-    width: 100rpx;
-    line-height: 50rpx;
-    border-radius: 25rpx;
-    padding: 0;
-    background: rgba(238, 238, 238, 1);
-    font-size: 22rpx;
-    font-weight: 400;
-    color: rgba(51, 51, 51, 1);
+  .merchant-heading,
+  .completed-section-title {
+    display: flex;
+    align-items: center;
+    min-height: 80rpx;
+    margin: 0 20rpx;
+    border-bottom: 1rpx solid #f2f2f2;
+    font-size: 28rpx;
+    font-weight: 600;
   }
-
-  // 订单价格信息
-  .order-price-box {
-    background-color: #fff;
-    border-radius: 10rpx;
-    padding: 20rpx;
-    margin: 0 20rpx 20rpx 20rpx;
-
-    .notice-item {
-      line-height: 70rpx;
-
-      .title {
-        font-size: 28rpx;
-        color: #999;
-      }
-
-      .detail {
-        font-size: 28rpx;
-        color: #333;
-        font-family: OPPOSANS;
-      }
-    }
-
-    .all-rpice-item {
-      justify-content: flex-end;
-      align-items: center;
-
-      .title {
-        font-size: 26rpx;
-        font-weight: 500;
-        color: #333333;
-        line-height: normal;
-      }
-
-      .all-price {
-        font-size: 26rpx;
-        font-family: OPPOSANS;
-        line-height: normal;
-        color: $red;
-      }
-    }
+  .merchant-heading-icon {
+    margin-right: 6rpx;
   }
-
-  // 底部
-  .footer-box {
-    height: 100rpx;
-    width: 100%;
+  .order-product-card,
+  .completed-product-card {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
     box-sizing: border-box;
-    border-radius: 10rpx;
-    padding-right: 20rpx;
-
-    .cancel-btn {
-      width: 160rpx;
-      height: 60rpx;
-      background: #eeeeee;
-      border-radius: 30rpx;
-      margin-right: 20rpx;
-      font-size: 26rpx;
-      font-weight: 400;
-      color: #333333;
-    }
-
-    .pay-btn {
-      width: 160rpx;
-      height: 60rpx;
-      font-size: 26rpx;
-      border-radius: 30rpx;
-      font-weight: 500;
-      color: #fff;
-    }
+    padding: 38rpx 20rpx 28rpx;
+    min-height: 234rpx;
+  }
+  .order-product-image {
+    width: 164rpx;
+    height: 164rpx;
+    margin-right: 22rpx;
+    border-radius: 8rpx;
+  }
+  .order-product-main,
+  .completed-product-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .order-product-title,
+  .completed-product-title {
+    display: block;
+    font-size: 28rpx;
+    font-weight: 500;
+    line-height: 38rpx;
+  }
+  .order-product-sku,
+  .completed-product-sku {
+    display: block;
+    margin-top: 18rpx;
+    color: #999;
+    font-size: 23rpx;
+    line-height: 34rpx;
+  }
+  .order-product-price,
+  .completed-product-price {
+    font-size: 23rpx;
+    line-height: 34rpx;
+  }
+  .order-product-price {
+    display: block;
+    margin-top: 28rpx;
+  }
+  .product-count {
+    color: #999;
+  }
+  .completed-product-actions,
+  .order-product-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 14rpx;
+  }
+  .order-product-actions {
+    margin-top: -30rpx;
+    margin-left: 148rpx;
+  }
+  .action-button {
+    min-width: 136rpx;
+    height: 50rpx;
+    box-sizing: border-box;
+    padding: 0 16rpx;
+    border: 1rpx solid #ddd;
+    border-radius: 28rpx;
+    font-size: 23rpx;
+    line-height: 48rpx;
+  }
+  .merchant-logistics-row,
+  .notice-item--center,
+  .notice-item {
+    display: flex;
+    align-items: center;
+  }
+  .merchant-logistics-row {
+    justify-content: space-between;
+    padding: 10rpx 20rpx;
+    font-size: 25rpx;
+  }
+  .notice-box__content {
+    padding: 12rpx 20rpx 22rpx;
+  }
+  .notice-box .notice-item--center,
+  .notice-box .notice-item {
+    min-height: 62rpx;
+    font-size: 27rpx;
+  }
+  .notice-item--center .ss-flex-1 {
+    flex: initial;
+  }
+  .notice-box .title,
+  .order-price-box .title {
+    color: #999;
+  }
+  .copy-btn {
+    background: #eee;
+    border-radius: 30rpx;
+    margin-left: 12rpx;
+    min-width: 96rpx;
+    line-height: 50rpx;
+    font-size: 22rpx;
+  }
+  .order-price-box {
+    padding: 6rpx 26rpx 0 20rpx;
+  }
+  .order-price-box .notice-item {
+    justify-content: space-between;
+    min-height: 70rpx;
+    font-size: 26rpx;
+    margin: 0;
+  }
+  .paid-summary {
+    font-size: 25rpx;
+  }
+  .all-price {
+    color: #a93d40;
+  }
+  .contact-service-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 84rpx;
+    border-top: 1rpx solid #f5f5f5;
+    font-size: 28rpx;
+  }
+  .contact-service-icon {
+    margin-right: 8rpx;
+  }
+  .completed-delivery-section,
+  .completed-order-info-box {
+    margin-bottom: 14rpx;
+    background: white;
+  }
+  .completed-section-title {
+    margin: 0 32rpx;
+    font-size: 30rpx;
+  }
+  .completed .detail-goods,
+  .completed .order-price-box,
+  .completed .contact-service-box {
+    margin: 0;
+  }
+  .completed .merchant-heading {
+    min-height: 86rpx;
+    margin: 0 32rpx;
+    font-size: 30rpx;
+  }
+  .completed-product-card {
+    padding: 16rpx 32rpx;
+    min-height: 262rpx;
+  }
+  .completed-product-image {
+    width: 106rpx;
+    height: 106rpx;
+    margin-right: 12rpx;
+  }
+  .completed-product-main {
+    padding-right: 8rpx;
+  }
+  .completed-product-actions {
+    order: 1;
+    width: 100%;
+    margin-top: 56rpx;
+  }
+  .completed-product-actions .action-button {
+    min-width: 150rpx;
+    height: 56rpx;
+    line-height: 54rpx;
+    border-color: #eee;
+  }
+  .completed .order-price-box {
+    padding: 0 44rpx 0 36rpx;
+  }
+  .completed-order-info-box {
+    margin: 0;
+    padding-bottom: 12rpx;
+  }
+  .completed-order-info-box .completed-section-title {
+    min-height: 88rpx;
+  }
+  .completed-order-info-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12rpx;
+    min-height: 84rpx;
+    padding: 0 32rpx;
+    font-size: 32rpx;
+  }
+  .completed-info-label {
+    flex-shrink: 0;
+    color: #999;
+  }
+  .completed-info-value {
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .cicon-forward {
+    color: #999;
+    font-size: 24rpx;
+  }
+  .inline-copy-button {
+    display: inline-block;
+    color: #b23b40;
+    font-size: inherit;
+    line-height: inherit;
+    vertical-align: baseline;
+  }
+  .footer-box {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16rpx;
+    padding: 16rpx 20rpx;
+    background: #fff;
+    border-top: 1rpx solid #eee;
+  }
+  .cancel-btn,
+  .pay-btn {
+    border: 1rpx solid #e8e8e8;
+    border-radius: 48rpx;
+    padding: 0 30rpx;
+    line-height: 80rpx;
+    font-size: 30rpx;
   }
 </style>

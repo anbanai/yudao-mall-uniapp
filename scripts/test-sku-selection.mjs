@@ -73,12 +73,6 @@ assert.match(
   /<detail-cell :label="label" :value="value" \/>/,
   'the detail SKU row should use its configured 规格 label',
 );
-assert.match(
-  detailSkuSource,
-  /if \(!props\.sku\?\.id\) \{\s*return '选择';[\s\S]*?if \(!props\.sku\.properties\?\.length\) \{\s*return '选择';/,
-  'unselected details should prompt the user to 选择 a specification',
-);
-
 // Exercise the normal buy button with the same default property the product API returns.
 const page = await readFile(new URL('../pages/goods/components/product-detail.vue', import.meta.url), 'utf8');
 assert.match(page, /class="ss-reset-button buy-btn ui-Shadow-Main"\s+@tap="onBuyTap"/);
@@ -107,6 +101,21 @@ assert.equal(purchases.length, 1);
 
 const { computed, reactive, watch } = await import('vue');
 const { parse } = await import('@vue/compiler-sfc');
+const detailSetup = parse(detailSkuSource).descriptor.scriptSetup.content.replace(
+  /^\s*import[^;]+;/gm, '',
+);
+const detailHint = new Function('defineProps', 'computed', detailSetup + '\nreturn value.value;');
+function readDetailHint(sku, placeholder) {
+  return detailHint(
+    (props) => ({ sku, placeholder: placeholder ?? props.placeholder.default }),
+    computed,
+  );
+}
+assert.equal(readDetailHint(undefined), '选择');
+assert.equal(readDetailHint({ id: 1, properties: [] }), '选择');
+assert.equal(readDetailHint(undefined, '产品规格'), '产品规格');
+assert.equal(readDetailHint({ id: 1, properties: [] }, '产品规格'), '产品规格');
+assert.equal(readDetailHint({ id: 1, properties: [{ propertyName: '重量', valueName: '50g' }] }).trim(), '重量:50g');
 const convertStart = goodsSource.indexOf('export function convertProductPropertyList');
 const convertEnd = goodsSource.indexOf('\n}', convertStart) + 2;
 const convertProductPropertyList = new Function(

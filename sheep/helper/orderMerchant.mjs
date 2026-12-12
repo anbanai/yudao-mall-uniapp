@@ -16,6 +16,30 @@ export function groupOrderItems(items = []) {
   return [...groups.values()];
 }
 
+// Keep fulfillment numbers, remarks and tracking attached to their own items.
+// Older orders can have items without a fulfillment record.
+export function orderFulfillmentGroups(order) {
+  const groups = (order.subOrders || []).map((subOrder) => ({
+    key: 'sub-' + subOrder.id,
+    name: orderMerchantName(subOrder.merchantName),
+    subOrder,
+    items: [],
+  }));
+  const byId = new Map(groups.map((group) => [String(group.subOrder.id), group]));
+  const unassigned = [];
+  for (const item of order.items || []) {
+    const group = byId.get(String(item.subOrderId));
+    if (group) group.items.push(item);
+    else unassigned.push(item);
+  }
+  return groups.concat(
+    groupOrderItems(unassigned).map((group) => ({
+      ...group,
+      key: 'merchant-' + group.key,
+    })),
+  );
+}
+
 export function groupShippingOrigins(items) {
   const parcels = new Map();
   for (const item of items) {
