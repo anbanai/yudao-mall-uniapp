@@ -28,7 +28,7 @@
             <button
               v-if="shipment.logisticsNo"
               class="ss-reset-button log-copy-button"
-              @tap="sheep.$helper.copyText(shipment.logisticsNo)"
+              @tap="sheep.$helper.copyText(shipment.logisticsNo, '请长按物流单号选择复制')"
             >
               复制
             </button>

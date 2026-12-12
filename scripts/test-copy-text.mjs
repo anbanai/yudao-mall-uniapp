@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 
 const helperSource = await readFile(new URL('../sheep/helper/index.js', import.meta.url), 'utf8');
 const detailSource = await readFile(new URL('../pages/order/detail.vue', import.meta.url), 'utf8');
+const expressLogSource = await readFile(new URL('../pages/order/express/log.vue', import.meta.url), 'utf8');
 const listSource = await readFile(new URL('../pages/order/list.vue', import.meta.url), 'utf8');
-const copyTextStart = helperSource.indexOf('export function copyText');
+const copyTextStart = helperSource.indexOf('function copyTextFallback');
 const copyTextEnd = helperSource.indexOf('\n\nexport default', copyTextStart);
 const copyTextSource = helperSource
   .slice(copyTextStart, copyTextEnd)
@@ -129,11 +130,57 @@ assert.deepEqual(errorLogs, [
 ]);
 assert.equal(toastCalls.at(-1), '请长按订单号选择复制');
 
+const fallbackClipboardCalls = [];
+const fallbackCopyText = new Function(
+  'uni',
+  'toast',
+  'document',
+  'console',
+  `${copyTextSource}\nreturn copyText;`,
+)(
+  {
+    setClipboardData(options) {
+      fallbackClipboardCalls.push(options);
+      options.fail({ errMsg: 'setClipboardData:fail unavailable' });
+    },
+  },
+  (message) => toastCalls.push(message),
+  {
+    createElement() {
+      return {
+        style: {},
+        select() {},
+        value: '',
+      };
+    },
+    body: {
+      appendChild() {},
+      removeChild() {},
+    },
+    execCommand(command) {
+      assert.equal(command, 'copy');
+      return true;
+    },
+  },
+  console,
+);
+
+fallbackCopyText('fallback-order-no', '请长按订单号选择复制');
+assert.equal(fallbackClipboardCalls.length, 1);
+assert.equal(toastCalls.at(-1), '复制成功!');
+
 assert.match(listSource, /<text user-select>.*order\.no/);
 assert.match(detailSource, /user-select>\{\{ state\.orderInfo\.no \}\}/);
 assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyText\(order\.no, '请长按订单号选择复制'\)"/);
 assert.match(detailSource, /copyText\(state\.orderInfo\.no, '请长按订单号选择复制'\)/);
-assert.match(detailSource, /<button\b[^>]*@tap\.stop="sheep\.\$helper\.copyText\(subOrder\.logisticsNo\)"[^>]*>\s*复制\s*<\/button>/);
+assert.match(
+  detailSource,
+  /<button\b[^>]*@tap\.stop="sheep\.\$helper\.copyText\(subOrder\.logisticsNo, '请长按物流单号选择复制'\)"[^>]*>\s*复制\s*<\/button>/,
+);
+assert.match(
+  expressLogSource,
+  /@tap="sheep\.\$helper\.copyText\(shipment\.logisticsNo, '请长按物流单号选择复制'\)"/,
+);
 assert.doesNotMatch(detailSource, /orderId:\s*0/);
 assert.doesNotMatch(helperSource, /export function getOrderNo/);
 

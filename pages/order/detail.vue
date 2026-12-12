@@ -450,7 +450,7 @@
             </button>
             <button
               class="ss-reset-button copy-btn"
-              @tap.stop="sheep.$helper.copyText(subOrder.logisticsNo)"
+              @tap.stop="sheep.$helper.copyText(subOrder.logisticsNo, '请长按物流单号选择复制')"
             >
               复制
             </button>

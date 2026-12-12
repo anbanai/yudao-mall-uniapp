@@ -646,6 +646,33 @@ export function getRootUrl() {
 /**
  * copyText 多端复制文本
  */
+function copyTextFallback(text) {
+  if (
+    typeof document === 'undefined' ||
+    typeof document.createElement !== 'function' ||
+    !document.body ||
+    typeof document.execCommand !== 'function'
+  ) {
+    return false;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch (err) {
+    console.error('[copyText] fallback copy failed:', err);
+  }
+  document.body.removeChild(textarea);
+  return copied;
+}
+
 export function copyText(text, failureMessage) {
   const clipboardText = text == null ? '' : String(text);
   if (!clipboardText) {
@@ -661,6 +688,10 @@ export function copyText(text, failureMessage) {
     },
     fail: function (err) {
       console.error('[copyText] setClipboardData fail:', err);
+      if (copyTextFallback(clipboardText)) {
+        toast('复制成功!');
+        return;
+      }
       toast(failureMessage || `复制失败: ${err?.errMsg || '未知错误'}`);
     },
   });
