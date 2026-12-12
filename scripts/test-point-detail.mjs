@@ -29,18 +29,18 @@ let authOpened = false;
 const orders = [];
 const messages = [];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-async function mount({ campaign = activity, spu = product } = {}) {
+async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) {
   const scope = effectScope();
   const instance = scope.run(() => runInNewContext(setup +
-    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap })', {
+    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap })', {
     computed, reactive, ref, watch, defineProps: () => props, ...helpers, getPointOffers,
     isCurrentSession, sessionEpoch, createDeliveryAddressLoader,
     isEmpty: (value) => !value || !Object.keys(value).length,
     fen2yuanSimple: (price) => String(price / 100), fen2yuan: (price) => (price / 100).toFixed(2),
     formatGoodsSwiper: (urls) => urls,
     SharePageEnum: { POINT: { value: 'point' }, GOODS: { value: 'goods' } },
-    PointApi: { getPointActivity: async () => ({ data: campaign }) },
-    SpuApi: { getSpuDetail: async (id) => { assert.equal(id, 34); return { code: 0, data: structuredClone(spu) }; } },
+    PointApi: { getPointActivity: async () => ({ code: 0, data: campaign }) },
+    SpuApi: { getSpuDetail: getSpuDetail ?? (async (id) => { assert.equal(id, 34); return { code: 0, data: structuredClone(spu) }; }) },
     OrderApi: { getSettlementProduct: async () => ({ data: [], code: 0 }) },
     ActivityApi: { getActivityListBySpuId: async () => ({ data: [], code: 0 }) },
     CouponApi: { getCouponTemplateList: async () => ({ data: [], code: 0 }) },
@@ -62,6 +62,30 @@ for (const fixture of [{ campaign: null }, { campaign: { ...activity, products: 
   assert.equal(Object.keys(page.shareInfo.value).length, 0);
   page.unmount();
 }
+props.pointMode = false;
+for (const [error, expectedMessage, retryable] of [
+  [new Error('request:fail timeout'), '商品详情加载失败，请重试', true],
+  [{ response: { code: 500 } }, '商品详情加载失败，请重试', true],
+  [{ response: { code: 1008005000 } }, '商品不存在或已下架', false],
+  [{ response: { code: 1008005003 } }, '商品不存在或已下架', false],
+]) {
+  let attempts = 0;
+  const failed = await mount({ getSpuDetail: async () => {
+    if (++attempts === 1) throw error;
+    return { code: 0, data: structuredClone(product) };
+  } });
+  assert.equal(failed.state.loadError, expectedMessage);
+  assert.equal(failed.state.canRetry, retryable);
+  assert.equal(failed.state.goodsInfo, null);
+  if (retryable) {
+    await failed.loadDetail();
+    await tick();
+    assert.equal(failed.state.goodsInfo.id, product.id);
+    assert.equal(failed.state.skeletonLoading, false);
+  }
+  failed.unmount();
+}
+props.pointMode = true;
 const page = await mount();
 assert.equal(page.goodsSwiper.value[0], 'tea.jpg');
 assert.equal(page.shareInfo.value.params.page, 'point');

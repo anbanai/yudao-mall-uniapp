@@ -10,10 +10,11 @@
       <s-empty
         v-else-if="state.goodsInfo === null"
         :text="state.loadError"
-        icon="/static/soldout-empty.png"
+        :icon="state.canRetry ? '/static/internet-empty.png' : '/static/soldout-empty.png'"
         showAction
-        actionText="再逛逛"
-        actionUrl="/pages/goods/list"
+        :actionText="state.canRetry ? '重新加载' : '再逛逛'"
+        :actionUrl="state.canRetry ? '' : '/pages/goods/list'"
+        @clickAction="state.canRetry && loadDetail()"
       />
       <block v-else>
         <view class="detail-swiper-selector">
@@ -291,7 +292,8 @@
   const isLogin = computed(() => sheep.$store('user').isLogin);
   let state = reactive({
     goodsId: 0,
-    loadError: '商品不存在或已下架',
+    loadError: '',
+    canRetry: false,
     skeletonLoading: true, // SPU 加载中
     goodsInfo: {}, // SPU 信息
     showSelectSku: false, // 是否展示 SKU 选择弹窗
@@ -610,49 +612,61 @@
     watch([isLogin, sessionEpoch, () => props.refreshKey], loadPointBalance, { immediate: true });
   }
 
+  function showDetailError(message, canRetry = false) {
+    state.loadError = message;
+    state.canRetry = canRetry;
+    state.goodsInfo = null;
+    state.skeletonLoading = false;
+  }
+
   async function loadDetail() {
     if (!props.detailId) {
-      state.goodsInfo = null;
-      state.skeletonLoading = false;
+      showDetailError('商品链接缺少编号');
       return;
     }
+    state.canRetry = false;
+    state.skeletonLoading = true;
     if (props.pointMode) {
       try {
-        const { data } = await PointApi.getPointActivity(props.detailId);
-        if (!data?.spuId || !Array.isArray(data.products) || !data.products.length) {
-          state.loadError = '活动不存在或已结束';
-        } else {
-          activity.value = data;
+        const { code, data } = await PointApi.getPointActivity(props.detailId);
+        if (code !== 0) {
+          showDetailError('活动信息暂不可用', true);
+          return;
         }
+        if (!data?.spuId || !Array.isArray(data.products) || !data.products.length) {
+          showDetailError('活动不存在或已结束');
+          return;
+        }
+        activity.value = data;
       } catch {
-        state.loadError = '活动信息暂不可用';
-      }
-      if (!activity.value) {
-        state.goodsInfo = null;
-        state.skeletonLoading = false;
+        showDetailError('活动信息暂不可用', true);
         return;
       }
     }
     state.goodsId = props.pointMode ? activity.value.spuId : props.detailId;
-    // 1. 加载商品信息
     loadDeliveryAddress();
-    SpuApi.getSpuDetail(state.goodsId)
-      .then((res) => {
-        if (res.code !== 0 || !res.data || (props.pointMode && !res.data.skus?.length)) {
-          state.goodsInfo = null;
-          state.skeletonLoading = false;
-          return;
-        }
-        // 加载到商品
-        state.skeletonLoading = false;
-        state.goodsInfo = res.data;
-        // 获取结算信息
-        getSettlementByIds(state.goodsId);
-      })
-      .catch(() => {
-        state.goodsInfo = null;
-        state.skeletonLoading = false;
-      });
+    try {
+      const { data } = await SpuApi.getSpuDetail(state.goodsId);
+      if (!data) {
+        showDetailError('商品详情加载失败，请重试', true);
+        return;
+      }
+      if (props.pointMode && !data.skus?.length) {
+        showDetailError('暂无可兑换规格');
+        return;
+      }
+      state.goodsInfo = data;
+      state.skeletonLoading = false;
+    } catch (error) {
+      // 对应商品服务的 SPU_NOT_EXISTS 和 SPU_NOT_ENABLE。
+      if ([1008005000, 1008005003].includes(error?.response?.code)) {
+        showDetailError('商品不存在或已下架');
+      } else {
+        showDetailError('商品详情加载失败，请重试', true);
+      }
+      return;
+    }
+    getSettlementByIds(state.goodsId);
 
     // 2. 加载优惠劵信息
     getCoupon();
