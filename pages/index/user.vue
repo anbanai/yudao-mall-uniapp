@@ -133,7 +133,7 @@
   const memberConfig = computed(() => template.value?.page?.memberCenter || {});
   const defaultShortcuts = [
     { key: 'member-shop', title: '会员商城', section: 'member', icon: '', path: '/pages/goods/list', visible: true },
-    { key: 'points', title: '我的积分', section: 'member', icon: '', path: '/pages/user/wallet/score', visible: true },
+    { key: 'points', title: '积分兑换', section: 'member', icon: '', path: '/pages/activity/point/list', visible: true },
     { key: 'benefits', title: '我的权益', section: 'member', icon: '', path: '/pages/user/benefits/index', visible: true },
     { key: 'coupon', title: '优惠券', section: 'member', icon: '', path: '/pages/coupon/list', visible: true },
     { key: 'checkin', title: '签到领积分', section: 'member', icon: '', path: '/pages/app/sign', visible: true },

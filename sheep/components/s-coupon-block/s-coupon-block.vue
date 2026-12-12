@@ -117,7 +117,15 @@
   }
 
   function goToCouponUse(item) {
-    sheep.$router.go(item.useUrl || '/pages/index/category');
+    if (item.useUrl) {
+      sheep.$router.go(item.useUrl);
+      return;
+    }
+    if (item.couponType === 2 || (item.productScope && item.productScope !== 1)) {
+      sheep.$router.go('/pages/coupon/detail', { id: item.templateId || item.id });
+      return;
+    }
+    sheep.$router.go('/pages/index/category');
   }
 
   function artwork(id) {

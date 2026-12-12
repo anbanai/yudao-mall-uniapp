@@ -229,8 +229,15 @@
 
   function useCoupon(coupon) {
     if (coupon.status !== 1) return;
-    if (coupon.couponType === 2) openCoupon(coupon);
-    else sheep.$router.go(coupon.useUrl || '/pages/index/category');
+    if (coupon.useUrl) {
+      sheep.$router.go(coupon.useUrl);
+      return;
+    }
+    if (coupon.couponType === 2 || coupon.productScope !== 1) {
+      openCoupon(coupon);
+      return;
+    }
+    sheep.$router.go('/pages/index/category');
   }
 
   function goHome() {

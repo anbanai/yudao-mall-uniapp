@@ -194,6 +194,13 @@
         </view>
       </view>
 
+      <view class="order-service-notice ss-p-x-20 ss-m-t-10">
+        <text>七天无理由退货</text>
+        <text v-if="state.orderInfo.preSaleDays > 0"
+          >预售·付款后{{ state.orderInfo.preSaleDays }}天内发货</text
+        >
+      </view>
+
       <!--  自提核销  -->
       <PickUpVerify
         v-show="state.orderInfo.deliveryType === 2"
@@ -762,6 +769,14 @@
     padding: 20rpx;
     background: #fff;
     border-radius: 10rpx;
+  }
+
+  .order-service-notice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12rpx;
+    color: #888;
+    font-size: 22rpx;
   }
 
   .order-remark-content {

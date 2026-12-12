@@ -25,7 +25,7 @@ assert.match(homeCoupons, /getVisibleNewcomerCoupons/);
 assert.match(homeCoupons, /requireFormalAuth\(async \(\) =>/);
 assert.match(homeCoupons, /reasonCode === 'CLAIMED'/);
 assert.match(homeCoupons, /'去使用'/);
-assert.match(homeCoupons, /item\.useUrl \|\| '\/pages\/index\/category'/);
+assert.match(homeCoupons, /item\.useUrl[\s\S]*?\/pages\/index\/category/);
 assert.match(homeCoupons, /isClaimedCoupon/);
 assert.match(homeCoupons, /item\.claimed === true/);
 assert.match(homeCoupons, /item\.canTake = false/);
@@ -60,7 +60,8 @@ assert.deepEqual([...ordinaryCouponCards.matchAll(/{{(.*?)}}/g)].map((match) => 
 ]);
 assert.match(homeCoupons, /function goToCouponUse\(item\)[\s\S]*?item\.useUrl/);
 assert.match(detail, /state\.coupon\.status === 1 \? '去使用'/);
-assert.match(detail, /state\.coupon\.useUrl \|\| '\/pages\/index\/category'/);
+assert.match(detail, /state\.coupon\.useUrl[\s\S]*?\/pages\/index\/category/);
+assert.match(homeCoupons, /item\.useUrl[\s\S]*?\/pages\/index\/category/);
 const resolvePromotionCode = new Function('options',
   detail.slice(detail.indexOf('const scannedCode ='), detail.indexOf('if (state.promotionCode) {', detail.indexOf('const scannedCode =')))
     .replace('state.promotionCode =', 'return'));

@@ -54,6 +54,10 @@
         <view v-if="order.userRemark" class="order-remark ss-p-x-20 ss-m-t-10">
           <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
         </view>
+        <view class="order-service-notice ss-p-x-20 ss-m-t-10">
+          <text>七天无理由退货</text>
+          <text v-if="order.preSaleDays > 0">预售·付款后{{ order.preSaleDays }}天内发货</text>
+        </view>
         <view class="pay-box ss-m-t-30 ss-flex ss-row-right ss-p-r-20">
           <view class="ss-flex ss-col-center">
             <view class="discounts-title pay-color"
@@ -439,6 +443,14 @@
   .order-remark-label {
     color: #333;
     font-weight: 500;
+  }
+
+  .order-service-notice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12rpx;
+    color: #888;
+    font-size: 22rpx;
   }
 
   .score-img {

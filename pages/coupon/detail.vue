@@ -292,7 +292,14 @@
 
   function useCoupon() {
     if (state.coupon.status !== 1) return;
-    sheep.$router.go(state.coupon.useUrl || '/pages/index/category');
+    if (state.coupon.useUrl) {
+      sheep.$router.go(state.coupon.useUrl);
+      return;
+    }
+    if (state.coupon.couponType === 2 || state.coupon.productScope !== 1) {
+      return;
+    }
+    sheep.$router.go('/pages/index/category');
   }
 
   function redeemExchangeCoupon() {
