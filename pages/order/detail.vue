@@ -183,6 +183,13 @@
             </view>
           </template>
         </view>
+        <view v-if="isCompletedOrder" class="freight-row" @tap="onContactKefu">
+          <text>退货包运费</text>
+          <text class="freight-status"
+            >{{ state.orderInfo.returnFreightStatusText || '咨询客服' }}
+            <text class="cicon-forward"
+          /></text>
+        </view>
       </view>
 
       <view v-if="!isCompletedOrder && merchantGroups.length <= 1" class="merchant-section">
@@ -297,6 +304,19 @@
       <view v-if="state.orderInfo.userRemark" class="order-remark-section">
         <view class="completed-section-title">订单留言</view>
         <view class="order-remark-content">{{ state.orderInfo.userRemark }}</view>
+      </view>
+
+      <view
+        v-if="isCompletedOrder && state.orderInfo.deliveryType === 1"
+        class="number-protection-box"
+      >
+        <view class="number-protection-copy">
+          <view class="number-protection-title">号码保护 <text class="cicon-info-o" /></view>
+          <view class="number-protection-description">隐藏收货人真实手机号，保护隐私</view>
+        </view>
+        <text class="number-protection-status">{{
+          state.orderInfo.numberProtectionStatusText || '状态待核实'
+        }}</text>
       </view>
 
       <view v-if="isCompletedOrder" class="completed-order-info-box">
@@ -979,6 +999,7 @@
     margin-right: 8rpx;
   }
   .completed-delivery-section,
+  .number-protection-box,
   .completed-order-info-box {
     margin-bottom: 14rpx;
     background: white;
@@ -1023,6 +1044,34 @@
   .completed .order-price-box {
     padding: 0 44rpx 0 36rpx;
   }
+  .freight-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 56rpx;
+    padding: 0 32rpx;
+    font-size: 26rpx;
+  }
+  .freight-status {
+    color: #999;
+  }
+  .number-protection-box {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 124rpx;
+    margin-top: 14rpx;
+    padding: 0 32rpx;
+    color: #999;
+    font-size: 30rpx;
+  }
+  .number-protection-description {
+    margin-top: 6rpx;
+    font-size: 26rpx;
+  }
+  .number-protection-status {
+    color: #222;
+  }
   .completed-order-info-box {
     margin: 0;
     padding-bottom: 12rpx;
@@ -1047,7 +1096,8 @@
     text-align: right;
     overflow-wrap: anywhere;
   }
-  .cicon-forward {
+  .cicon-forward,
+  .cicon-info-o {
     color: #999;
     font-size: 24rpx;
   }
