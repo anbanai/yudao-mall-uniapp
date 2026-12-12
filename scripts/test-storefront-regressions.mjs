@@ -119,10 +119,10 @@ test('order details keep fulfillment items and unassigned legacy items in their 
 
 test('order detail does not repeat merchant headings for multi-merchant orders', async () => {
   const detail = await read('pages/order/detail.vue');
-  assert.match(
-    detail,
-    /v-if="!isCompletedOrder && merchantGroups\.length <= 1" class="merchant-section"/,
-  );
+  const template = parse(detail).descriptor.template.content;
+  assert.doesNotMatch(template, /class="merchant-section"/);
+  assert.equal((template.match(/v-for="[^"]* in merchantGroups"/g) || []).length, 1);
+  assert.equal((template.match(/@tap="showFulfillment\(group\)"/g) || []).length, 2);
 });
 
 async function orderDetailPage(overrides = {}) {
@@ -135,6 +135,7 @@ async function orderDetailPage(overrides = {}) {
     onShow: (callback) => { hooks.show = callback; },
     computed, nextTick, reactive, ref,
     orderFulfillmentGroups: checkout.orderFulfillmentGroups,
+    usePaymentClock: () => ref(Date.now()),
     handleOrderButtons: (order) => { order.buttons = ['confirm']; },
     OrderApi: { getOrderDetail: async () => ({ code: 0, data: { id: 1, items: [] } }) },
     DeliveryApi: {},

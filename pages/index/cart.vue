@@ -25,7 +25,7 @@
       </view>
       <!-- 内容 -->
       <view class="cart-content ss-flex-1 ss-p-x-30 ss-m-b-40">
-        <view v-for="item in state.list" :key="item.id" class="goods-box ss-r-10 ss-m-b-14">
+        <view v-for="item in state.list" :key="item.id" class="goods-box ss-r-10">
           <view class="ss-flex ss-col-center">
             <label class="check-box ss-flex ss-col-center ss-p-l-10" @tap="onSelectSingle(item)">
               <radio
@@ -42,7 +42,9 @@
               :img="item.spu?.picUrl"
               :price="item.sku?.price"
               :skuText="
-                item.sku?.properties?.map((property) => property.valueName).join(' ') || '默认规格'
+                item.sku?.properties?.length
+                  ? '【' + item.sku.properties.map((property) => property.valueName).join(' ') + '】'
+                  : '默认规格'
               "
               :title="item.spu?.name || '已失效商品'"
               :titleWidth="400"
@@ -63,6 +65,12 @@
                 />
               </template>
             </s-goods-item>
+          </view>
+          <view v-if="!item.unavailable" class="cart-promises">
+            <view class="cart-presale">
+              <text v-if="item.spu?.isPreSale">{{ getPreSaleLabel(item.spu) }}</text>
+            </view>
+            <text>7天无理由退货</text>
           </view>
         </view>
       </view>
@@ -110,6 +118,7 @@
 <script setup>
   import sheep from '@/sheep';
   import { onShow } from '@dcloudio/uni-app';
+  import { getPreSaleLabel } from '@/sheep/helper/productDetail.mjs';
   import SpuApi from '@/sheep/api/product/spu';
   import { computed, reactive } from 'vue';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
@@ -293,6 +302,26 @@
       .goods-box {
         background-color: #fff;
         position: relative;
+      }
+      .cart-promises {
+        display: flex;
+        align-items: center;
+        gap: 24rpx;
+        padding: 0 0 14rpx 84rpx;
+        margin-top: -10rpx;
+        color: #ff9300;
+        font-size: 18rpx;
+        line-height: 26rpx;
+      }
+      .cart-presale {
+        width: 164rpx;
+        text-align: center;
+        color: #e50017;
+        font-size: 14rpx;
+        text {
+          display: block;
+          background: #fff1f1;
+        }
       }
       // 下架商品
       .down-box {

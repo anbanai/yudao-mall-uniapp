@@ -1,25 +1,6 @@
 <template>
-  <s-layout title="优惠券" navbar="none" :bgStyle="{ color: '#f4f4f4' }">
-    <view class="coupon-navbar">
-      <su-status-bar />
-      <view class="coupon-navbar__body">
-        <view class="coupon-navbar__home" role="button" aria-label="商城首页" @tap="goHome">
-          <uni-icons type="home" size="30rpx" color="#111" />
-        </view>
-        <text class="coupon-navbar__title">优惠券</text>
-        <!-- #ifndef MP-WEIXIN -->
-        <view class="coupon-navbar__capsule" role="button" aria-label="快捷菜单" @tap="showMenuTools">
-          <uni-icons type="more-filled" size="28rpx" color="#111" />
-          <view class="coupon-navbar__divider" />
-          <view class="coupon-navbar__minus" />
-          <view class="coupon-navbar__divider" />
-          <view class="coupon-navbar__target">
-            <view class="coupon-navbar__target-dot" />
-          </view>
-        </view>
-        <!-- #endif -->
-      </view>
-    </view>
+  <s-layout :title="state.couponId ? '优惠券适用商品' : '优惠券'" navbar="none" :bgStyle="{ color: '#f4f4f4' }">
+    <s-redemption-navbar :title="state.couponId ? '优惠券适用商品' : '优惠券'" />
     <view class="coupon-tabs">
       <view
         v-for="(tab, index) in tabMaps"
@@ -93,8 +74,14 @@
           <text class="coupon-rules-copy">{{ item.description || fallbackDescription(item) }}</text>
         </view>
       </view>
+      <view v-if="state.couponId && state.pagination.list[0].status === 1" id="applicable-products">
+        <s-redemption-grid :items="state.products" />
+        <view v-if="state.productError" class="coupon-empty" @tap="loadMore">加载失败，点击重试</view>
+        <view v-else-if="!state.products.length && !state.loading" class="coupon-empty">暂无适用商品</view>
+        <uni-load-more v-else-if="state.loadStatus !== 'noMore'" :status="state.loadStatus" @tap="loadMore" />
+      </view>
       <uni-load-more
-        v-if="state.pagination.total > state.pagination.list.length"
+        v-else-if="state.pagination.total > state.pagination.list.length"
         :status="state.loadStatus"
         @tap="loadMore"
       />
@@ -108,10 +95,11 @@
   import { reactive } from 'vue';
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
+  import SpuApi from '@/sheep/api/product/spu';
+  import { couponProducts } from './products.mjs';
   import CouponApi from '@/sheep/api/promotion/coupon';
 
   import { fen2yuanSimple } from '@/sheep/hooks/useGoods';
-  import { showMenuTools } from '@/sheep/hooks/useModal';
 
   const tabMaps = [
     { name: '全部', value: 'all' },
@@ -122,6 +110,10 @@
 
   const state = reactive({
     currentTab: 0,
+    couponId: '',
+    templateId: '',
+    products: [],
+    productError: false,
     counts: { all: 0, used: 0, unused: 0, expired: 0 },
     expandedCouponId: null,
     loading: true,
@@ -163,18 +155,58 @@
   }
 
   async function loadCounts() {
+    const templateId = state.templateId;
     const requests = tabMaps.map(async (tab) => {
       const params = { pageNo: 1, pageSize: 1 };
+      if (templateId) params.templateId = templateId;
       if (tab.status) params.status = tab.status;
       const { code, data } = await CouponApi.getCouponPage(params);
-      if (code === 0) state.counts[tab.value] = Number(data.total || 0);
+      if (code === 0 && !state.couponId && templateId === state.templateId) state.counts[tab.value] = Number(data.total || 0);
     });
     await Promise.allSettled(requests);
+  }
+
+  async function loadApplicable(requestToken, tab, coupon) {
+    if (!state.pagination.pageNo) {
+      if (!coupon) {
+        const response = await CouponApi.getCoupon(state.couponId);
+        if (requestToken !== state.requestToken) return;
+        if (response?.code !== 0) throw new Error('优惠券加载失败');
+        coupon = response.data;
+      }
+      for (const entry of tabMaps) {
+        state.counts[entry.value] = coupon && (!entry.status || entry.status === coupon.status) ? 1 : 0;
+      }
+      state.pagination.list = state.counts[tab.value] ? [coupon] : [];
+      state.pagination.total = state.pagination.list.length;
+      if (!state.pagination.total || coupon.status !== 1) {
+        state.loadStatus = 'noMore';
+        return;
+      }
+    }
+    state.productError = false;
+    try {
+      // 跳过整页下架或不在券范围内的商品，失败重试从当前页继续。
+      while (requestToken === state.requestToken) {
+        const result = await couponProducts(SpuApi, state.pagination.list[0], state.pagination.pageNo + 1);
+        if (requestToken !== state.requestToken) return;
+        state.pagination.pageNo++;
+        state.products.push(...result.list);
+        state.loadStatus = result.more ? 'more' : 'noMore';
+        if (result.list.length || !result.more) break;
+      }
+    } catch {
+      if (requestToken === state.requestToken) {
+        state.productError = true;
+        state.loadStatus = 'more';
+      }
+    }
   }
 
   async function loadCoupons(reset = false) {
     if (state.loading && !reset) return;
     if (reset) {
+      state.products = [];
       state.pagination.list = [];
       state.pagination.total = 0;
       state.pagination.pageNo = 0;
@@ -187,12 +219,31 @@
     const tab = activeTab();
     const params = { pageNo: state.pagination.pageNo + 1, pageSize: state.pagination.pageSize };
     if (tab.status) params.status = tab.status;
+    if (state.templateId) params.templateId = state.templateId;
     try {
+      if (state.couponId) {
+        await loadApplicable(requestToken, tab);
+        return;
+      }
       const { code, data } = await CouponApi.getCouponPage(params);
       if (requestToken !== state.requestToken) return;
       if (code !== 0) {
         state.loadFailed = true;
         return;
+      }
+      if (state.templateId) {
+        // 首页只有模板编号。仅在该会员恰好拥有一张匹配的未使用券时直接展示商品。
+        if (data.list?.some((item) => String(item.templateId) !== String(state.templateId))) {
+          throw new Error('优惠券模板不匹配');
+        }
+        const coupon = data.list?.[0];
+        if (data.total === 1 && coupon?.status === 1 && coupon.couponType !== 2 && !coupon.useUrl) {
+          state.couponId = coupon.id;
+          state.templateId = '';
+          state.currentTab = 0;
+          await loadApplicable(requestToken, activeTab(), coupon);
+          return;
+        }
       }
       state.pagination.pageNo = params.pageNo;
       state.pagination.list = [...state.pagination.list, ...(data.list || [])];
@@ -233,15 +284,12 @@
       sheep.$router.go(coupon.useUrl);
       return;
     }
-    if (coupon.couponType === 2 || coupon.productScope !== 1) {
-      openCoupon(coupon);
+    if (coupon.couponType === 2) return openCoupon(coupon);
+    if (state.couponId) {
+      uni.pageScrollTo({ selector: '#applicable-products', duration: 250 });
       return;
     }
-    sheep.$router.go('/pages/index/category');
-  }
-
-  function goHome() {
-    sheep.$router.go('/pages/index/index');
+    sheep.$router.go('/pages/coupon/list', { couponId: coupon.id });
   }
 
   onLoad((options = {}) => {
@@ -251,7 +299,9 @@
       0,
       tabMaps.findIndex((tab) => tab.value === tabValue),
     );
-    void loadCounts();
+    state.couponId = options.couponId || '';
+    state.templateId = state.couponId ? '' : options.templateId || '';
+    if (!state.couponId) void loadCounts();
     void loadCoupons(true);
   });
 
@@ -259,76 +309,6 @@
 </script>
 
 <style lang="scss" scoped>
-  .coupon-navbar {
-    background: #fff;
-  }
-  .coupon-navbar__body {
-    position: relative;
-    display: flex;
-    height: 88rpx;
-    align-items: center;
-    justify-content: center;
-    background: #fff;
-  }
-  .coupon-navbar__home {
-    position: absolute;
-    left: 16rpx;
-    display: flex;
-    width: 58rpx;
-    height: 58rpx;
-    align-items: center;
-    justify-content: center;
-    border: 1rpx solid #e6e6e6;
-    border-radius: 50%;
-    color: #111;
-    background: #fff;
-    box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.03);
-  }
-  .coupon-navbar__title {
-    color: #202020;
-    font-size: 36rpx;
-    line-height: 1;
-  }
-  .coupon-navbar__capsule {
-    position: absolute;
-    right: 16rpx;
-    display: flex;
-    width: 216rpx;
-    height: 58rpx;
-    align-items: center;
-    justify-content: space-evenly;
-    border: 1rpx solid #e6e6e6;
-    border-radius: 30rpx;
-    color: #111;
-    background: #fff;
-    box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.03);
-  }
-  .coupon-navbar__divider {
-    width: 1rpx;
-    height: 34rpx;
-    background: #e6e6e6;
-  }
-  .coupon-navbar__minus {
-    width: 25rpx;
-    height: 5rpx;
-    border-radius: 5rpx;
-    background: #111;
-  }
-  .coupon-navbar__target {
-    display: flex;
-    width: 36rpx;
-    height: 36rpx;
-    align-items: center;
-    justify-content: center;
-    border: 5rpx solid #111;
-    border-radius: 50%;
-  }
-  .coupon-navbar__target-dot {
-    width: 12rpx;
-    height: 12rpx;
-    border-radius: 50%;
-    background: #111;
-  }
   .coupon-tabs {
     display: flex;
     height: 82rpx;

@@ -248,7 +248,7 @@
       let result;
       if (state.promotionCode) {
         result = await CouponApi.takeCouponPromotion(state.promotionCode);
-      } else if (state.newcomer?.templateId) {
+      } else if (state.coupon.newcomerOnly || state.newcomer?.templateId) {
         result = await CouponApi.takeNewcomerCoupon(state.id);
       } else {
         result = await CouponApi.takeCoupon(state.id);
@@ -263,7 +263,7 @@
         state.coupon.canTake = false;
         return;
       }
-      if (!state.promotionCode && state.newcomer?.templateId && !result.data?.canTake) {
+      if (!state.promotionCode && (state.coupon.newcomerOnly || state.newcomer?.templateId) && !result.data?.canTake) {
         uni.showToast({ title: result.data?.reason || '暂不可领取', icon: 'none' });
         state.newcomer = result.data;
         state.coupon.canTake = false;
@@ -296,10 +296,8 @@
       sheep.$router.go(state.coupon.useUrl);
       return;
     }
-    if (state.coupon.couponType === 2 || state.coupon.productScope !== 1) {
-      return;
-    }
-    sheep.$router.go('/pages/index/category');
+    if (state.coupon.couponType === 2) return;
+    sheep.$router.go('/pages/coupon/list', { couponId: state.couponId });
   }
 
   function redeemExchangeCoupon() {

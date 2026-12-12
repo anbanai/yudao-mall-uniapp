@@ -25,7 +25,7 @@ assert.match(homeCoupons, /getVisibleNewcomerCoupons/);
 assert.match(homeCoupons, /requireFormalAuth\(async \(\) =>/);
 assert.match(homeCoupons, /reasonCode === 'CLAIMED'/);
 assert.match(homeCoupons, /'去使用'/);
-assert.match(homeCoupons, /item\.useUrl[\s\S]*?\/pages\/index\/category/);
+assert.match(homeCoupons, /item\.useUrl[\s\S]*?\/pages\/coupon\/list[\s\S]*?templateId: item\.templateId \|\| item\.id/);
 assert.match(homeCoupons, /isClaimedCoupon/);
 assert.match(homeCoupons, /item\.claimed === true/);
 assert.match(homeCoupons, /item\.canTake = false/);
@@ -60,8 +60,20 @@ assert.deepEqual([...ordinaryCouponCards.matchAll(/{{(.*?)}}/g)].map((match) => 
 ]);
 assert.match(homeCoupons, /function goToCouponUse\(item\)[\s\S]*?item\.useUrl/);
 assert.match(detail, /state\.coupon\.status === 1 \? '去使用'/);
-assert.match(detail, /state\.coupon\.useUrl[\s\S]*?\/pages\/index\/category/);
-assert.match(homeCoupons, /item\.useUrl[\s\S]*?\/pages\/index\/category/);
+assert.match(detail, /state\.coupon\.useUrl[\s\S]*?\/pages\/coupon\/list[\s\S]*?couponId: state\.couponId/);
+const links = [];
+const goToCouponUse = new Function('sheep', homeCoupons.slice(
+  homeCoupons.indexOf('function goToCouponUse('),
+  homeCoupons.indexOf('function artwork('),
+) + 'return goToCouponUse;')({ $router: { go: (...args) => links.push(args) } });
+goToCouponUse({ id: 12 });
+goToCouponUse({ templateId: 32 });
+goToCouponUse({ templateId: 32, useUrl: '/pages/goods/list' });
+assert.deepEqual(links, [
+  ['/pages/coupon/list', { templateId: 12, type: 'unused' }],
+  ['/pages/coupon/list', { templateId: 32, type: 'unused' }],
+  ['/pages/goods/list'],
+]);
 const resolvePromotionCode = new Function('options',
   detail.slice(detail.indexOf('const scannedCode ='), detail.indexOf('if (state.promotionCode) {', detail.indexOf('const scannedCode =')))
     .replace('state.promotionCode =', 'return'));

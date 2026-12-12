@@ -703,11 +703,11 @@
                 {
                   "path": "point/list",
                   "style": {
-                    "navigationBarTitleText": "积分商城"
+                    "navigationBarTitleText": "积分兑换"
                   },
                   "meta": {
                     "sync": true,
-                    "title": "积分商城",
+                    "title": "积分兑换",
                     "group": "营销活动"
                   }
                 }

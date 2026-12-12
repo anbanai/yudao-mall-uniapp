@@ -17,10 +17,10 @@
           </swiper>
         </view>
         <view class="log-card-msg">
-          <view v-if="selectedParcel?.senderCity" class="log-meta">{{ selectedParcel.senderCity }}发货</view>
-          <view v-if="selectedParcel" class="log-meta">{{ parcelNames }}</view>
+          <view v-if="state.info.subOrders?.length > 1 && selectedParcel?.senderCity" class="log-meta">{{ selectedParcel.senderCity }}发货</view>
+          <view v-if="state.info.subOrders?.length > 1 && selectedParcel" class="log-meta">{{ parcelNames }}</view>
           <view class="log-status">{{
-            shipment.logisticsNo || shipment.deliveryTime ? '已发货' : '暂无发货信息'
+            shipmentStatus(shipment, state.tracks)
           }}</view>
           <view v-if="shipment.logisticsName" class="log-meta">承运来源：{{ shipment.logisticsName || '待更新' }}</view>
           <view class="log-meta log-number-row">
@@ -123,7 +123,7 @@
   import OrderApi from '@/sheep/api/trade/order';
   import DeliverySummary from '../components/DeliverySummary.vue';
   import HighlightNumber from '../components/HighlightNumberText.vue';
-  import { createExpressTrackLoader, loadOrderInfo } from '@/sheep/helper/orderLogistics.mjs';
+  import { createExpressTrackLoader, loadOrderInfo, shipmentStatus } from '@/sheep/helper/orderLogistics.mjs';
 
   const state = reactive({
     orderId: undefined,
