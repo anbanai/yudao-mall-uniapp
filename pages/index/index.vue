@@ -32,9 +32,9 @@
               :type="item.id"
               :data="item.property"
               :styles="item.property.style"
-              :refresh-key="item.property.groupIds?.length
-                ? groupEntryRefreshKey
-                : productGroupRefreshKey"
+              :refresh-key="
+                item.property.groupIds?.length ? groupEntryRefreshKey : productGroupRefreshKey
+              "
             />
           </s-block>
         </template>
@@ -53,6 +53,34 @@
           </view>
         </view>
       </view>
+
+      <su-popup
+        :show="signInEntryVisible"
+        type="center"
+        round="16"
+        :showClose="true"
+        @close="closeSignInEntry"
+      >
+        <view class="sign-in-entry-card" @tap.stop>
+          <view class="sign-in-entry-title">每日签到有礼</view>
+          <view class="sign-in-entry-subtitle">今日签到可领取奖励，连续签到还有额外奖励</view>
+          <view class="sign-in-entry-reward">
+            <text>每日签到</text>
+            <text class="sign-in-entry-reward-value"
+              >+{{ signInEntryOverview?.rule?.dailyPoint || 0 }} 积分</text
+            >
+          </view>
+          <view
+            v-for="reward in signInEntryOverview?.rule?.rewards || []"
+            :key="reward.continuousDay"
+            class="sign-in-entry-reward"
+          >
+            <text>连续签到 {{ reward.continuousDay }} 天</text>
+            <text class="sign-in-entry-reward-value">+{{ reward.point || 0 }} 积分</text>
+          </view>
+          <button class="sign-in-entry-button" @tap="goToSignIn">立即签到</button>
+        </view>
+      </su-popup>
     </s-layout>
   </view>
 </template>
@@ -62,6 +90,7 @@
   import { sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
   import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
+  import SignInApi from '@/sheep/api/member/signin';
   import $share from '@/sheep/platform/share';
   // 隐藏原生tabBar
   uni.hideTabBar({
@@ -78,6 +107,54 @@
   const couponRefreshKey = ref(0);
   const groupEntryRefreshKey = computed(() => couponRefreshKey.value + sessionEpoch());
   let hasShown = false;
+  let signInEntryRequesting = false;
+  const signInEntryVisible = ref(false);
+  const signInEntryOverview = ref(null);
+
+  function formatLocalDate(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate(),
+    ).padStart(2, '0')}`;
+  }
+
+  function getSignInEntryStorageKey() {
+    const userStore = sheep.$store('user');
+    const identity = userStore.userInfo?.id || uni.getStorageSync('token');
+    return identity ? `member-sign-in-entry:${identity}:${formatLocalDate()}` : '';
+  }
+
+  async function checkSignInEntry() {
+    const userStore = sheep.$store('user');
+    if (!userStore.isLogin || signInEntryRequesting) return;
+
+    const storageKey = getSignInEntryStorageKey();
+    if (!storageKey || uni.getStorageSync(storageKey)) return;
+
+    signInEntryRequesting = true;
+    try {
+      const response = await SignInApi.getSignInOverview({ silent: true });
+      if (response?.code !== 0 || !response.data?.rule) return;
+      const overview = response.data;
+      uni.setStorageSync(storageKey, true);
+      if (overview.rule.entryEnabled === 0 && !overview.todaySignIn) {
+        signInEntryOverview.value = overview;
+        signInEntryVisible.value = true;
+      }
+    } catch {
+      // 签到入口请求失败时不影响首页正常加载。
+    } finally {
+      signInEntryRequesting = false;
+    }
+  }
+
+  function closeSignInEntry() {
+    signInEntryVisible.value = false;
+  }
+
+  function goToSignIn() {
+    closeSignInEntry();
+    sheep.$router.go('/pages/app/sign');
+  }
   // 在此处拦截改变一下首页轮播图 此处先写死后期复活 放到启动函数里
   // (async function() {
   // console.log('原代码首页定制化数据',template)
@@ -132,6 +209,8 @@
     } else {
       hasShown = true;
     }
+    void checkSignInEntry();
+
     // #ifdef APP-PLUS
     // ios首次授权网络，需要重新加载一次应用初始化
     // 可能需要考虑上uni.onNetworkStatusChange，uni.offNetworkStatusChange组合拳以及主动主动唤起权限申请
@@ -229,5 +308,47 @@
   .home-loading__image,
   .home-loading__line {
     animation: home-loading-pulse 1.4s ease-in-out infinite;
+  }
+  .sign-in-entry-card {
+    width: 620rpx;
+    padding: 48rpx 36rpx 36rpx;
+    background: #fff;
+    border-radius: 24rpx;
+  }
+
+  .sign-in-entry-title {
+    color: #222;
+    font-size: 38rpx;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .sign-in-entry-subtitle {
+    margin: 16rpx 0 28rpx;
+    color: #999;
+    font-size: 24rpx;
+    text-align: center;
+  }
+
+  .sign-in-entry-reward {
+    display: flex;
+    justify-content: space-between;
+    padding: 18rpx 0;
+    color: #555;
+    font-size: 26rpx;
+    border-bottom: 1rpx solid #f1f2f4;
+  }
+
+  .sign-in-entry-reward-value {
+    color: #ff6000;
+    font-weight: 600;
+  }
+
+  .sign-in-entry-button {
+    width: 80%;
+    margin: 36rpx auto 0;
+    color: #fff;
+    background: #ff6000;
+    border-radius: 44rpx;
   }
 </style>
