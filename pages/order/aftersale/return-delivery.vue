@@ -2,7 +2,6 @@
   <s-layout title="退货退款详情">
     <view class="apply-return">
       <view class="return-card">
-        <view class="card-title">退货信息<text class="card-note">已带入原申请</text></view>
         <view class="info-row"
           ><text>退货原因</text
           ><text class="info-value">{{ state.afterSale.applyReason || '—' }}</text></view
@@ -10,12 +9,6 @@
         <view class="info-row"
           ><text>退货件数</text
           ><text class="info-value">{{ state.afterSale.count ?? '—' }} 件</text></view
-        >
-        <view class="info-row"
-          ><text>申请退款金额</text
-          ><text class="refund-price">{{
-            state.afterSale.refundPrice == null ? '—' : '￥' + fen2yuan(state.afterSale.refundPrice)
-          }}</text></view
         >
         <view class="info-row"
           ><text>金额退回方式</text><text class="info-value">原路返回</text></view
@@ -52,135 +45,83 @@
       <view v-if="canArrangeReturn" class="return-card delivery-card">
         <view class="card-title">寄件方式</view>
         <view class="delivery-tabs">
-          <view
-            class="delivery-tab"
-            :class="{ active: !state.showManual }"
-            @tap="state.showManual = false"
-          >
-            <uni-icons
-              type="home"
-              size="24"
-              :color="!state.showManual ? 'var(--ui-BG-Main)' : '#666'"
-            />
-            <view
-              ><view class="tab-title">上门取件</view
-              ><view class="tab-subtitle">顺丰快递上门</view></view
-            >
+          <view class="delivery-tab" :class="{ active: !state.showManual }" @tap="state.showManual = false">
+            <text class="sicon-delivery" />
+            上门取件
           </view>
-          <view
-            class="delivery-tab"
-            :class="{ active: state.showManual }"
-            @tap="state.showManual = true"
-          >
-            <uni-icons
-              type="paperplane"
-              size="24"
-              :color="state.showManual ? 'var(--ui-BG-Main)' : '#666'"
-            />
-            <view
-              ><view class="tab-title">自行寄回</view
-              ><view class="tab-subtitle">填写物流单号</view></view
-            >
+          <view class="delivery-tab" :class="{ active: state.showManual }" @tap="state.showManual = true">
+            <text class="cicon-box" />
+            自行寄回
           </view>
         </view>
         <template v-if="!state.showManual">
           <view class="form-row" @tap="openAppointment">
-            <text>上门时间</text
-            ><view class="row-value appointment-value"
-              >{{
-                state.appointmentDate && state.appointmentTime
-                  ? dayjs(state.appointmentDate).format('M月D日') + ' ' + state.appointmentTime
-                  : '请选择上门时间'
-              }}<text class="cicon-forward"
-            /></view>
+            <text>上门时间</text>
+            <view class="row-value appointment-value">
+              {{ state.appointmentTime ? dayjs(state.appointmentDate).format('M月D日') + ' ' + slotLabel(state.appointmentTime) : '请选择上门时间' }}
+              <text class="cicon-forward" />
+            </view>
           </view>
           <view class="address-row" @tap="chooseAddress">
-            <view class="address-label">寄件地址</view>
-            <view class="address-content"
-              ><view class="address-main">{{
-                state.pickupAddress?.addressText || '请选择寄件地址'
-              }}</view
-              ><view v-if="state.pickupAddress" class="address-contact"
-                >{{ state.contactName }} {{ state.contactMobile }}</view
-              ></view
-            >
+            <view class="address-label">寄件地址<view class="edit-link">选择 / 新增</view></view>
+            <view v-if="state.pickupAddress" class="address-content">
+              <view class="address-main">{{ state.pickupAddress.detailAddress || state.pickupAddress.addressText }}</view>
+              <view class="address-contact">{{ state.pickupAddress.areaName }}</view>
+              <view class="address-contact">{{ state.contactName }}　{{ state.contactMobile }}</view>
+            </view>
+            <view v-else class="address-content">请选择寄件地址</view>
             <text class="cicon-forward" />
           </view>
-          <view class="address-manage" @tap="chooseAddress"
-            >选择其他地址 / 新增收货地址 <text class="cicon-forward"
-          /></view>
-          <view class="form-row"
-            ><text>寄件联系人</text
-            ><input v-model="state.contactName" maxlength="64" placeholder="请输入联系人"
-          /></view>
-          <view class="form-row"
-            ><text>联系电话</text
-            ><input
-              v-model="state.contactMobile"
-              type="number"
-              maxlength="11"
-              placeholder="请输入手机号"
-          /></view>
         </template>
-        <view class="address-row merchant-address" @tap="openReturnRecipient">
-          <view class="merchant-heading"
-            ><text>商家地址</text><text class="edit-link">修改 <text class="cicon-forward" /></text
-          ></view>
-          <view v-if="state.returnRecipient" class="address-content"
-            ><view class="address-main">{{ state.returnRecipient.address }}</view
-            ><view class="address-contact"
-              >{{ state.returnRecipient.name }} {{ state.returnRecipient.phone }}</view
-            ></view
-          >
-          <view v-else class="address-contact">请填写商家确认的退货收件地址</view>
+        <view class="address-row" @tap="openReturnRecipient">
+          <view class="address-label">
+            {{ state.showManual ? '商家收货地址' : '商家地址' }}
+            <view v-if="!state.showManual" class="edit-link"><uni-icons type="compose" size="14" color="#dc1736" /> 修改</view>
+          </view>
+          <view v-if="merchant" class="address-content">
+            <view class="address-main">{{ merchant.detailAddress || merchant.address }}</view>
+            <view class="address-contact">{{ merchant.provinceName }}{{ merchant.cityName }}{{ merchant.districtName }}</view>
+            <view class="address-contact">{{ merchant.name }}　{{ merchant.phone }}</view>
+          </view>
+          <view v-else class="address-contact">{{ state.showManual ? '请联系客服确认收货地址' : '请填写商家地址' }}</view>
         </view>
-        <template v-if="!state.showManual">
-          <view class="form-row"
-            ><text>包裹重量</text
-            ><view class="weight-input"
-              ><input v-model="state.weight" type="digit" placeholder="重量" /><text>kg</text></view
-            ></view
-          >
-          <view class="fee-row"
-            ><text>预估运费</text
-            ><view
-              ><text v-if="state.preview?.feePayer" class="fee-tag">{{
-                feePayerText(state.preview.feePayer)
-              }}</text
-              ><text class="fee-value">{{
-                state.preview?.estimatedFee == null
-                  ? '以实际计费为准'
-                  : '￥' + fen2yuan(state.preview.estimatedFee)
-              }}</text></view
-            ></view
-          >
-          <view class="fee-note">以快递员实际称重计费为准</view>
+        <template v-if="state.showManual">
+          <view class="form-row">
+            <text>物流公司</text>
+            <picker :value="state.expressIndex" :range="state.expresses" range-key="name" @change="bindPickerChange">
+              <view class="row-value">{{ state.expresses[state.expressIndex]?.name || '请选择' }}<text class="cicon-forward" /></view>
+            </picker>
+          </view>
+          <view class="form-row">
+            <text>物流单号</text>
+            <input v-model="state.logisticsNo" maxlength="64" placeholder="请填写物流单号" />
+          </view>
         </template>
-        <template v-else>
-          <view class="form-row"
-            ><text>物流公司</text
-            ><picker
-              :value="state.expressIndex"
-              :range="state.expresses"
-              range-key="name"
-              @change="bindPickerChange"
-              ><view class="row-value"
-                >{{ state.expresses[state.expressIndex]?.name || '请选择物流公司'
-                }}<text class="cicon-forward" /></view></picker
-          ></view>
-          <view class="form-row"
-            ><text>物流单号</text
-            ><input v-model="state.logisticsNo" maxlength="64" placeholder="请填写物流单号"
-          /></view>
-          <view class="manual-hint">请按商家地址寄回商品，并填写物流单号。</view>
-        </template>
+        <view class="fee-row"><text>预估费用</text><text class="fee-value">到付</text></view>
       </view>
-      <view v-else-if="state.returnRecipient" class="return-card">
-        <view class="card-title">商家收件地址</view
-        ><view class="address-main">{{ state.returnRecipient.address }}</view
-        ><view class="address-contact"
-          >{{ state.returnRecipient.name }} {{ state.returnRecipient.phone }}</view
-        >
+      <view v-if="canArrangeReturn" class="return-card">
+        <view class="card-title">补充描述</view>
+        <view class="description">
+          <textarea v-if="!state.showAppointment && !state.showRecipient" v-model="state.returnDescription"
+            maxlength="200" placeholder="请填写补充描述" :cursor-spacing="100" />
+          <text>{{ state.returnDescription.length }}/200</text>
+        </view>
+        <view v-if="state.media.length" class="media">
+          <view v-for="(file, index) in state.media" :key="index" class="attachment">
+            <image :src="file.thumbnail" mode="aspectFill" />
+            <text v-if="file.video" class="video-tag">视频</text>
+            <view class="remove" @tap="state.media.splice(index, 1)">×</view>
+          </view>
+        </view>
+        <view v-if="state.media.length < 4" class="upload" @tap="addMedia">
+          <uni-icons type="plusempty" color="#dc1736" size="17" />
+          上传图片或30秒内视频 <text>({{ state.media.length }}/4)</text>
+        </view>
+      </view>
+      <view v-else-if="state.returnRecipient && state.shipmentLoaded" class="return-card">
+        <view class="card-title">商家收件地址</view>
+        <view class="address-main">{{ state.returnRecipient.address }}</view>
+        <view class="address-contact">{{ state.returnRecipient.name }} {{ state.returnRecipient.phone }}</view>
       </view>
     </view>
     <su-fixed v-if="canArrangeReturn" bottom placeholder>
@@ -189,17 +130,17 @@
         <button
           class="submit-btn ss-reset-button ui-BG-Main-Gradient"
           :loading="state.submitting"
-          :disabled="state.submitting || state.savingRecipient"
+          :disabled="state.submitting || state.uploading"
           @tap="state.showManual ? subRefund() : createShipment()"
-          >{{ state.showManual ? '提交物流单号' : '预约上门取件' }}</button
+          >提交</button
         >
       </view>
     </su-fixed>
 
-    <su-popup :show="state.showAppointment" round="20" @close="state.showAppointment = false">
+    <su-popup :show="state.showAppointment" round="20" @close="closeAppointment">
       <view class="edit-sheet">
         <view class="sheet-title"
-          >选择上门时间<text class="sheet-close" @tap="state.showAppointment = false">×</text></view
+          >选择上门时间<text class="sheet-close" @tap="closeAppointment">×</text></view
         >
         <view class="sheet-subtitle">具体上门时间以快递员联系为准</view>
         <view class="form-row"
@@ -207,21 +148,17 @@
           ><picker
             mode="date"
             :value="state.appointmentDraftDate"
-            :start="state.minDate"
-            @change="state.appointmentDraftDate = $event.detail.value"
+            :start="beijingDate(state.now)"
+            @change="changeDate"
             ><view class="row-value"
               >{{ state.appointmentDraftDate }}<text class="cicon-forward" /></view></picker
         ></view>
-        <view class="form-row"
-          ><text>预约时间</text
-          ><picker
-            mode="time"
-            :value="state.appointmentDraftTime"
-            @change="state.appointmentDraftTime = $event.detail.value"
-            ><view class="row-value"
-              >{{ state.appointmentDraftTime || '请选择时间'
-              }}<text class="cicon-forward" /></view></picker
-        ></view>
+        <view class="slot-grid">
+          <button v-for="slot in slots" :key="slot" class="slot ss-reset-button"
+            :class="{ selected: slot === state.appointmentDraftTime }"
+            :disabled="!available(state.appointmentDraftDate, slot, state.now)"
+            @tap="selectSlot(slot)">{{ slotLabel(slot) }}</button>
+        </view>
         <button class="sheet-submit ss-reset-button ui-BG-Main-Gradient" @tap="confirmAppointment"
           >确定</button
         >
@@ -232,7 +169,7 @@
         <view class="sheet-title"
           >编辑商家地址<text class="sheet-close" @tap="state.showRecipient = false">×</text></view
         >
-        <view class="sheet-subtitle">请填写商家确认的退货收件信息</view>
+        <view class="sheet-subtitle">默认使用原订单发货人信息</view>
         <view class="form-row"
           ><text>收件人</text
           ><input v-model="state.recipientDraft.name" maxlength="64" placeholder="请输入收件人"
@@ -278,15 +215,10 @@
             placeholder="请输入街道、门牌号等"
           />
         </view>
-        <view class="scope-note"
-          >仅本次退货使用。下次退货仍默认使用当前订单关联商家的默认退货地址。</view
-        >
         <button
           class="sheet-submit ss-reset-button ui-BG-Main-Gradient"
-          :loading="state.savingRecipient"
-          :disabled="state.savingRecipient"
           @tap="saveReturnRecipient"
-          >本次退货使用此地址</button
+          >仅本次使用</button
         >
       </view>
     </su-popup>
@@ -294,13 +226,14 @@
 </template>
 
 <script setup>
-  import { onLoad } from '@dcloudio/uni-app';
+  import { onLoad, onUnload } from '@dcloudio/uni-app';
   import { computed, reactive } from 'vue';
   import dayjs from 'dayjs';
   import sheep from '@/sheep';
   import AfterSaleApi from '@/sheep/api/trade/afterSale';
   import DeliveryApi from '@/sheep/api/trade/delivery';
   import AddressApi from '@/sheep/api/member/address';
+  import FileApi from '@/sheep/api/infra/file';
   import AreaApi from '@/sheep/api/system/area';
   import { showKefuModal } from '@/sheep/hooks/useModal';
 
@@ -321,7 +254,7 @@
     contactMobile: '',
     appointmentDate: '',
     appointmentTime: '',
-    minDate: dayjs().format('YYYY-MM-DD'),
+    now: Date.now(),
     submitting: false,
     showManual: false,
     logisticsNo: '',
@@ -330,7 +263,10 @@
     appointmentDraftTime: '',
     showRecipient: false,
     recipientDraft: {},
-    savingRecipient: false,
+    pickupRecipient: null,
+    returnDescription: '',
+    media: [],
+    uploading: false,
     areas: [],
     regionIndexes: [0, 0, 0],
     requestNo: '',
@@ -350,26 +286,64 @@
     return [state.areas, cities, districts].map((items) => items.map((item) => item.name));
   });
 
+  const merchant = computed(() => state.showManual ? state.returnRecipient :
+    state.pickupRecipient || state.afterSale.pickupRecipient || state.returnRecipient);
+  const slots = Array.from({ length: 11 }, (_, i) => String(i + 9).padStart(2, '0') + ':00');
+  const beijingDate = (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+  const slotStart = (date, time) => Date.parse(date + 'T' + time + ':00+08:00');
+  const slotLabel = (time) => time + '–' + (Number(time.slice(0, 2)) + 1) + ':00';
+  const available = (date, time, now = Date.now()) => slots.includes(time) && slotStart(date, time) > now;
+  let clock;
+  onUnload(() => clearInterval(clock));
+
+  function nextSlot(earliest) {
+    const date = beijingDate(earliest);
+    const time = slots.find((slot) => slotStart(date, slot) >= earliest);
+    return time ? { date, time } : { date: beijingDate(earliest + 86400000), time: slots[0] };
+  }
+
   function openAppointment() {
-    state.appointmentDraftDate = state.appointmentDate || dayjs().format('YYYY-MM-DD');
-    state.appointmentDraftTime = state.appointmentTime;
+    state.now = Date.now();
+    const next = nextSlot(state.now + 1);
+    const valid = available(state.appointmentDate, state.appointmentTime);
+    state.appointmentDraftDate = valid ? state.appointmentDate : next.date;
+    state.appointmentDraftTime = valid ? state.appointmentTime : next.time;
     state.showAppointment = true;
+    clearInterval(clock);
+    clock = setInterval(() => { state.now = Date.now(); }, 1000);
+  }
+
+  function closeAppointment() {
+    clearInterval(clock);
+    state.showAppointment = false;
+  }
+
+  function changeDate(event) {
+    const date = event.detail.value;
+    state.appointmentDraftDate = date;
+    if (!available(date, state.appointmentDraftTime)) {
+      state.appointmentDraftTime = slots.find((slot) => available(date, slot)) || '';
+    }
+  }
+
+  function selectSlot(slot) {
+    state.now = Date.now();
+    if (available(state.appointmentDraftDate, slot)) state.appointmentDraftTime = slot;
   }
 
   function confirmAppointment() {
-    const appointment = dayjs(`${state.appointmentDraftDate}T${state.appointmentDraftTime}:00`);
-    if (!state.appointmentDraftTime || !appointment.isValid() || appointment.valueOf() <= Date.now()) {
-      sheep.$helper.toast('请选择晚于当前时间的取件时间');
+    if (!available(state.appointmentDraftDate, state.appointmentDraftTime)) {
+      sheep.$helper.toast('请选择晚于当前时间的取件时段');
       return;
     }
     state.appointmentDate = state.appointmentDraftDate;
     state.appointmentTime = state.appointmentDraftTime;
-    state.showAppointment = false;
+    closeAppointment();
   }
 
   function openReturnRecipient() {
-    if (!canArrangeReturn.value || state.submitting || state.savingRecipient) return;
-    const recipient = state.returnRecipient || {};
+    if (!canArrangeReturn.value || state.submitting || state.showManual) return;
+    const recipient = merchant.value || {};
     state.recipientDraft = {
       name: recipient.name || '', phone: recipient.phone || '',
       provinceName: recipient.provinceName || '', cityName: recipient.cityName || '',
@@ -419,8 +393,8 @@
     });
   }
 
-  async function saveReturnRecipient() {
-    if (!canArrangeReturn.value || state.savingRecipient || state.submitting) return;
+  function saveReturnRecipient() {
+    if (!canArrangeReturn.value || state.showManual || state.submitting) return;
     const data = Object.fromEntries(Object.entries(state.recipientDraft).map(([key, value]) => [key, value.trim()]));
     if (!data.name || !data.provinceName || !data.cityName || !data.districtName || !data.detailAddress) {
       sheep.$helper.toast('请完整填写收件人、所在地区和详细地址');
@@ -430,17 +404,41 @@
       sheep.$helper.toast('请输入正确的手机号或固定电话');
       return;
     }
-    state.savingRecipient = true;
+    state.pickupRecipient = data;
+    state.showRecipient = false;
+  }
+
+  function returnDetails() {
+    return {
+      returnDescription: state.returnDescription.trim(),
+      returnMediaUrls: state.media.map((file) => file.url),
+    };
+  }
+
+  async function addMedia() {
+    if (state.uploading || state.submitting || state.media.length >= 4) return;
+    state.uploading = true;
     try {
-      const { code, data: recipient } = await AfterSaleApi.updateReturnRecipient(state.id, data);
-      if (code !== 0) return;
-      state.returnRecipient = recipient;
-      state.showRecipient = false;
-      uni.showToast({ title: '本次退货地址已更新', icon: 'none' });
-    } catch {
-      sheep.$helper.toast('地址保存失败，请重试');
+      const { tempFiles } = await uni.chooseMedia({
+        count: 4 - state.media.length, mediaType: ['image', 'video'], maxDuration: 30,
+      });
+      for (const file of tempFiles) {
+        const video = file.fileType === 'video';
+        if (video && file.duration > 30) {
+          sheep.$helper.toast('请选择30秒以内的视频');
+          continue;
+        }
+        const res = await FileApi.uploadFile(file.tempFilePath, 'after-sale');
+        if (res?.code !== 0 || !res.data) {
+          sheep.$helper.toast(res?.msg || '上传失败，请重试');
+          break;
+        }
+        state.media.push({ url: res.data, thumbnail: video ? file.thumbTempFilePath : file.tempFilePath, video });
+      }
+    } catch (error) {
+      if (!error?.errMsg?.includes('cancel')) sheep.$helper.toast('选择或上传凭证失败');
     } finally {
-      state.savingRecipient = false;
+      state.uploading = false;
     }
   }
 
@@ -490,7 +488,7 @@
   }
 
   async function subRefund() {
-    if (state.submitting || state.savingRecipient || !canArrangeReturn.value) return;
+    if (state.submitting || state.uploading || !canArrangeReturn.value) return;
     const express = state.expresses[state.expressIndex];
     if (!express) {
       sheep.$helper.toast('请先选择物流公司');
@@ -500,6 +498,7 @@
       id: state.id,
       logisticsId: express.id,
       logisticsNo: state.logisticsNo.trim(),
+      ...returnDetails(),
     };
     if (!data.logisticsNo) {
       sheep.$helper.toast('请填写物流单号');
@@ -526,7 +525,7 @@
       [areaName, item.detailAddress || item.address]
         .filter(Boolean)
         .join(' ');
-    return { ...item, name, mobile, addressText };
+    return { ...item, name, mobile, areaName, addressText };
   }
 
   async function loadPickup() {
@@ -544,10 +543,11 @@
           setPickupAddress(previewAddress);
         }
         state.weight = String(state.preview.defaultWeight || state.preview.packageWeight || 1);
-        if (state.preview.appointmentTime) {
-          const appointment = dayjs(state.preview.appointmentTime);
-          state.appointmentDate = appointment.format('YYYY-MM-DD');
-          state.appointmentTime = appointment.format('HH:mm');
+        if (!state.appointmentTime) {
+          const earliest = Math.max(Date.now() + 1, dayjs(state.preview.appointmentTime).valueOf() || 0);
+          const next = nextSlot(earliest);
+          state.appointmentDate = next.date;
+          state.appointmentTime = next.time;
         }
       }
     } catch {
@@ -561,12 +561,15 @@
     try {
       const shipmentRes = await AfterSaleApi.getReturnShipment(state.id);
       if (shipmentRes.code === 0) {
+        const previous = state.shipment?.status;
         state.shipment = shipmentRes.data;
-        state.shipmentLoaded = true;
         if (['CANCELLED', 'CREATE_FAILED'].includes(state.shipment?.status)) {
+          state.pickupRecipient = null;
           state.requestNo = '';
           uni.removeStorageSync(`return-shipment-request-${state.id}`);
+          if (previous && !(await loadClaim())) throw new Error('退货地址读取失败');
         }
+        state.shipmentLoaded = true;
         return;
       }
     } catch {
@@ -590,7 +593,7 @@
   }
 
   async function createShipment() {
-    if (state.submitting || state.savingRecipient) return;
+    if (state.submitting || state.uploading) return;
     if (!state.pickupAddress?.id) {
       sheep.$helper.toast('请选择取件地址');
       return;
@@ -607,8 +610,7 @@
       sheep.$helper.toast('请选择预约取件时间');
       return;
     }
-    const appointment = dayjs(`${state.appointmentDate}T${state.appointmentTime}:00`);
-    if (!appointment.isValid() || appointment.valueOf() <= Date.now()) {
+    if (!available(state.appointmentDate, state.appointmentTime)) {
       sheep.$helper.toast('请选择晚于当前时间的取件时间');
       return;
     }
@@ -629,7 +631,9 @@
         districtName: address.districtName,
         detailAddress: address.detailAddress || address.address,
         packageWeight: Number(state.weight),
-        appointmentTime: appointment.valueOf(),
+        appointmentTime: slotStart(state.appointmentDate, state.appointmentTime),
+        returnRecipient: state.pickupRecipient || undefined,
+        ...returnDetails(),
       });
       const { code, data, msg } = response || {};
       if (code != null && code !== 0) {
@@ -663,6 +667,7 @@
       } else {
         sheep.$helper.toast(statusText(state.shipment.status));
       }
+      await loadClaim().catch(() => false);
     } catch {
       sheep.$helper.toast('预约结果待确认，请查看取件状态');
       await refreshShipment();
@@ -717,6 +722,15 @@
     state.expresses = data;
   }
 
+  async function loadClaim() {
+    const { code, data } = await AfterSaleApi.getAfterSale(state.id);
+    if (code !== 0 || !data) return false;
+    state.afterSale = data;
+    state.returnRecipient = data.returnRecipient;
+    state.waitingForReturn = data.way === 20 && data.status === 20;
+    return true;
+  }
+
   onLoad((options) => {
     if (!options.id) {
       sheep.$helper.toast(`缺少订单信息，请检查`);
@@ -727,13 +741,7 @@
     state.requestNo = uni.getStorageSync(`return-shipment-request-${state.id}`) || '';
     // 获得快递物流列表
     getExpressList();
-    AfterSaleApi.getAfterSale(state.id).then(({ code, data }) => {
-      if (code === 0 && data) {
-        state.afterSale = data;
-        state.returnRecipient = data.returnRecipient;
-        state.waitingForReturn = data.way === 20 && data.status === 20;
-      }
-    });
+    loadClaim();
     refreshShipment();
     loadPickup();
   });
@@ -746,13 +754,15 @@
 </script>
 <style lang="scss" scoped>
   .apply-return {
-    padding: 24rpx;
+    background: #f6f6f7;
+    color: #202028;
+    font-size: 28rpx;
+    padding-bottom: 8rpx;
   }
   .return-card {
     background: #fff;
-    border-radius: 20rpx;
-    padding: 24rpx 28rpx;
-    margin-bottom: 24rpx;
+    padding: 24rpx 38rpx;
+    margin-bottom: 16rpx;
   }
   .card-title {
     display: flex;
@@ -762,11 +772,7 @@
     font-weight: 600;
     margin-bottom: 12rpx;
   }
-  .card-note {
-    color: #999;
-    font-size: 22rpx;
-    font-weight: 400;
-  }
+
   .info-row {
     display: flex;
     justify-content: space-between;
@@ -780,17 +786,13 @@
     color: #333;
     text-align: right;
   }
-  .refund-price,
   .shipment-status,
   .appointment-value,
   .edit-link,
   .trace-link {
     color: var(--ui-BG-Main);
   }
-  .refund-price {
-    font-size: 32rpx;
-    font-weight: 600;
-  }
+
   .shipment-status {
     font-size: 26rpx;
     font-weight: 400;
@@ -832,24 +834,16 @@
     border: 1rpx solid #e5e5e5;
     border-radius: 16rpx;
     padding: 22rpx 8rpx;
+    font-size: 28rpx;
+    font-weight: 500;
   }
   .delivery-tab.active {
     border-color: var(--ui-BG-Main);
     color: var(--ui-BG-Main);
     background: var(--ui-BG-Main-tag);
   }
-  .tab-title {
-    font-size: 28rpx;
-    font-weight: 500;
-  }
-  .tab-subtitle {
-    font-size: 22rpx;
-    color: #999;
-    margin-top: 6rpx;
-  }
-  .active .tab-subtitle {
-    color: var(--ui-BG-Main);
-    opacity: 0.7;
+  .delivery-tab > text {
+    font-size: 38rpx;
   }
   .form-row {
     display: flex;
@@ -901,6 +895,7 @@
     flex-shrink: 0;
   }
   .address-content {
+    text-align: right;
     flex: 1;
     min-width: 0;
   }
@@ -916,35 +911,9 @@
     line-height: 1.6;
     margin-top: 8rpx;
   }
-  .address-manage {
-    padding: 18rpx 0;
-    text-align: right;
-    color: var(--ui-BG-Main);
-    font-size: 24rpx;
-  }
-  .merchant-address {
-    display: block;
-  }
-  .merchant-heading {
-    display: flex;
-    justify-content: space-between;
-    color: #666;
-    font-size: 28rpx;
-    margin-bottom: 10rpx;
-  }
   .edit-link {
+    margin-top: 12rpx;
     font-size: 24rpx;
-  }
-  .weight-input {
-    display: flex;
-    align-items: center;
-    gap: 12rpx;
-  }
-  .weight-input input {
-    width: 140rpx;
-    text-align: right;
-    font-size: 28rpx;
-    color: #333;
   }
   .fee-row {
     display: flex;
@@ -955,33 +924,61 @@
     color: #666;
     font-size: 28rpx;
   }
-  .fee-tag {
-    font-size: 20rpx;
-    background: #f6f6f6;
-    border-radius: 6rpx;
-    padding: 6rpx 10rpx;
-    margin-right: 12rpx;
-    color: #999;
-  }
   .fee-value {
-    color: #333;
-    font-size: 28rpx;
+    font-weight: 600;
+    color: #202028;
   }
-  .fee-note {
-    color: #999;
-    font-size: 22rpx;
-    text-align: right;
-    margin-top: 12rpx;
+  .description {
+    margin-top: 20rpx;
+    padding: 24rpx;
+    background: #f6f6f8;
+    border-radius: 14rpx;
+    min-height: 146rpx;
+    position: relative;
+    textarea { width: 100%; height: 114rpx; font-size: 28rpx; }
+    text { position: absolute; bottom: 16rpx; right: 20rpx; color: #8e8e99; font-size: 22rpx; }
   }
-  .manual-hint,
-  .scope-note {
-    background: #f7f7f8;
-    border-radius: 12rpx;
-    padding: 20rpx;
-    color: #999;
-    font-size: 24rpx;
-    line-height: 1.7;
+  .upload, .media {
+    display: flex;
+    align-items: center;
     margin-top: 24rpx;
+    gap: 16rpx;
+  }
+  .upload {
+    border: 2rpx dashed #d9d9e0;
+    border-radius: 12rpx;
+    height: 88rpx;
+    justify-content: center;
+    font-size: 26rpx;
+    text { color: #8e8e99; }
+  }
+  .attachment {
+    position: relative;
+    image { width: 150rpx; height: 150rpx; border-radius: 12rpx; }
+    .remove, .video-tag {
+      position: absolute;
+      color: white;
+      background: rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+    .remove { right: -6rpx; top: -6rpx; width: 44rpx; line-height: 44rpx; border-radius: 50%; }
+    .video-tag { left: 0; bottom: 8rpx; padding: 4rpx 8rpx; font-size: 22rpx; }
+  }
+  .slot-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18rpx;
+    margin: 32rpx 0;
+  }
+  .slot {
+    margin: 0;
+    border: 2rpx solid #dedee4;
+    border-radius: 14rpx;
+    font-size: 26rpx;
+    line-height: 80rpx;
+    color: #22222a;
+    &.selected { color: #dc1736; background: #fff5f6; border-color: #dc1736; }
+    &[disabled] { color: #aaaab3; background: #f5f5f6; border-color: transparent; }
   }
   .footer-actions {
     display: flex;

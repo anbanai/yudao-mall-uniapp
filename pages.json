@@ -235,11 +235,11 @@
                 {
                   "path": "aftersale/return-delivery",
                   "style": {
-                    "navigationBarTitleText": "退货物流"
+                    "navigationBarTitleText": "退货退款详情"
                   },
                   "meta": {
                     "auth": true,
-                    "title": "退货物流"
+                    "title": "退货退款详情"
                   }
                 },
 				{

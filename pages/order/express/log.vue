@@ -1,7 +1,31 @@
 <!-- 物流追踪 -->
 <template>
-  <s-layout title="物流信息">
+  <s-layout title="物流信息" :navbar="state.info.id ? 'inner' : 'normal'">
     <view class="log-wrap">
+      <view v-if="state.info.id" class="order-banner">
+        <view
+          class="status-summary"
+          :style="{
+            '--nav-height': sheep.$platform.navbar + 'px',
+            '--order-bg': sheep.$url.css('/static/img/shop/order/order_bg.png'),
+          }"
+        >
+          <view class="status-info">
+            <view class="status-title">{{ shipmentStatus(shipment, state.tracks) }}</view>
+            <view v-if="shipment.logisticsName" class="status-description">{{ shipment.logisticsName }}</view>
+          </view>
+          <text class="status-icon sicon-delivery" aria-hidden="true" />
+        </view>
+        <view class="number-row">
+          <text class="number-label">运单编号</text>
+          <text class="serial">{{ shipment.logisticsNo || '待更新' }}</text>
+          <button
+            v-if="shipment.logisticsNo"
+            class="ss-reset-button number-copy _icon-copy-o"
+            @tap="sheep.$helper.copyText(shipment.logisticsNo, '请长按物流单号选择复制')"
+          >复制</button>
+        </view>
+      </view>
       <view v-if="state.info.subOrders?.length > 1" class="parcel-options">
         <button
           v-for="(parcel, index) in state.info.subOrders"
@@ -12,19 +36,6 @@
         >
           包裹 {{ parcel.parcelIndex ?? index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity : '' }}
         </button>
-      </view>
-      <view v-if="state.info.id" class="order-banner">
-        <view class="status-title">{{ shipmentStatus(shipment, state.tracks) }}</view>
-        <view v-if="shipment.logisticsName" class="status-description">{{ shipment.logisticsName }}</view>
-        <view class="number-row">
-          <text class="number-label">运单编号</text>
-          <text class="serial">{{ shipment.logisticsNo || '待更新' }}</text>
-          <button
-            v-if="shipment.logisticsNo"
-            class="ss-reset-button number-copy"
-            @tap="sheep.$helper.copyText(shipment.logisticsNo, '请长按物流单号选择复制')"
-          >复制</button>
-        </view>
       </view>
       <DeliverySummary v-if="state.info.receiverAreaId > 0" :order="state.info" />
 

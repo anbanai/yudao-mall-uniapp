@@ -1,60 +1,15 @@
 <!-- 售后详情 -->
 <template>
-  <s-layout title="售后详情" :navbar="!isEmpty(state.info) && state.loading ? 'inner' : 'normal'">
+  <s-layout title="售后详情" navbarBackgroundColor="#fff1ec">
     <view class="content_box" v-if="!isEmpty(state.info) && state.loading">
-      <!-- 步骤条 -->
-      <view
-        class="steps-box ss-flex"
-        :style="[
-          {
-            marginTop: '-' + Number(statusBarHeight + 88) + 'rpx',
-            paddingTop: Number(statusBarHeight + 88) + 'rpx',
-          },
-        ]"
-      >
-        <view class="ss-flex">
-          <view class="steps-item" v-for="(item, index) in state.list" :key="index">
-            <view class="ss-flex">
-              <text
-                class="sicon-circleclose"
-                v-if="state.list.length - 1 === index && [61, 62, 63].includes(state.info.status)"
-              />
-              <text
-                class="sicon-circlecheck"
-                v-else
-                :class="state.active >= index ? 'activity-color' : 'info-color'"
-              />
-
-              <view
-                v-if="state.list.length - 1 !== index"
-                class="line"
-                :class="state.active >= index ? 'activity-bg' : 'info-bg'"
-              />
-            </view>
-            <view
-              class="steps-item-title"
-              :class="state.active >= index ? 'activity-color' : 'info-color'"
-            >
-              {{ item.title }}
-            </view>
-          </view>
+      <sale-status :info="state.info" :pickup-status="pickupStatus" />
+      <view class="progress" @tap="sheep.$router.go('/pages/order/aftersale/log', { id: state.id })">
+        <view class="section-title ss-flex ss-row-between">
+          <text>售后进度</text>
+          <view class="all">查看全部 <text class="cicon-forward" /></view>
         </view>
-      </view>
-
-      <!-- 服务状态 -->
-      <view
-        class="status-box ss-flex ss-col-center ss-row-between ss-m-x-20"
-        @tap="sheep.$router.go('/pages/order/aftersale/log', { id: state.id })"
-      >
-        <view class="">
-          <view class="status-text">
-            {{ formatAfterSaleStatusDescription(state.info) }}
-          </view>
-          <view class="status-time">
-            {{ sheep.$helper.timeFormat(state.info.updateTime, 'yyyy-mm-dd hh:MM:ss') }}
-          </view>
-        </view>
-        <text class="ss-iconfont _icon-forward" style="color: #666" />
+        <view class="latest">{{ state.latest?.content || formatAfterSaleStatusDescription(state.info) }}</view>
+        <view class="time">{{ sheep.$helper.timeFormat(state.latest?.createTime || state.info.updateTime, 'yyyy-mm-dd hh:MM:ss') }}</view>
       </view>
 
       <!-- 退款金额 -->
@@ -68,46 +23,39 @@
           :img="state.info.picUrl"
           :title="state.info.spuName"
           :titleWidth="480"
-          :skuText="state.info.properties.map((property) => property.valueName).join(' ')"
+          :skuText="(state.info.properties || []).map((property) => property.valueName).join(' ')"
           :num="state.info.count"
         />
       </view>
 
       <!-- 服务内容 -->
       <view class="aftersale-content">
+        <view class="section-title">售后信息</view>
         <view class="aftersale-item ss-flex ss-col-center">
-          <view class="item-title">服务单号：</view>
+          <view class="item-title">服务单号</view>
           <view class="item-content ss-m-r-16">{{ state.info.no }}</view>
           <button class="ss-reset-button copy-btn" @tap="onCopy">复制</button>
         </view>
         <view class="aftersale-item ss-flex ss-col-center">
-          <view class="item-title">申请时间：</view>
+          <view class="item-title">申请时间</view>
           <view class="item-content">
             {{ sheep.$helper.timeFormat(state.info.createTime, 'yyyy-mm-dd hh:MM:ss') }}
           </view>
         </view>
         <view class="aftersale-item ss-flex ss-col-center">
-          <view class="item-title">售后类型：</view>
-          <view class="item-content">{{ state.info.way === 10 ? '仅退款' : '退款退货' }}</view>
+          <view class="item-title">售后类型</view>
+          <view class="item-content">{{ state.info.way === 10 ? '仅退款' : '退货退款' }}</view>
         </view>
         <view class="aftersale-item ss-flex ss-col-center">
-          <view class="item-title">申请原因：</view>
+          <view class="item-title">申请原因</view>
           <view class="item-content">{{ state.info.applyReason }}</view>
         </view>
-        <view class="aftersale-item ss-flex ss-col-center">
-          <view class="item-title">相关描述：</view>
+        <view v-if="state.info.applyDescription" class="aftersale-item ss-flex ss-col-center">
+          <view class="item-title">相关描述</view>
           <view class="item-content">{{ state.info.applyDescription }}</view>
         </view>
       </view>
 
-      <view v-if="state.info.way === 20 && state.info.status === 20" class="return-shipment-box ss-m-x-20">
-        <view class="return-shipment-title">退货收件信息</view>
-        <template v-if="state.info.returnRecipient">
-          <view class="return-shipment-row" selectable>{{ state.info.returnRecipient.name }} {{ state.info.returnRecipient.phone }}</view>
-          <view class="return-shipment-row" selectable>{{ state.info.returnRecipient.address }}</view>
-        </template>
-        <view v-else class="return-shipment-row">请联系客服确认退货地址后再寄出。</view>
-      </view>
       <view v-if="state.returnShipment" class="return-shipment-box ss-m-x-20">
         <view class="return-shipment-title ss-flex ss-row-between">
           <text>上门取件</text>
@@ -119,9 +67,9 @@
           >运单号：{{ state.returnShipment.waybillNo }}</view
         >
         <view v-if="state.returnShipment.appointmentTime" class="return-shipment-row"
-          >预约时间：{{ state.returnShipment.appointmentTime }}</view
+          >预约时间：{{ sheep.$helper.timeFormat(state.returnShipment.appointmentTime, 'yyyy-mm-dd hh:MM') }}</view
         >
-        <view v-if="state.info.status !== 20 && state.returnShipment.returnAddress" class="return-shipment-row"
+        <view v-if="pickupStatus && state.returnShipment.returnAddress" class="return-shipment-row"
           >退货地址：{{ state.returnShipment.warehouseName ? `${state.returnShipment.warehouseName}，` : '' }}{{ state.returnShipment.returnAddress }}</view
         >
         <view class="return-shipment-row"
@@ -144,25 +92,14 @@
           v-if="state.info.buttons?.includes('cancel')"
           @tap="onApply(state.info.id)"
         >
-          取消申请
+          取消售后
         </button>
         <button
-          class="ss-reset-button btn"
+          class="ss-reset-button btn pickup-btn"
           v-if="state.info.buttons?.includes('delivery')"
-          @tap="sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.info.id, mode: 'manual' })"
+          @tap="openReturnShipment"
         >
-          填写其他物流
-        </button>
-        <button
-          class="ss-reset-button contcat-btn btn pickup-btn"
-          v-if="
-            state.info.status === 20 &&
-            (!state.returnShipment ||
-              ['CREATE_FAILED', 'CANCELLED'].includes(state.returnShipment.status))
-          "
-          @tap="sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.info.id })"
-        >
-          一键退货/预约取件
+          {{ pickupStatus ? '查看取件详情' : '一键退货/自行寄回' }}
         </button>
         <button
           v-if="state.info.status === 62 && state.info.orderId"
@@ -171,7 +108,9 @@
         >
           返回订单查看售后选项
         </button>
-        <button class="ss-reset-button contcat-btn btn" @tap="onContactKefu"> 联系客服 </button>
+        <button class="ss-reset-button btn contact" @tap="onContactKefu">
+          <uni-icons type="headphones" size="16" /> 联系客服
+        </button>
       </view>
     </su-fixed>
   </s-layout>
@@ -180,7 +119,8 @@
 <script setup>
   import sheep from '@/sheep';
   import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
-  import { reactive } from 'vue';
+  import { computed, reactive } from 'vue';
+  import SaleStatus from './sale-status.vue';
   import { isEmpty } from '@/sheep/helper/lodash';
   import {
     fen2yuan,
@@ -190,25 +130,16 @@
   import AfterSaleApi from '@/sheep/api/trade/afterSale';
   import { showKefuModal } from '@/sheep/hooks/useModal';
 
-  const statusBarHeight = sheep.$platform.device.statusBarHeight * 2;
-  const headerBg = sheep.$url.css('/static/img/shop/order/order_bg.png');
   const state = reactive({
     id: 0, // 售后编号
     info: {}, // 收货信息
     loading: false,
-    active: 0, // 在 list 的激活位置
+    latest: null,
     returnShipment: null,
-    list: [
-      {
-        title: '提交申请',
-      },
-      {
-        title: '处理中',
-      },
-      {
-        title: '完成',
-      },
-    ], // 时间轴
+  });
+  const pickupStatus = computed(() => {
+    const status = state.returnShipment?.status;
+    return status && !['CREATE_FAILED', 'CANCELLED'].includes(status) ? returnShipmentStatus(status) : '';
   });
   let hasShown = false;
   let pageVisible = true;
@@ -306,16 +237,8 @@
       state.returnShipment = null;
     }
 
-    // 处理时间轴
-    if ([10].includes(state.info.status)) {
-      state.active = 0;
-    } else if ([20, 30, 40].includes(state.info.status)) {
-      state.active = 1;
-    } else if (state.info.status === 50) {
-      state.active = 2;
-    } else if ([61, 62, 63].includes(state.info.status)) {
-      state.active = 2;
-    }
+    const logs = await AfterSaleApi.getAfterSaleLogList(id).catch(() => null);
+    state.latest = logs?.code === 0 ? logs.data?.[0] : null;
   }
 
   onLoad((options) => {
@@ -342,140 +265,45 @@
 </script>
 
 <style lang="scss" scoped>
-  // 步骤条
-  .steps-box {
-    width: 100%;
-    height: 190rpx;
-    background: v-bind(headerBg) no-repeat,
-      linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-    background-size: 750rpx 100%;
-    padding-left: 72rpx;
-
-    .steps-item {
-      .sicon-circleclose {
-        font-size: 24rpx;
-        color: #fff;
-      }
-
-      .sicon-circlecheck {
-        font-size: 24rpx;
-      }
-
-      .steps-item-title {
-        font-size: 24rpx;
-        font-weight: 400;
-        margin-top: 16rpx;
-        margin-left: -36rpx;
-        width: 100rpx;
-        text-align: center;
-      }
-    }
+  .content_box {
+    background: #f6f6f7;
+    color: #1c1c24;
+    padding-bottom: 24rpx;
+    font-size: 28rpx;
   }
-
-  .activity-color {
-    color: #fff;
+  .progress, .aftersale-content, .order-shop {
+    background: white;
+    padding: 28rpx 38rpx;
+    margin-bottom: 16rpx;
   }
-
-  .info-color {
-    color: rgba(#fff, 0.4);
+  .section-title { font-weight: 600; font-size: 30rpx; margin-bottom: 24rpx; }
+  .all, .time { font-size: 24rpx; font-weight: 400; color: #858590; }
+  .time { margin: 12rpx 0 0 42rpx; }
+  .latest { padding-left: 42rpx; position: relative; font-weight: 500; }
+  .latest::before {
+    content: '';
+    position: absolute;
+    left: 6rpx;
+    top: 14rpx;
+    width: 14rpx;
+    height: 14rpx;
+    background: #df1535;
+    border-radius: 50%;
+    box-shadow: 0 0 0 8rpx #ffe8ec;
   }
-
-  .activity-bg {
-    background: #fff;
-  }
-
-  .info-bg {
-    background: rgba(#fff, 0.4);
-  }
-
-  .line {
-    width: 270rpx;
-    height: 4rpx;
-  }
-
-  // 服务状态
-  .status-box {
-    position: relative;
-    z-index: 3;
-    background-color: #fff;
-    border-radius: 20rpx 20rpx 0px 0px;
-    padding: 20rpx;
-    margin-top: -20rpx;
-
-    .status-text {
-      font-size: 28rpx;
-
-      font-weight: 500;
-      color: rgba(51, 51, 51, 1);
-      margin-bottom: 20rpx;
-    }
-
-    .status-time {
-      font-size: 24rpx;
-
-      font-weight: 400;
-      color: rgba(153, 153, 153, 1);
-    }
-  }
-
-  // 退款金额
   .aftersale-money {
-    background-color: #fff;
-    height: 98rpx;
-    padding: 0 20rpx;
-    margin: 20rpx;
-
-    .aftersale-money--title {
-      font-size: 28rpx;
-
-      font-weight: 500;
-      color: rgba(51, 51, 51, 1);
-    }
-
-    .aftersale-money--num {
-      font-size: 28rpx;
-      font-family: OPPOSANS;
-      font-weight: 500;
-      color: #ff3000;
-    }
+    background: white;
+    padding: 0 38rpx;
+    height: 104rpx;
+    font-size: 30rpx;
+    font-weight: 600;
+    border-bottom: 1rpx solid #ededf1;
   }
-
-  // order-shop
-  .order-shop {
-    padding: 20rpx;
-    background-color: #fff;
-    margin: 0 20rpx 20rpx 20rpx;
-  }
-
-  // 服务内容
-  .aftersale-content {
-    background-color: #fff;
-    padding: 20rpx;
-    margin: 0 20rpx;
-
-    .aftersale-item {
-      height: 60rpx;
-
-      .copy-btn {
-        background: #eeeeee;
-        color: #333;
-        border-radius: 20rpx;
-        width: 75rpx;
-        height: 40rpx;
-        font-size: 22rpx;
-      }
-
-      .item-title {
-        color: #999;
-        font-size: 28rpx;
-      }
-
-      .item-content {
-        color: #333;
-        font-size: 28rpx;
-      }
-    }
-  }
+  .aftersale-money--num { font-size: 44rpx; color: #df1535; font-variant-numeric: tabular-nums; }
+  .aftersale-item { min-height: 70rpx; }
+  .item-title { color: #797985; margin-right: 32rpx; flex-shrink: 0; }
+  .item-content { flex: 1; text-align: right; word-break: break-all; }
+  .copy-btn { font-size: 24rpx; color: #777783; line-height: 60rpx; margin: 0; }
 
   .return-shipment-box {
     margin-top: 20rpx;
@@ -504,27 +332,30 @@
 
   .foot_box {
     display: flex;
-    flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 12rpx;
-    padding: 16rpx 20rpx;
-    background-color: #fff;
-
+    align-items: center;
+    gap: 14rpx;
+    padding: 18rpx 26rpx;
+    background: #fff;
+    border-top: 1rpx solid #ededf1;
     .btn {
-      flex: 0 0 auto;
-      padding: 0 20rpx;
       margin: 0;
-      line-height: 60rpx;
-      white-space: nowrap;
-      border-radius: 30rpx;
+      padding: 0 24rpx;
+      border: 1rpx solid #dedee5;
+      border-radius: 44rpx;
+      line-height: 80rpx;
       font-size: 26rpx;
-      color: #333;
-      background: #eee;
+      color: #262631;
+      white-space: nowrap;
     }
-
     .pickup-btn {
+      flex: 1;
       color: #fff;
-      background: var(--ui-BG-Main-gradient);
+      font-weight: 600;
+      background: linear-gradient(105deg, #d90d30, #ee435b);
+      border: none;
+      padding: 0 8rpx;
     }
+    .contact { border: none; padding: 0 8rpx; }
   }
 </style>
