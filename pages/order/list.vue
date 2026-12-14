@@ -59,19 +59,6 @@
         <view v-if="!order.singleItem && order.preSaleDays > 0" class="order-presale">
           <text class="presale">预售 · 付款后{{ order.preSaleDays }}天内发货</text>
         </view>
-        <view v-for="(parcel, index) in order.subOrders" :key="parcel.id">
-          <view v-if="order.deliveryType === 1 && (order.parcelCount ?? order.subOrders.length) > 1" class="parcel-tracking-card">
-            <view class="parcel-info">
-              <text class="parcel-number">包裹 {{ parcel.parcelIndex ?? index + 1 }}</text>
-              <text v-if="parcel.senderCity" class="parcel-origin">{{ parcel.senderCity }}发货</text>
-              <text class="parcel-status">{{ parcelStatus(order, parcel) }}</text>
-            </view>
-            <button v-if="parcel.logisticsNo" class="ss-reset-button parcel-logistics-button"
-              @tap.stop="openOrderLogistics(order.id, parcel.id)">
-              查看物流<text class="cicon-forward" />
-            </button>
-          </view>
-        </view>
         <view v-if="order.userRemark" class="order-remark ss-m-t-10">
           <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
         </view>
@@ -187,13 +174,6 @@
   import { openOrderLogistics } from './hooks/useOrderLogistics';
 
   // 数据
-  function parcelStatus(order, parcel) {
-    return formatOrderStatus(
-      { ...parcel, commentStatus: order.commentStatus },
-      order.items.filter((item) => item.subOrderId === parcel.id),
-    );
-  }
-
   const state = reactive({
     currentTab: 0, // 选中的 tabMaps 下标
     tabsKey: 0,
@@ -506,7 +486,7 @@
     margin-bottom: 4px;
   }
 
-  .order-no, .list-line, .order-actions, .parcel-info, .parcel-tracking-card {
+  .order-no, .list-line, .order-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -603,35 +583,8 @@
     margin-top: 10px;
   }
 
-  .parcel-tracking-card {
-    justify-content: space-between;
-    padding: 8px 10px;
-    margin-top: 6px;
-    border-radius: 6px;
-    background: #f7f8f9;
-    font-size: 12px;
-  }
-
-  .parcel-info {
-    gap: 10px;
-  }
-
-  .parcel-number {
-    font-weight: 600;
-  }
-
-  .parcel-origin, .order-quantity {
+  .order-quantity {
     color: var(--ui-TC-2);
-  }
-
-  .parcel-status {
-    color: var(--ui-TC-1);
-  }
-
-  .parcel-logistics-button {
-    color: var(--ui-BG-Main);
-    line-height: 26px;
-    font-size: 12px;
   }
 
   .pay-box {
