@@ -71,8 +71,8 @@
         ]"
       >
         <view v-for="(group, index) in merchantGroups" :key="group.key">
-          <view v-if="merchantGroups.length > 1 && state.orderInfo.deliveryType === 1 && group.subOrder?.senderCity" class="merchant-logistics-row">
-            <text>包裹 {{ index + 1 }} · {{ group.subOrder.senderCity }}发货 · 运费 ¥{{ fen2yuan(group.subOrder.deliveryPrice) }}</text>
+          <view v-if="state.orderInfo.subOrders?.length > 1 && state.orderInfo.deliveryType === 1 && group.subOrder" class="merchant-logistics-row">
+            <text>包裹 {{ group.subOrder.parcelIndex ?? index + 1 }}{{ group.subOrder.senderCity ? ' · ' + group.subOrder.senderCity + '发货' : '' }} · 运费 ¥{{ fen2yuan(group.subOrder.deliveryPrice) }}</text>
             <button v-if="group.subOrder.logisticsNo && (isCompletedOrder || !group.items.length)" class="ss-reset-button copy-btn"
               @tap.stop="openOrderLogistics(state.orderInfo.id, group.subOrder.id)">查看物流</button>
           </view>
@@ -107,11 +107,18 @@
                   {{ afterSaleAction(item) }}
                 </button>
                 <button
-                  v-if="state.orderInfo.status === 30 && !item.commentStatus"
+                  v-if="canCommentOnOrderItem(state.orderInfo, item)"
                   class="ss-reset-button action-button"
                   @tap.stop="onComment(state.orderInfo.id)"
                 >
                   去评价
+                </button>
+                <button
+                  v-else-if="isItemInAfterSale(item) && hasTracking(group) && (group.subOrder || item.subOrderId == null)"
+                  class="ss-reset-button action-button"
+                  @tap.stop="openOrderLogistics(state.orderInfo.id, group.subOrder?.id ?? null)"
+                >
+                  查看物流
                 </button>
                 <button
                   v-if="state.orderInfo.status === 30"
@@ -390,7 +397,7 @@
           </button>
           <button
             class="ss-reset-button cancel-btn"
-            v-if="state.orderInfo.buttons?.includes('express') && (isCompletedOrder || !merchantGroups.some(hasTracking))"
+            v-if="state.orderInfo.buttons?.includes('express') && (isCompletedOrder ? !merchantGroups.some((group) => group.items.some((item) => isItemInAfterSale(item) && (group.subOrder || item.subOrderId == null)) && hasTracking(group)) : !merchantGroups.some(hasTracking))"
             @tap="onExpress(state.orderInfo.id)"
           >
             查看物流
@@ -417,7 +424,7 @@
             删除订单
           </button>
           <button
-            v-if="isCompletedOrder"
+            v-if="isCompletedOrder && (state.orderInfo.buttons?.includes('comment') || allItemsCommented)"
             class="ss-reset-button cancel-btn"
             :disabled="allItemsCommented"
             @tap="onComment(state.orderInfo.id)"
@@ -485,7 +492,7 @@
 
 <script setup>
   import { usePaymentClock } from './hooks/usePaymentClock';
-  import { canApplyAfterSale, combinationStatusLabel, paymentCountdownText, remainingPaymentSeconds } from '@/sheep/helper/orderStatus.mjs';
+  import { canApplyAfterSale, canCommentOnOrderItem, combinationStatusLabel, isItemInAfterSale, paymentCountdownText, remainingPaymentSeconds } from '@/sheep/helper/orderStatus.mjs';
   import { orderFulfillmentGroups } from '@/sheep/helper/orderMerchant.mjs';
   import sheep from '@/sheep';
   import { onLoad, onShow } from '@dcloudio/uni-app';

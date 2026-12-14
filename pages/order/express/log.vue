@@ -5,7 +5,7 @@
       <view v-if="state.info.subOrders?.length > 1" class="parcel-options">
         <button v-for="(parcel, index) in state.info.subOrders" :key="parcel.id"
           class="ss-reset-button parcel-option" :class="{ active: selectedParcel?.id === parcel.id }"
-          @tap="selectParcel(parcel)">包裹 {{ index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity : '' }}</button>
+          @tap="selectParcel(parcel)">包裹 {{ parcel.parcelIndex ?? index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity : '' }}</button>
       </view>
       <!-- 商品信息 -->
       <view class="log-card" v-if="state.info.id">
@@ -145,7 +145,8 @@
   );
   const shipment = computed(() => selectedParcel.value || state.info);
   const parcelItems = computed(() => (state.info.items || []).filter((item) =>
-    !state.subOrderId || String(item.subOrderId) === String(state.subOrderId),
+    state.subOrderId === null ? item.subOrderId == null
+      : !state.subOrderId || String(item.subOrderId) === String(state.subOrderId),
   ));
   const goodsImages = computed(() => parcelItems.value.filter((item) => item.picUrl));
   const parcelNames = computed(() => parcelItems.value.map((item) => item.spuName).join('、'));
@@ -179,7 +180,7 @@
       (orderId) => OrderApi.getOrderDetail(orderId, undefined, { showError: false }),
       id,
     );
-    if (!state.subOrderId) {
+    if (state.subOrderId === undefined) {
       const parcels = state.info.subOrders || [];
       if (parcels.length) selectParcel(parcels.find((parcel) => parcel.logisticsNo) || parcels[0]);
       else getExpressDetail(state.orderId);
@@ -188,8 +189,8 @@
 
   onLoad((options) => {
     state.orderId = options.id;
-    state.subOrderId = options.subOrderId;
-    if (state.subOrderId) getExpressDetail(state.orderId, state.subOrderId);
+    state.subOrderId = String(options.legacy) === '1' ? null : options.subOrderId || undefined;
+    if (state.subOrderId !== undefined) getExpressDetail(state.orderId, state.subOrderId);
     getOrderDetail(state.orderId);
   });
 

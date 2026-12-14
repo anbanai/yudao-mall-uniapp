@@ -362,11 +362,12 @@ test('logistics entry selects a shipped parcel and switching resets the expanded
   assert.deepEqual(requests, [['1', 12], ['1', 11]]);
 });
 
-test('logistics entry preserves explicit parcel ids and legacy orders without parcels', async () => {
-  for (const subOrderId of ['11', undefined]) {
+test('logistics entry preserves explicit parcel ids and can select the legacy shipment', async () => {
+  for (const subOrderId of ['11', undefined, null]) {
     const requests = [];
-    const info = { id: 1, logisticsNo: 'LEGACY', items: [{ id: 101 }],
-      subOrders: subOrderId ? [{ id: 11 }, { id: 12, logisticsNo: 'SF12' }] : [] };
+    const info = { id: 1, logisticsNo: 'LEGACY',
+      items: subOrderId === null ? [{ id: 101 }, { id: 102, subOrderId: 12 }] : [{ id: 101 }],
+      subOrders: subOrderId !== undefined ? [{ id: 11 }, { id: 12, logisticsNo: 'SF12' }] : [] };
     const page = await logisticsPage({
       getOrderDetail: async () => ({ code: 0, data: info }),
       getOrderExpressTrackList: async (...args) => {
@@ -374,7 +375,7 @@ test('logistics entry preserves explicit parcel ids and legacy orders without pa
         return { code: 0, data: [] };
       },
     });
-    page.hooks.load({ id: '1', subOrderId });
+    page.hooks.load(subOrderId === null ? { id: '1', legacy: '1' } : { id: '1', subOrderId });
     await new Promise(setImmediate);
     assert.deepEqual(requests, [['1', subOrderId]]);
     assert.equal(page.state.trackStatus, 'empty');

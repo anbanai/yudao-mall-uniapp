@@ -13,6 +13,26 @@ const orderStatus = await import('../sheep/helper/orderStatus.mjs').catch(() => 
 assert.ok(orderMenu, 'order menu mapping must be available as a testable module');
 assert.ok(orderStatus, 'order status synchronization helpers must be available');
 
+const reviewable = { id: 1, afterSaleStatus: 0, commentStatus: false, subOrderId: 11 };
+const applying = { id: 2, afterSaleStatus: 10, commentStatus: false, subOrderId: 22 };
+const refunded = { id: 3, afterSaleStatus: 20, commentStatus: false };
+const reviewed = { id: 4, afterSaleStatus: 0, commentStatus: true };
+const mixedOrder = {
+  status: 30,
+  commentStatus: false,
+  deliveryType: 1,
+  items: [reviewable, applying, refunded, reviewed],
+  subOrders: [{ id: 11, logisticsNo: 'normal' }, { id: 22, logisticsNo: 'after-sale' }],
+};
+assert.deepEqual(orderStatus.commentableOrderItems(mixedOrder), [reviewable]);
+assert.deepEqual(orderStatus.commentableOrderItems({ ...mixedOrder, status: 20 }), []);
+assert.deepEqual(orderStatus.commentableOrderItems({ ...mixedOrder, items: [applying, refunded] }), []);
+assert.deepEqual(orderStatus.orderAfterSaleTracking(mixedOrder), { subOrderId: 22 });
+assert.equal(orderStatus.orderAfterSaleTracking({ ...mixedOrder, subOrders: [] }), null);
+assert.deepEqual(orderStatus.orderAfterSaleTracking({
+  ...mixedOrder, items: [refunded], subOrders: [], logisticsNo: 'legacy',
+}), { subOrderId: null });
+
 const now = Date.UTC(2026, 11, 11, 8);
 assert.equal(typeof orderStatus.paymentCountdownText, 'function', '订单列表需要支付倒计时');
 const unpaid = { status: 0, payExpireTime: now + 3601000 };

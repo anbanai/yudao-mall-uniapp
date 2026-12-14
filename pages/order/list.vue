@@ -63,21 +63,31 @@
           <text class="presale">预售 · 付款后{{ order.preSaleDays }}天内发货</text>
         </view>
         <view v-for="(parcel, index) in order.subOrders" :key="parcel.id">
-          <view v-if="order.deliveryType === 1 && (parcel.senderCity || parcel.logisticsNo)" class="ss-flex ss-row-between ss-p-x-20 ss-m-t-10 ss-font-24">
-            <text>包裹 {{ index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity + '发货' : '' }} · {{ parcelStatus(order, parcel) }}</text>
-            <text v-if="parcel.logisticsNo" @tap.stop="openOrderLogistics(order.id, parcel.id)">查看物流</text>
+          <view v-if="order.deliveryType === 1 && (order.parcelCount ?? order.subOrders.length) > 1" class="parcel-tracking-card">
+            <view class="parcel-info">
+              <view class="parcel-info-heading">
+                <text class="parcel-number">包裹 {{ parcel.parcelIndex ?? index + 1 }}</text>
+                <text class="parcel-status">{{ parcelStatus(order, parcel) }}</text>
+              </view>
+              <text v-if="parcel.senderCity" class="parcel-origin">{{ parcel.senderCity }}发货</text>
+            </view>
+            <button v-if="parcel.logisticsNo" class="ss-reset-button parcel-logistics-button"
+              @tap.stop="openOrderLogistics(order.id, parcel.id)">
+              查看物流<text class="cicon-forward" />
+            </button>
           </view>
         </view>
         <view v-if="order.userRemark" class="order-remark ss-p-x-20 ss-m-t-10">
           <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
         </view>
-        <view class="pay-box ss-m-t-14 ss-flex ss-row-right ss-p-r-20">
-          <view class="ss-flex ss-col-center">
-            <view class="discounts-title pay-color"
-              >整单共 {{ order.productCount }} 件商品，总金额：</view
-            >
-            <view class="discounts-money pay-color"> ￥{{ fen2yuan(order.payPrice) }} </view>
-          </view>
+        <view class="pay-box ss-m-t-14 ss-flex ss-col-center ss-row-between ss-p-x-20">
+          <text class="order-quantity">整单共 {{ order.productCount }} 件商品</text>
+          <text v-if="order.status === 0" class="amount-due">
+            应付金额：￥{{ fen2yuan(order.payPrice) }}
+          </text>
+          <text v-else-if="order.payStatus ?? (order.status !== 40)" class="amount-paid">
+            实付金额：￥{{ fen2yuan(order.payPrice) }}
+          </text>
         </view>
         <view
           class="order-card-footer ss-flex ss-col-center ss-p-x-20"
@@ -110,9 +120,9 @@
               确认收货
             </button>
             <button
-              v-if="order.buttons.includes('express')"
+              v-if="order.deliveryType === 1 && (order.footerTracking || ((order.parcelCount ?? order.subOrders?.length ?? 0) <= 1 && order.buttons.includes('express')))"
               class="tool-btn ss-reset-button"
-              @tap.stop="onExpress(order.id)"
+              @tap.stop="openOrderLogistics(order.id, order.footerTracking?.subOrderId)"
             >
               查看物流
             </button>
@@ -162,7 +172,7 @@
 </template>
 
 <script setup>
-  import { afterSaleCandidates, combinationStatusLabel, loadReorderItems, paymentCountdownText, remainingPaymentSeconds, reorderItems } from '@/sheep/helper/orderStatus.mjs';
+  import { afterSaleCandidates, combinationStatusLabel, loadReorderItems, orderAfterSaleTracking, paymentCountdownText, remainingPaymentSeconds, reorderItems } from '@/sheep/helper/orderStatus.mjs';
   import { computed, reactive } from 'vue';
   import { usePaymentClock } from './hooks/usePaymentClock';
   import { onLoad, onReachBottom, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
@@ -348,11 +358,6 @@
     });
   }
 
-  // 查看物流
-  async function onExpress(id) {
-    await openOrderLogistics(id);
-  }
-
   // 取消订单
   async function onCancel(orderId) {
     uni.showModal({
@@ -413,6 +418,10 @@
       // 待发货页可能只剩一行，混合订单的预售承诺仍应归属于整单。
       order.singleItem = order.items?.length === 1 && order.items[0].count === order.productCount;
       order.canApply = afterSaleCandidates(order).length > 0;
+      const singleParcel = (order.parcelCount ?? order.subOrders?.length ?? 0) <= 1;
+      const parcel = singleParcel && order.subOrders?.find((parcel) => parcel.logisticsNo);
+      order.footerTracking = parcel ? { subOrderId: parcel.id } : orderAfterSaleTracking(order);
+      if (!singleParcel && order.footerTracking?.subOrderId != null) order.footerTracking = null;
       order.canReorder = order.status !== 0 && reorderItems(order).length > 0;
       order.merchantLabel = [...new Set(order.subOrders?.map((parcel) => parcel.merchantName).filter(Boolean))].join('、');
     });
@@ -591,6 +600,61 @@
       text-align: right;
     }
 
+    .parcel-tracking-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 10rpx 20rpx 0;
+      padding: 16rpx 18rpx;
+      border-radius: 12rpx;
+      background: #fff8f1;
+
+      .parcel-info-heading {
+        display: flex;
+        align-items: center;
+      }
+
+      .parcel-number {
+        color: #333;
+        font-size: 24rpx;
+        font-weight: 600;
+      }
+
+      .parcel-status {
+        margin-left: 12rpx;
+        padding: 2rpx 10rpx;
+        border-radius: 16rpx;
+        background: #fff0df;
+        color: #e87922;
+        font-size: 20rpx;
+      }
+
+      .parcel-origin {
+        display: block;
+        margin-top: 6rpx;
+        color: #999;
+        font-size: 22rpx;
+      }
+
+      .parcel-logistics-button {
+        display: flex;
+        align-items: center;
+        height: 56rpx;
+        margin: 0;
+        padding: 0 14rpx;
+        border: 1rpx solid #f0bd91;
+        border-radius: 30rpx;
+        background: #fff;
+        color: #d96d1e;
+        font-size: 22rpx;
+
+        .cicon-forward {
+          margin-left: 4rpx;
+          font-size: 18rpx;
+        }
+      }
+    }
+
     .order-card-header {
       padding-top: 20rpx;
       padding-bottom: 12rpx;
@@ -613,21 +677,20 @@
     }
 
     .pay-box {
-      .discounts-title {
+      .order-quantity {
         font-size: 24rpx;
-        line-height: normal;
-        color: #999999;
+        color: #666;
       }
 
-      .discounts-money {
+      .amount-due {
         font-size: 24rpx;
-        line-height: normal;
-        color: #999;
-        font-family: OPPOSANS;
-      }
-
-      .pay-color {
         color: #333;
+      }
+
+      .amount-paid {
+        font-size: 28rpx;
+        font-weight: 700;
+        color: #c42437;
       }
     }
 

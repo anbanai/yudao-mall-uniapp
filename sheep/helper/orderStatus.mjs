@@ -83,6 +83,31 @@ export function afterSaleCandidates(order) {
   return (order.items || []).filter((item) => canApplyAfterSale(order, item));
 }
 
+export function isItemInAfterSale(item) {
+  return item.afterSaleStatus === 10 || item.afterSaleStatus === 20;
+}
+
+export function canCommentOnOrderItem(order, item) {
+  return order.status === 30 && !order.commentStatus && !item.commentStatus
+    && (item.afterSaleStatus ?? 0) === 0;
+}
+
+export function commentableOrderItems(order) {
+  return (order.items || []).filter((item) => canCommentOnOrderItem(order, item));
+}
+
+export function orderAfterSaleTracking(order) {
+  if (order.deliveryType !== 1) return null;
+  const items = (order.items || []).filter(isItemInAfterSale);
+  const parcel = order.subOrders?.find((parcel) => parcel.logisticsNo
+    && items.some((item) => item.subOrderId === parcel.id));
+  if (parcel) return { subOrderId: parcel.id };
+  if (order.logisticsNo && items.some((item) => item.subOrderId == null)) {
+    return { subOrderId: null };
+  }
+  return null;
+}
+
 export function reorderItems(order) {
   // 活动订单不能当作普通订单按原规格直接重下。
   if (order.type !== 0 || !order.items?.length) return [];
