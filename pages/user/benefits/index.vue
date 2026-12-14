@@ -2,32 +2,57 @@
   <s-layout title="会员中心" :bgStyle="{ color: '#FBF6E9' }">
     <view class="page">
       <view class="member-shell" :key="memberSession">
-        <view class="member-card" :style="memberCardStyle">
-          <view class="member-profile">
-            <image v-if="displayAvatar" class="avatar" :src="assetUrl(displayAvatar)" mode="aspectFill" />
-            <view v-else class="avatar avatar-placeholder">茶</view>
-            <view class="profile-copy">
-              <text class="member-name">{{ displayName }}</text>
-              <text class="member-validity">{{ levelExpireText }}</text>
+        <swiper
+          class="member-swiper"
+          :current="selectedLevelIndex"
+          :circular="false"
+          :autoplay="false"
+          @change="onLevelChange"
+        >
+          <swiper-item v-for="card in memberCards" :key="card.level">
+            <view class="member-card" :style="memberCardStyle(card)">
+              <view class="member-profile">
+                <image v-if="displayAvatar" class="avatar" :src="assetUrl(displayAvatar)" mode="aspectFill" />
+                <view v-else class="avatar avatar-placeholder">茶</view>
+                <view class="profile-copy">
+                  <text class="member-name">{{ displayName }}</text>
+                  <text class="member-validity">{{ card.isCurrent ? levelExpireText : '会员等级权益预览' }}</text>
+                </view>
+              </view>
+              <view class="member-benefit-summary">
+                <text>{{ card.isCurrent ? '您已拥有' : card.isUpgrade ? '升级可享' : '该等级可享' }}</text>
+                <text class="member-benefit-count">{{ card.benefitCount }}</text>
+                <text>项权益</text>
+              </view>
+              <view class="member-stats">
+                <text class="stat-label">会员积分</text>
+                <text class="stat-value">{{ state.overview?.point ?? 0 }}</text>
+              </view>
+              <view v-if="cardUpgradeText(card)" class="level-expire">
+                <text class="_icon-info-o" aria-hidden="true"></text>
+                <text>{{ cardUpgradeText(card) }}</text>
+              </view>
+              <view class="member-rank">
+                <image v-if="!card.backgroundUrl && card.icon" class="level-badge" :src="assetUrl(card.icon)" mode="aspectFit" />
+                <text v-if="card.name" class="member-level">{{ card.name }}</text>
+                <text v-if="state.overview" class="level-status">{{ card.isCurrent ? '当前等级' : card.isUpgrade ? '升级预览' : '权益预览' }}</text>
+              </view>
             </view>
+          </swiper-item>
+        </swiper>
+        <view v-if="memberCards.length > 1" class="level-navigation">
+          <view class="level-indicators">
+            <button
+              v-for="(card, index) in memberCards"
+              :key="card.level"
+              class="level-indicator"
+              :class="{ selected: index === selectedLevelIndex }"
+              :aria-label="'查看' + card.name + '权益'"
+              :aria-pressed="index === selectedLevelIndex"
+              @tap="selectLevel(index)"
+            ><view class="level-dot"></view></button>
           </view>
-          <view class="member-benefit-summary">
-            <text>您已拥有</text>
-            <text class="member-benefit-count">{{ activeBenefitCount }}</text>
-            <text>项权益</text>
-          </view>
-          <view class="member-stats">
-            <text class="stat-label">会员积分</text>
-            <text class="stat-value">{{ state.overview?.point ?? 0 }}</text>
-          </view>
-          <view v-if="upgradeText" class="level-expire">
-            <text class="_icon-info-o" aria-hidden="true"></text>
-            <text>{{ upgradeText }}</text>
-          </view>
-          <view class="member-rank">
-            <image v-if="!state.overview?.levelBackgroundUrl && state.overview?.levelIcon" class="level-badge" :src="assetUrl(state.overview.levelIcon)" mode="aspectFit" />
-            <text v-if="state.overview?.levelName" class="member-level">{{ state.overview.levelName }}</text>
-          </view>
+          <text class="level-swipe-hint">左右滑动，查看各等级权益</text>
         </view>
         <!-- #ifdef MP-WEIXIN -->
         <view class="asset-recovery">
@@ -57,7 +82,7 @@
           </button>
           <button v-if="user.isFormalLogin && recoveryState.action && recoveryState.action !== 'done'"
             class="contact-button" @tap="showKefuModal({}, sheep.$router)">联系客服</button>
-          <text v-if="!recoveryState.message && !state.overview?.youzanAssetsRecovered" class="recovery-note">按本人微信授权手机号匹配，旧积分累加，等级取高</text>
+          <text v-if="!recoveryState.message && !state.overview?.youzanAssetsRecovered" class="recovery-note">首次请验证本人手机号领取；后续导入自动到账；积分按增量累加，等级取高</text>
         </view>
         <!-- #endif -->
       </view>
@@ -69,7 +94,7 @@
       </view>
       <view v-else-if="state.overview">
         <view class="benefit-panel">
-        <view class="section-head"><text class="section-title">会员尊享以下权益</text></view>
+        <view class="section-head"><text class="section-title">{{ selectedCard.name ? selectedCard.name + '尊享权益' : '会员尊享以下权益' }}</text></view>
         <view v-if="!visibleBenefits.length" class="empty">暂无权益</view>
         <view v-else class="benefits-grid">
           <view v-for="item in visibleBenefits" :key="item.code" class="benefit-item" :class="{ inactive: !item.active, clickable: canOpenBenefitPopup(item) }" @tap="openBenefitPopup(item)">
@@ -124,14 +149,43 @@
   const state = reactive({ loading: true, error: false, overview: null });
   const popupBenefit = ref(null);
   let overviewRequestId = 0;
-  const visibleBenefits = computed(() => state.overview?.benefits || []);
-  const activeBenefitCount = computed(() => visibleBenefits.value.filter((item) => item.active).length);
+  const selectedLevelIndex = ref(0);
+  const memberCards = computed(() => {
+    const overview = state.overview;
+    const current = {
+      level: overview?.level ?? 0,
+      name: overview?.levelName || '',
+      consumptionThreshold: overview?.consumptionThreshold,
+      icon: overview?.levelIcon,
+      backgroundUrl: overview?.levelBackgroundUrl,
+      benefits: overview?.benefits || [],
+    };
+    const levels = [...(overview?.levels || [])];
+    const currentIndex = levels.findIndex((item) => item.level === current.level);
+    if (currentIndex < 0) levels.push(current);
+    else levels[currentIndex] = { ...levels[currentIndex], ...current };
+    return levels.sort((left, right) => left.level - right.level).map((card) => ({
+      ...card,
+      isCurrent: card.level === current.level,
+      isUpgrade: card.level > current.level,
+      benefitCount: (card.benefits || []).filter((item) => item.active).length,
+    }));
+  });
+  const selectedCard = computed(() => memberCards.value[selectedLevelIndex.value] || memberCards.value[0]);
+  const visibleBenefits = computed(() => selectedCard.value.benefits || []);
   const displayName = computed(() => state.overview?.nickname || user.userInfo?.nickname || '会员');
   const displayAvatar = computed(() => state.overview?.avatar || user.userInfo?.avatar || '');
-  const memberCardStyle = computed(() => {
-    const image = state.overview?.levelBackgroundUrl;
-    return image ? { backgroundImage: `url(${assetUrl(image)})` } : {};
-  });
+  function memberCardStyle(card) {
+    return card.backgroundUrl ? { backgroundImage: `url(${assetUrl(card.backgroundUrl)})` } : {};
+  }
+  function selectLevel(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= memberCards.value.length) return;
+    selectedLevelIndex.value = index;
+    popupBenefit.value = null;
+  }
+  function onLevelChange(event) {
+    selectLevel(event.detail.current);
+  }
   const levelExpireText = computed(() => {
     const value = state.overview?.levelExpireTime;
     if (!value) return '会员等级有效期一年';
@@ -146,21 +200,25 @@
     }
     return `有效期至${String(value).slice(0, 10)}`;
   });
-  const upgradeText = computed(() => {
+  const upgradeText = computed(() => cardUpgradeText(selectedCard.value));
+  function cardUpgradeText(card) {
     const overview = state.overview;
-    if (!overview?.levels?.length) return '';
-    const { next, isHighest } = getMemberProgress({ level: { level: overview.level ?? 0 } }, overview.levels);
-    if (!next) {
-      if (!isHighest) return '';
-      const threshold = state.overview?.consumptionThreshold;
-      if (threshold > 0 && state.overview.levelName) {
-        return `12个月内累计消费满￥${threshold / 100}，即可保留为${state.overview.levelName}`;
-      }
-      return '您已达到最高等级';
+    if (!overview) return '';
+    if (card.isUpgrade) {
+      return card.consumptionThreshold == null
+        ? '升级条件请咨询客服'
+        : `12个月内累计消费满 ¥${card.consumptionThreshold / 100}，即可升级为${card.name}`;
     }
-    const amount = next.consumptionThreshold / 100;
-    return `12个月内累计消费满 ¥${amount}，即可升级为${next.name}`;
-  });
+    if (!card.isCurrent) return '该等级权益仅供预览';
+    if (!overview.levels?.length) return '';
+    const { next, isHighest } = getMemberProgress({ level: { level: overview.level ?? 0 } }, overview.levels);
+    if (next) return `12个月内累计消费满 ¥${next.consumptionThreshold / 100}，即可升级为${next.name}`;
+    if (!isHighest) return '';
+    if (overview.consumptionThreshold > 0 && overview.levelName) {
+      return `12个月内累计消费满￥${overview.consumptionThreshold / 100}，即可保留为${overview.levelName}`;
+    }
+    return '您已达到最高等级';
+  }
 
   // #ifdef MP-WEIXIN
   const recoveryState = reactive({ busy: false, needsRefresh: false, action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
@@ -185,6 +243,8 @@
   watch([sessionEpoch, () => user.isFormalLogin], ([, formal]) => {
     overviewRequestId++;
     state.overview = null;
+    selectedLevelIndex.value = 0;
+    popupBenefit.value = null;
     state.loading = false;
     state.error = false;
     // #ifdef MP-WEIXIN
@@ -220,6 +280,7 @@
       if (!isCurrent()) return;
       if (result?.code !== 0) throw new Error('权益加载失败');
       state.overview = result.data || { benefits: [], levels: [] };
+      selectLevel(memberCards.value.findIndex((card) => card.isCurrent));
       // #ifdef MP-WEIXIN
       if (!preserveRecoveryReceipt && state.overview.youzanAssetsRecovered === false && recoveryState.action === 'done') {
         Object.assign(recoveryState, { action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
@@ -260,6 +321,15 @@
     border-radius: 14rpx;
     background: linear-gradient(180deg, #ffedd5, #fff 55%);
   }
+  .member-swiper { height: 292rpx; }
+  .level-navigation { display: flex; flex-direction: column; align-items: center; margin-top: 8rpx; }
+  .level-indicators { display: flex; justify-content: center; flex-wrap: wrap; }
+  .level-indicator { display: flex; width: 56rpx; height: 56rpx; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; line-height: 1; }
+  .level-indicator::after { border: 0; }
+  .level-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: #d7c6b2; }
+  .level-indicator.selected .level-dot { width: 28rpx; border-radius: 8rpx; background: #896442; }
+  .level-swipe-hint { color: #896442; font-size: 22rpx; line-height: 32rpx; }
+  .level-status { padding: 2rpx 12rpx; border: 1rpx solid rgba(255, 255, 255, .5); border-radius: 16rpx; font-size: 18rpx; line-height: 24rpx; }
   .member-card {
     position: relative;
     box-sizing: border-box;
@@ -286,7 +356,7 @@
     align-items: center;
     gap: 14rpx;
   }
-  .level-badge { width: 176rpx; height: 176rpx; }
+  .level-badge { width: 144rpx; height: 144rpx; }
   .member-level { width: 100%; overflow: hidden; font-size: 34rpx; font-weight: 700; line-height: 44rpx; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
   .member-benefit-summary { display: flex; align-items: baseline; gap: 8rpx; margin-top: 10rpx; font-size: 24rpx; font-weight: 600; line-height: 1.2; }
   .member-benefit-count { color: #ffb650; font-size: 38rpx; line-height: 42rpx; }
