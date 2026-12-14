@@ -1,33 +1,44 @@
 <!-- 订单详情 -->
 <template>
-  <s-layout title="订单详情">
+  <s-layout title="订单详情" :navbar="state.orderInfo.id ? 'inner' : 'normal'">
     <view v-if="!state.orderInfo.id" class="detail-loading">
       <uni-load-more v-if="!state.loadError" status="loading" />
       <text v-else>{{ state.loadError }}</text>
     </view>
     <template v-else>
       <view class="order-banner">
-        <view class="status-line">
-          <text class="status-title">{{ formatOrderStatus(state.orderInfo) }}</text>
-          <text
-            v-if="
-              combinationStatusLabel(state.orderInfo) &&
-              combinationStatusLabel(state.orderInfo) !== formatOrderStatus(state.orderInfo)
-            "
-          >
-            {{ combinationStatusLabel(state.orderInfo) }}
-          </text>
-        </view>
-        <view class="status-description">
-          {{ secondsLeft != null ? paymentCountdownText(secondsLeft) :
-            state.orderInfo.status === 0 ? '买家未付款，请及时付款' :
-            state.orderInfo.status === 20 && formatOrderStatus(state.orderInfo) === '待收货'
-              ? '商品已发货，请及时签收' : formatOrderStatusDescription(state.orderInfo) }}
+        <view
+          class="status-summary"
+          :style="{
+            '--nav-height': sheep.$platform.navbar + 'px',
+            '--order-bg': sheep.$url.css('/static/img/shop/order/order_bg.png'),
+          }"
+        >
+          <view class="status-info">
+            <view class="status-line">
+              <text class="status-title">{{ formatOrderStatus(state.orderInfo) }}</text>
+              <text
+                v-if="
+                  combinationStatusLabel(state.orderInfo) &&
+                  combinationStatusLabel(state.orderInfo) !== formatOrderStatus(state.orderInfo)
+                "
+              >
+                {{ combinationStatusLabel(state.orderInfo) }}
+              </text>
+            </view>
+            <view class="status-description">
+              {{ secondsLeft != null ? paymentCountdownText(secondsLeft) :
+                state.orderInfo.status === 0 ? '买家未付款，请及时付款' :
+                state.orderInfo.status === 20 && formatOrderStatus(state.orderInfo) === '待收货'
+                  ? '商品已发货，请及时签收' : formatOrderStatusDescription(state.orderInfo) }}
+            </view>
+          </view>
+          <text class="status-icon sicon-orders" aria-hidden="true" />
         </view>
         <view v-if="state.orderInfo.no" class="number-row">
           <text class="number-label">订单编号</text>
           <text class="serial" @tap.stop="onCopy" @longpress.stop="onCopy">{{ state.orderInfo.no }}</text>
-          <button class="ss-reset-button number-copy" @tap.stop="onCopy">复制</button>
+          <button class="ss-reset-button number-copy _icon-copy-o" @tap.stop="onCopy">复制</button>
         </view>
       </view>
       <DeliverySummary v-if="state.orderInfo.receiverAreaId > 0" :order="state.orderInfo" />

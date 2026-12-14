@@ -1,31 +1,55 @@
 .order-banner {
   background: var(--ui-BG);
   border-bottom: 1px solid var(--ui-BG-2);
-  padding: 19px 18px 14px;
   color: var(--ui-TC);
   font-size: 14px;
   line-height: 21px;
 }
+.status-summary,
 .status-line,
 .number-row {
   display: flex;
   align-items: center;
   gap: 10px;
 }
+.status-summary {
+  margin-top: calc(0px - var(--nav-height));
+  padding: calc(var(--nav-height) + 16px) 24px 32px 18px;
+  color: var(--ui-BG-Main-TC);
+  background: var(--order-bg) no-repeat,
+    linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
+  background-size: 100% 100%;
+}
+.status-info {
+  flex: 1;
+  min-width: 0;
+}
+.status-line {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.status-icon {
+  flex-shrink: 0;
+  opacity: 0.8;
+  font-size: 52px;
+  line-height: 1;
+}
 .status-title {
   font-weight: 600;
-  color: var(--ui-BG-Main);
   font-size: 22px;
   line-height: 32px;
 }
 .status-description {
   margin-top: 3px;
-  color: var(--ui-TC-1);
   overflow-wrap: anywhere;
 }
 .number-row {
+  position: relative;
+  margin-top: -12px;
   gap: 8px;
-  margin-top: 8px;
+  padding: 4px 18px;
+  border-radius: 12px 12px 0 0;
+  background: var(--ui-BG);
   font-variant-numeric: tabular-nums;
 }
 .number-label {
@@ -34,18 +58,22 @@
   font-size: 13px;
 }
 .serial {
+  flex: 1;
   min-width: 0;
   word-break: break-all;
 }
 .number-copy {
   flex-shrink: 0;
-  padding: 0 11px;
-  min-height: 30px;
-  border-radius: 16px;
-  color: var(--ui-TC-1);
+  padding-left: 10px;
+  min-height: 40px;
+  color: var(--ui-BG-Main);
   font-size: 13px;
-  line-height: 28px;
-  background: var(--ui-BG-1);
+  line-height: 40px;
+}
+.number-copy::before {
+  margin-right: 4px;
+  font-size: 15px;
+  vertical-align: middle;
 }
 .order-section {
   background: var(--ui-BG);
