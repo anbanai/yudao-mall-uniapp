@@ -1,0 +1,63 @@
+.order-banner {
+  background: var(--ui-BG);
+  border-bottom: 1px solid var(--ui-BG-2);
+  padding: 19px 18px 14px;
+  color: var(--ui-TC);
+  font-size: 14px;
+  line-height: 21px;
+}
+.status-line,
+.number-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-title {
+  font-weight: 600;
+  color: var(--ui-BG-Main);
+  font-size: 22px;
+  line-height: 32px;
+}
+.status-description {
+  margin-top: 3px;
+  color: var(--ui-TC-1);
+  overflow-wrap: anywhere;
+}
+.number-row {
+  gap: 8px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.number-label {
+  flex-shrink: 0;
+  color: var(--ui-TC-2);
+  font-size: 13px;
+}
+.serial {
+  min-width: 0;
+  word-break: break-all;
+}
+.number-copy {
+  flex-shrink: 0;
+  padding: 0 11px;
+  min-height: 30px;
+  border-radius: 16px;
+  color: var(--ui-TC-1);
+  font-size: 13px;
+  line-height: 28px;
+  background: var(--ui-BG-1);
+}
+.order-section {
+  background: var(--ui-BG);
+  margin-top: 9px;
+  padding: 14px 18px;
+  font-size: 14px;
+  color: var(--ui-TC);
+  line-height: 21px;
+}
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  margin-bottom: 9px;
+}

@@ -1,47 +1,36 @@
 <!-- 物流追踪 -->
 <template>
-  <s-layout title="物流信息" class="log-page">
+  <s-layout title="物流信息">
     <view class="log-wrap">
       <view v-if="state.info.subOrders?.length > 1" class="parcel-options">
-        <button v-for="(parcel, index) in state.info.subOrders" :key="parcel.id"
-          class="ss-reset-button parcel-option" :class="{ active: selectedParcel?.id === parcel.id }"
-          @tap="selectParcel(parcel)">包裹 {{ parcel.parcelIndex ?? index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity : '' }}</button>
+        <button
+          v-for="(parcel, index) in state.info.subOrders"
+          :key="parcel.id"
+          class="ss-reset-button parcel-option"
+          :class="{ active: selectedParcel?.id === parcel.id }"
+          @tap="selectParcel(parcel)"
+        >
+          包裹 {{ parcel.parcelIndex ?? index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity : '' }}
+        </button>
       </view>
-      <!-- 商品信息 -->
-      <view class="log-card" v-if="state.info.id">
-        <view v-if="goodsImages.length" class="product-gallery">
-          <swiper class="swiper-box">
-            <swiper-item v-for="item in goodsImages" :key="item.id">
-              <image class="log-card-img" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
-            </swiper-item>
-          </swiper>
-        </view>
-        <view class="log-card-msg">
-          <view v-if="state.info.subOrders?.length > 1 && selectedParcel?.senderCity" class="log-meta">{{ selectedParcel.senderCity }}发货</view>
-          <view v-if="state.info.subOrders?.length > 1 && selectedParcel" class="log-meta">{{ parcelNames }}</view>
-          <view class="log-status">{{
-            shipmentStatus(shipment, state.tracks)
-          }}</view>
-          <view v-if="shipment.logisticsName" class="log-meta">承运来源：{{ shipment.logisticsName || '待更新' }}</view>
-          <view class="log-meta log-number-row">
-            <text>运单编号：{{ shipment.logisticsNo || '待更新' }}</text>
-            <button
-              v-if="shipment.logisticsNo"
-              class="ss-reset-button log-copy-button"
-              @tap="sheep.$helper.copyText(shipment.logisticsNo, '请长按物流单号选择复制')"
-            >
-              复制
-            </button>
-          </view>
+      <view v-if="state.info.id" class="order-banner">
+        <view class="status-title">{{ shipmentStatus(shipment, state.tracks) }}</view>
+        <view v-if="shipment.logisticsName" class="status-description">{{ shipment.logisticsName }}</view>
+        <view class="number-row">
+          <text class="number-label">运单编号</text>
+          <text class="serial">{{ shipment.logisticsNo || '待更新' }}</text>
+          <button
+            v-if="shipment.logisticsNo"
+            class="ss-reset-button number-copy"
+            @tap="sheep.$helper.copyText(shipment.logisticsNo, '请长按物流单号选择复制')"
+          >复制</button>
         </view>
       </view>
-
-      <view class="log-address" v-if="state.info.receiverAreaId > 0">
-        <DeliverySummary :order="state.info" />
-      </view>
+      <DeliverySummary v-if="state.info.receiverAreaId > 0" :order="state.info" />
 
       <!-- 物流轨迹 -->
-      <view class="log-content">
+      <view class="order-section">
+        <view class="section-title">物流轨迹</view>
         <view
           v-if="state.trackStatus === 'loading'"
           class="track-state ss-flex-col ss-col-center ss-row-center"
@@ -53,13 +42,17 @@
           v-else-if="state.trackStatus === 'empty'"
           class="track-state ss-flex-col ss-col-center ss-row-center"
         >
-          <image
-            class="track-state-image"
-            :src="sheep.$url.static('/static/data-empty.png')"
-            mode="widthFix"
-          />
+          <view class="empty-art">
+            <text v-if="!emptyImageReady" class="sicon-transport" />
+            <image
+              class="track-state-image"
+              :src="sheep.$url.static('/static/data-empty.png')"
+              mode="aspectFit"
+              @load="emptyImageReady = true"
+            />
+          </view>
           <text class="track-state-title">暂无物流轨迹</text>
-          <text class="track-state-text">快递揽收后，物流信息会同步显示在这里</text>
+          <text class="track-state-text">快递揽收后，物流进度将在这里更新</text>
         </view>
         <view
           v-else-if="state.trackStatus === 'error'"
@@ -68,7 +61,7 @@
           <image
             class="track-state-image"
             :src="sheep.$url.static('/static/internet-empty.png')"
-            mode="widthFix"
+            mode="aspectFit"
           />
           <text class="track-state-title">物流查询失败</text>
           <text class="track-state-text">{{ state.trackError }}</text>
@@ -80,10 +73,10 @@
             <text>重新查询</text>
           </button>
         </view>
-        <view v-else>
+        <view v-else class="timeline">
           <view
             class="log-content-box"
-            :class="{ current: index === 0 }"
+            :class="{ current: index === 0, last: index === visibleTracks.length - 1 }"
             v-for="(item, index) in visibleTracks"
             :key="index"
           >
@@ -112,6 +105,22 @@
           </button>
         </view>
       </view>
+      <view v-if="parcelItems.length" class="order-section">
+        <view class="section-title">包裹商品</view>
+        <view class="parcel-goods">
+          <swiper v-if="goodsImages.length" class="product-gallery">
+            <swiper-item v-for="item in goodsImages" :key="item.id">
+              <image class="log-card-img" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
+            </swiper-item>
+          </swiper>
+          <view class="parcel-info">
+            <view>{{ parcelNames }}</view>
+            <text v-if="state.info.subOrders?.length > 1 && selectedParcel?.senderCity" class="parcel-city">
+              {{ selectedParcel.senderCity }}发货
+            </text>
+          </view>
+        </view>
+      </view>
     </view>
   </s-layout>
 </template>
@@ -134,6 +143,7 @@
     trackError: '',
   });
   const trackExpanded = ref(false);
+  const emptyImageReady = ref(false);
   const visibleTracks = computed(() =>
     trackExpanded.value ? state.tracks : state.tracks.slice(0, 2),
   );
@@ -244,81 +254,67 @@
 </script>
 
 <style lang="scss" scoped>
-  .parcel-options { display: flex; flex-wrap: wrap; gap: 12rpx; margin: 16rpx 0; }
-  .parcel-option { padding: 12rpx 20rpx; color: #555; background: #fff; border-radius: 12rpx; }
-  .parcel-option.active { color: var(--ui-BG-Main); font-weight: 600; }
+  @import '../order-summary.scss';
 
-  .log-page {
-    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
-  }
   .log-wrap {
-    background: #f7f9fa;
-    min-height: calc(100vh - 44px);
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
-  .log-card {
-    display: flex;
-    gap: 26rpx;
-    box-sizing: border-box;
-    min-height: 182rpx;
-    padding: 26rpx 30rpx;
-    background: white;
-  }
-  .product-gallery {
-    flex: 0 0 116rpx;
-    width: 116rpx;
-  }
-  .swiper-box,
-  .log-card-img {
-    width: 116rpx;
-    height: 116rpx;
-    display: block;
-  }
-  .log-card-msg {
-    flex: 1;
-    min-width: 0;
-  }
-  .log-status {
-    color: #b7353e;
-    font-size: 28rpx;
-    font-weight: 600;
-    line-height: 36rpx;
-    margin-bottom: 10rpx;
-  }
-  .log-meta {
-    color: #999;
-    font-size: 23rpx;
-    line-height: 36rpx;
-  }
-  .log-number-row {
+  .parcel-options {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 24rpx;
+    gap: 8px;
+    padding: 10px 18px;
+    background: var(--ui-BG);
   }
-  .log-copy-button {
-    color: #333;
-    font-size: 23rpx;
-    line-height: 36rpx;
+  .parcel-option {
+    padding: 0 12px;
+    line-height: 32px;
+    font-size: 14px;
+    color: var(--ui-TC-1);
+    background: var(--ui-BG-1);
+    border-radius: 6px;
+    white-space: normal;
   }
-  .log-address {
-    margin: 14rpx 0;
+  .parcel-option.active {
+    background: var(--ui-BG-Main-opacity-1);
+    color: var(--ui-BG-Main);
+    font-weight: 600;
   }
-  .log-content {
-    background: #fff;
-    padding: 38rpx 30rpx 30rpx;
-    box-sizing: border-box;
+  .parcel-goods {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 4px 0;
+  }
+  .product-gallery, .log-card-img {
+    width: 56px;
+    height: 56px;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .parcel-info {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .parcel-city, .log-msg-date, .track-state-text {
+    display: block;
+    margin-top: 5px;
+    color: var(--ui-TC-2);
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .timeline {
+    padding-top: 7px;
   }
   .log-content-box {
     display: flex;
-    gap: 20rpx;
-    color: #999;
-  }
-  .log-content-box.current {
-    color: #222;
+    gap: 12px;
+    color: var(--ui-TC-1);
   }
   .log-icon {
     position: relative;
-    width: 36rpx;
+    width: 18px;
     flex-shrink: 0;
     display: flex;
     justify-content: center;
@@ -326,70 +322,69 @@
   .log-icon::before {
     position: absolute;
     content: '';
-    top: 0;
-    bottom: 0;
+    top: 11px;
+    bottom: -11px;
     width: 1px;
-    background: #e4e4e4;
+    background: var(--ui-BG-3);
   }
-  .current .log-icon::before {
-    top: 20rpx;
+  .last .log-icon::before {
+    display: none;
   }
   .track-dot {
     position: relative;
-    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 24rpx;
-    height: 24rpx;
-    margin-top: 10rpx;
-    color: #ddd;
-    font-size: 22rpx;
-    line-height: 1;
+    margin-top: 5px;
+    text-align: center;
+    line-height: 12px;
+    font-size: 16px;
+    background: var(--ui-BG);
+    color: var(--ui-TC-4);
+    height: 12px;
+    width: 12px;
+    border-radius: 50%;
   }
   .track-dot.activity-color {
-    color: #c32f3d;
-    background: white;
-    width: 29rpx;
-    height: 29rpx;
-    margin-top: 5rpx;
-    border: 2rpx solid #b3373e;
-    border-radius: 50%;
-    font-size: 44rpx;
+    color: var(--ui-BG-Main);
+    box-shadow: 0 0 0 3px var(--ui-BG-Main-opacity-1);
+    font-size: 22px;
   }
   .log-content-msg {
-    flex: 1;
     min-width: 0;
+    flex: 1;
+    padding-bottom: 22px;
+  }
+  .last .log-content-msg {
+    padding-bottom: 5px;
   }
   .log-msg-desc {
-    font-size: 28rpx;
-    line-height: 39rpx;
-    letter-spacing: 0.5rpx;
+    line-height: 22px;
+    overflow-wrap: anywhere;
   }
-  .log-msg-desc :deep(.phone-number),
+  .current .log-msg-desc {
+    color: var(--ui-TC);
+    font-weight: 600;
+    font-size: 15px;
+  }
   .log-msg-desc :deep(.highlight-number) {
     color: inherit;
     font-weight: inherit;
-    text-decoration: none;
+  }
+  .log-msg-desc :deep(.phone-number) {
+    color: var(--ui-BG-Main);
     white-space: nowrap;
-  }
-  .log-msg-date {
-    font-size: 28rpx;
-    line-height: 38rpx;
-    margin: 16rpx 0 36rpx;
-  }
-  .log-content-box:last-of-type .log-msg-date {
-    margin-bottom: 16rpx;
+    text-decoration: underline;
   }
   .expand-track-button {
     width: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 8rpx;
-    color: #999;
-    font-size: 24rpx;
-    line-height: 48rpx;
+    border-radius: 0;
+    gap: 6px;
+    color: var(--ui-TC-1);
+    font-size: 13px;
+    line-height: 38px;
+    border-top: 1px solid var(--ui-BG-2);
+    margin-top: 10px;
   }
   .track-chevron {
     transform: rotate(90deg);
@@ -398,44 +393,40 @@
     transform: rotate(-90deg);
   }
   .track-state {
-    box-sizing: border-box;
-    min-height: 226rpx;
-    padding: 24rpx 20rpx 44rpx;
+    padding: 10px 0 22px;
     text-align: center;
   }
-
-  .track-state-image {
-    width: 160rpx;
+  .empty-art, .track-state-image {
+    width: 82px;
+    height: 60px;
   }
-
+  .empty-art {
+    position: relative;
+  }
+  .sicon-transport {
+    position: absolute;
+    left: 14px;
+    top: 3px;
+    width: 54px;
+    line-height: 54px;
+    font-size: 28px;
+    color: var(--ui-BG-Main);
+    background: var(--ui-BG-Main-opacity-1);
+    border-radius: 50%;
+  }
   .track-state-title {
-    margin-top: 12rpx;
-    color: #333;
-    font-size: 28rpx;
+    margin-top: 8px;
+    font-size: 15px;
     font-weight: 500;
-    line-height: 40rpx;
   }
-
-  .track-state-text {
-    margin-top: 8rpx;
-    color: #888;
-    font-size: 23rpx;
-    line-height: 36rpx;
-  }
-
   .retry-button {
-    justify-content: center;
-    width: 224rpx;
-    height: 64rpx;
-    margin-top: 24rpx;
-    color: #333;
-    font-size: 26rpx;
-    border: 1rpx solid #b8b8b8;
-    border-radius: 8rpx;
-
-    .retry-button-icon {
-      margin-right: 10rpx;
-      font-size: 28rpx;
-    }
+    gap: 6px;
+    margin-top: 14px;
+    padding: 0 18px;
+    color: var(--ui-BG-Main);
+    font-size: 14px;
+    line-height: 34px;
+    border: 1px solid var(--ui-BG-Main-opacity-4);
+    border-radius: 20px;
   }
 </style>
