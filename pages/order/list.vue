@@ -25,8 +25,8 @@
             </view>
             <view class="order-no ss-flex ss-col-center" @tap.stop>
               <text>订单号：</text>
-              <text user-select>{{ order.no }}</text>
-              <button class="ss-reset-button copy-label" @tap.stop="sheep.$helper.copyText(order.no, '请长按订单号选择复制')">复制</button>
+              <text @longpress.stop="sheep.$helper.copyOrderNo(order.no)">{{ order.no }}</text>
+              <button class="ss-reset-button copy-label" @tap.stop="sheep.$helper.copyOrderNo(order.no)">复制</button>
             </view>
           </view>
           <view class="order-state ss-font-26" :class="order.status === 0 ? 'warning-color' : formatOrderColor(order)">

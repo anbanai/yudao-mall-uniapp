@@ -673,7 +673,7 @@ function copyTextFallback(text) {
   return copied;
 }
 
-export function copyText(text, failureMessage) {
+export function copyText(text, onFailure) {
   const clipboardText = text == null ? '' : String(text);
   if (!clipboardText) {
     toast('复制失败!');
@@ -692,8 +692,24 @@ export function copyText(text, failureMessage) {
         toast('复制成功!');
         return;
       }
-      toast(failureMessage || `复制失败: ${err?.errMsg || '未知错误'}`);
+      if (typeof onFailure === 'function') {
+        onFailure(clipboardText);
+        return;
+      }
+      toast(onFailure || `复制失败: ${err?.errMsg || '未知错误'}`);
     },
+  });
+}
+
+export function copyOrderNo(orderNo) {
+  copyText(orderNo, (content) => {
+    uni.showModal({
+      title: '请长按下方编号复制',
+      content,
+      editable: true,
+      showCancel: false,
+      confirmText: '关闭',
+    });
   });
 }
 
@@ -727,4 +743,5 @@ export default {
   test,
   getRootUrl,
   copyText,
+  copyOrderNo,
 };

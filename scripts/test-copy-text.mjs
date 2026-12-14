@@ -9,7 +9,7 @@ const copyTextStart = helperSource.indexOf('function copyTextFallback');
 const copyTextEnd = helperSource.indexOf('\n\nexport default', copyTextStart);
 const copyTextSource = helperSource
   .slice(copyTextStart, copyTextEnd)
-  .replace('export function', 'function');
+  .replaceAll('export function', 'function');
 const nativeCopyTextSource = copyTextSource
   .replace(/\/\/ #ifdef H5[\s\S]*?\/\/ #endif\s*/, '')
   .replace(/\/\/ #ifndef H5/g, '');
@@ -169,10 +169,40 @@ fallbackCopyText('fallback-order-no', '请长按订单号选择复制');
 assert.equal(fallbackClipboardCalls.length, 1);
 assert.equal(toastCalls.at(-1), '复制成功!');
 
-assert.match(listSource, /<text user-select>.*order\.no/);
-assert.match(detailSource, /user-select>\{\{ state\.orderInfo\.no \}\}/);
-assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyText\(order\.no, '请长按订单号选择复制'\)"/);
-assert.match(detailSource, /copyText\(state\.orderInfo\.no, '请长按订单号选择复制'\)/);
+const orderNo = 'o202612071844411';
+const orderCopyCalls = [];
+const orderCopyDialogs = [];
+let denyClipboard = false;
+const copyOrderNo = new Function('uni', 'toast', 'console', `${nativeCopyTextSource}\nreturn copyOrderNo;`)(
+  {
+    setClipboardData(options) {
+      orderCopyCalls.push(options.data);
+      if (denyClipboard) options.fail({ errMsg: 'setClipboardData:fail system denied' });
+      else options.success();
+    },
+    showModal(options) {
+      orderCopyDialogs.push(options);
+    },
+  },
+  (message) => toastCalls.push(message),
+  { log() {}, error() {} },
+);
+
+copyOrderNo(orderNo);
+assert.deepEqual(orderCopyCalls, [orderNo]);
+assert.equal(toastCalls.at(-1), '复制成功!');
+assert.equal(orderCopyDialogs.length, 0);
+denyClipboard = true;
+copyOrderNo(orderNo);
+assert.deepEqual(orderCopyCalls, [orderNo, orderNo]);
+assert.equal(orderCopyDialogs.length, 1);
+assert.equal(orderCopyDialogs[0].editable, true);
+assert.equal(orderCopyDialogs[0].content, orderNo, 'clipboard refusal must leave the exact order number available');
+
+assert.match(listSource, /@longpress\.stop="sheep\.\$helper\.copyOrderNo\(order\.no\)"/);
+assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyOrderNo\(order\.no\)"/);
+assert.equal([...detailSource.matchAll(/<text\b[^>]*@longpress\.stop="onCopy"[^>]*>\{\{ state\.orderInfo\.no \}\}/g)].length, 2);
+assert.match(detailSource, /const onCopy = \(\) => \{\s*sheep\.\$helper\.copyOrderNo\(state\.orderInfo\.no\)/);
 assert.match(
   detailSource,
   /<button\b[^>]*@tap\.stop="sheep\.\$helper\.copyText\(subOrder\.logisticsNo, '请长按物流单号选择复制'\)"[^>]*>\s*复制\s*<\/button>/,

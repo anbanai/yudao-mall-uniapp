@@ -279,7 +279,7 @@ test('a newer order loaded during the render tick prevents stale pickup codes', 
   assert.deepEqual(codes, ['2']);
 });
 
-test('order details recover from a failed request and retain selectable order numbers', async () => {
+test('order details recover from a failed request and retain long-press copy', async () => {
   let attempts = 0;
   const page = await orderDetailPage({
     OrderApi: { getOrderDetail: async () => {
@@ -293,7 +293,7 @@ test('order details recover from a failed request and retain selectable order nu
   assert.equal(page.state.orderInfo.id, 1);
   assert.equal(page.state.loadError, '');
   const detail = await read('pages/order/detail.vue');
-  assert.match(detail, /<text user-select>\{\{ state\.orderInfo\.no \}\}<\/text>/);
+  assert.match(detail, /<text @longpress\.stop="onCopy">\{\{ state\.orderInfo\.no \}\}<\/text>/);
   assert.ok(detail.includes('openOrderLogistics(state.orderInfo.id, subOrder.id)'));
 });
 
