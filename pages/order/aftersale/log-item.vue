@@ -5,7 +5,7 @@
       <text class="cicon-title" :class="index === 0 ? 'activity-color' : ''" />
       <view v-if="data.length - 1 !== index" class="line" />
     </view>
-    <view>
+    <view class="node" :class="{ latest: index === 0 }">
       <view class="text">{{ item.content }}</view>
       <view class="date">
         {{ sheep.$helper.timeFormat(item.createTime, 'yyyy-mm-dd hh:MM:ss') }}
@@ -26,7 +26,7 @@
       default: 0,
     },
     data: {
-      type: Object, // 日志列表
+      type: Array, // 日志列表
       default() {},
     },
   });
@@ -42,11 +42,11 @@
       color: #dfdfdf;
     }
     .activity-color {
-      color: #60bd45;
+      color: #dc1736;
     }
     .line {
       width: 1px;
-      height: 100%;
+      flex: 1;
       background: #dfdfdf;
     }
   }
@@ -55,19 +55,10 @@
     font-weight: 500;
     color: #333333;
   }
-  .richtext {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #999999;
-    margin: 20rpx 0 0 0;
-  }
-  .content-img {
-    margin-top: 20rpx;
-    width: 200rpx;
-    height: 200rpx;
-  }
+  .node { flex: 1; min-width: 0; word-break: break-all; }
+  .latest .text { color: #dc1736; font-weight: 600; }
   .date {
-    margin-top: 20rpx;
+    margin-top: 12rpx;
     font-size: 24rpx;
     font-family: OPPOSANS;
     font-weight: 400;
