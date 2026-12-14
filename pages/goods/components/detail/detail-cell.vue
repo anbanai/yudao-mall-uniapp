@@ -36,13 +36,14 @@
 <style lang="scss" scoped>
   .detail-cell-wrap {
     padding: var(--sku-padding, 10rpx 20rpx);
-    min-height: var(--sku-height, 0);
+    // min-height: 60rpx;
 
     .label-text {
-      font-size: var(--sku-label-size, 28rpx);
+      font-size: 28rpx;
       font-weight: 500;
-      color: var(--sku-label, $dark-9);
-      margin-right: var(--sku-label-gap, 38rpx);
+      color: $dark-9;
+      flex: 0 0 var(--detail-label-width, auto);
+      margin-right: var(--detail-label-gap, 38rpx);
     }
 
     .cell-content {
@@ -51,7 +52,7 @@
       margin-right: 12rpx;
       font-size: 28rpx;
       font-weight: 500;
-      color: var(--sku-color, $dark-6);
+      color: $dark-6;
       text-align: left;
     }
 

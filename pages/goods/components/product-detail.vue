@@ -2,7 +2,7 @@
   <view>
     <s-layout @goods-poster="showGoodsPoster = true" :onShareAppMessage="shareInfo" navbar="goods">
       <!-- 标题栏 -->
-      <detailNavbar :query-sections="querySections" />
+      <detailNavbar compact :title="state.goodsInfo?.name || ''" />
 
       <!-- 骨架屏 -->
       <detailSkeleton v-if="state.skeletonLoading" />
@@ -22,7 +22,7 @@
           <su-swiper
             isPreview
             :list="goodsSwiper"
-            :dotStyle="goodsSwiper.length > 1 ? 'tag' : 'none'"
+            dotStyle="tag"
             imageMode="aspectFit"
             dotCur="bg-mask-40"
             :aspectRatio="1"
@@ -64,12 +64,8 @@
           <!-- 价格+标题 -->
           <view class="title-card">
             <view class="price-line">
-              <view class="price-info">
-                <view class="price-range"><text v-if="activityPriceRange" class="activity-price-label">活动价 </text><text class="currency">¥</text>{{ priceRangeText }}</view>
-                <text v-if="preSaleLabel" class="presale-label">{{ preSaleLabel }}</text>
-                <text v-if="pointMode" class="exchange-stock">剩余库存 {{ remainingStock }}</text>
-              </view>
-              <detail-share-button />
+              <view class="price-range"><text v-if="activityPriceRange" class="activity-price-label">活动价 </text><text class="currency">¥</text>{{ priceRangeText }}</view>
+              <text v-if="pointMode" class="exchange-stock">剩余库存 {{ remainingStock }}</text>
             </view>
             <detail-activity-tip v-if="state.activityList.length" :activity-list="state.activityList" />
             <view v-if="pointMode" class="member-price-line">
@@ -120,59 +116,48 @@
                 <text class="cicon-forward"></text>
               </view>
             </view>
+            <view v-if="preSaleLabel" class="presale-label">{{ preSaleLabel }}</view>
             <view class="title-row">
-              <text v-if="heading.badge" class="title-badge">{{ heading.badge }}</text>
-              <text class="title-text">{{ heading.title }}</text>
-            </view>
-            <view v-if="heading.subtitle" class="subtitle-text">{{ heading.subtitle }}</view>
-            <view v-if="merchantName" class="merchant-row">
-              <uni-icons type="shop" size="36rpx" color="#995c16" />
-              <text class="merchant-label">商家</text>
-              <text class="merchant-name">{{ merchantName }}</text>
+              <view class="title-text ss-flex-1 ss-line-2">{{
+                state.goodsInfo.name
+              }}</view>
+              <detail-share-button />
             </view>
             <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}%</view>
+            <view v-if="supplierName" class="supplier-line">商家：{{ supplierName }}</view>
           </view>
 
-          <view class="detail-info-card ss-flex-col">
-            <detail-cell-sku
-              v-model="state.selectedSku.goods_sku_text"
-              :sku="state.selectedSku"
-              label="规格"
-              placeholder="请选择产品规格"
-              @tap="state.showSelectSku = true"
-            />
+          <view class="detail-info-card detail-card ss-flex-col">
             <view class="detail-info-row">
               <text class="detail-info-label">配送</text>
               <view class="detail-info-content delivery-content">
                 <view class="delivery-address-line" @tap="onChooseDeliveryAddress">
-                  <view>
-                    {{ state.deliveryAddress ? state.deliveryAddress.areaName : '请选择收货地址' }}
-                    <text class="_icon-forward detail-info-arrow" />
-                  </view>
-                  <view v-if="state.deliveryAddress" class="delivery-address">
-                    {{ state.deliveryAddress.detailAddress }}
-                  </view>
+                  <text class="cicon-place-o delivery-icon" />
+                  <text class="delivery-address">
+                    {{
+                      state.deliveryAddress
+                        ? `${state.deliveryAddress.areaName} ${state.deliveryAddress.detailAddress}`
+                        : '请选择收货地址'
+                    }}
+                  </text>
                 </view>
-                <view
-                  class="delivery-address-action"
-                  title="添加/编辑地址"
-                  aria-label="添加/编辑地址"
-                  @tap="onEditDeliveryAddress"
-                >
-                  <uni-icons type="compose" size="30rpx" color="#b32624" />
-                  <text>{{ state.deliveryAddress ? '编辑地址' : '添加地址' }}</text>
+                <view class="delivery-address-action" @tap="onEditDeliveryAddress">
+                  <text>添加/编辑地址</text>
+                  <text class="_icon-forward detail-info-arrow" />
                 </view>
               </view>
             </view>
             <view class="detail-info-row">
               <text class="detail-info-label">服务</text>
-              <view class="detail-info-content services">
-                <view v-for="service in ['退货包运费', '自动退款', '7天无理由退货']" :key="service" class="service">
-                  <uni-icons type="checkbox" size="28rpx" color="#a8773d" />
-                  <text>{{ service }}</text>
-                </view>
-              </view>
+              <text class="detail-info-content">退货包运费 · 自动退款 · 7天无理由退货</text>
             </view>
+            <detail-cell-sku
+              v-model="state.selectedSku.goods_sku_text"
+              :sku="state.selectedSku"
+              label="选择"
+              placeholder="产品规格"
+              @tap="state.showSelectSku = true"
+            />
           </view>
 
           <!-- 规格与数量弹框 -->
@@ -193,31 +178,30 @@
         </view>
 
         <!-- 评价 -->
-        <view class="detail-comment-selector">
-          <detail-comment-card
-            full-width
-            :goodsId="state.goodsId"
-            :refresh-key="refreshKey"
-            @rating-change="onCommentRatingChange"
-          />
-        </view>
+        <detail-comment-card
+          class="detail-comment-selector"
+          :goodsId="state.goodsId"
+          :refresh-key="refreshKey"
+          @rating-change="onCommentRatingChange"
+        />
         <!-- 详情 -->
-        <view class="detail-content-selector">
-          <detail-content-card full-width :content="state.goodsInfo.description" />
-        </view>
+        <detail-content-card
+          class="detail-content-selector"
+          :content="state.goodsInfo.description"
+        />
 
         <!-- 详情 tabbar -->
         <detail-tabbar v-model="state.goodsInfo" commerce-nav>
           <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-if="state.goodsInfo.stock > 0">
             <button
               v-if="!pointMode"
-              class="ss-reset-button add-btn"
+              class="ss-reset-button add-btn ui-Shadow-Main"
               @tap="state.showSelectSku = true"
             >
               加入购物车
             </button>
             <button
-              class="ss-reset-button"
+              class="ss-reset-button ui-Shadow-Main"
               :class="pointMode ? 'add-btn' : 'buy-btn'"
               @tap="onBuyTap"
             >
@@ -255,7 +239,7 @@
   import SCountDown from './s-count-down.vue';
   import SSelectSku from './s-select-sku.vue';
   import SActivityPop from './s-activity-pop.vue';
-  import { reactive, computed, ref, watch, getCurrentInstance } from 'vue';
+  import { reactive, computed, ref, watch } from 'vue';
   import PointApi from '@/sheep/api/promotion/point';
   import UserApi from '@/sheep/api/member/user';
   import { getPointOffers } from '@/sheep/helper/pointExchange.mjs';
@@ -289,7 +273,6 @@
     getPointSkuQuantityLimit,
     getActivityPriceRange,
     getGoodsPriceRange,
-    getProductHeading,
     getPreSaleLabel,
   } from '@/sheep/helper/productDetail.mjs';
   import { showAuthModal } from '@/sheep/hooks/useModal';
@@ -298,10 +281,6 @@
   import { SharePageEnum } from '@/sheep/helper/const';
 
   const showGoodsPoster = ref(false);
-  const instance = getCurrentInstance();
-  function querySections() {
-    return uni.createSelectorQuery().in(instance.proxy);
-  }
 
   const props = defineProps({
     detailId: { type: [String, Number], required: true },
@@ -356,9 +335,8 @@
     if (!range) return '';
     return fen2yuanSimple(range.min) + (range.min < range.max ? '起' : '');
   });
-  const heading = computed(() => getProductHeading(state.goodsInfo?.name));
-  const merchantName = computed(
-    () => state.goodsInfo?.merchantName?.trim() || state.goodsInfo?.supplierName?.trim() || '',
+  const supplierName = computed(
+    () => state.goodsInfo?.merchantName || state.goodsInfo?.supplierName || '',
   );
   const goodsRatingText = ref('');
   function onCommentRatingChange(goodCommentRate) {
@@ -742,34 +720,46 @@
 </script>
 
 <style lang="scss" scoped>
+  .presale-label {
+    display: inline-flex;
+    margin-top: 20rpx;
+    padding: 4rpx 8rpx;
+    border-radius: 4rpx;
+    background: #fff1f2;
+    color: #da0011;
+    font-size: 22rpx;
+    line-height: 30rpx;
+  }
+
   .detail-info-card {
-    margin: 16rpx 0;
-    padding: 0 34rpx;
-    background: #fff;
-    --sku-padding: 0;
-    --sku-height: 98rpx;
-    --sku-label: #75716d;
-    --sku-label-size: 26rpx;
-    --sku-label-gap: 46rpx;
-    --sku-color: #242220;
+    padding: 0 30rpx;
+    --sku-padding: 10rpx 0;
+    --detail-label-width: 72rpx;
+    --detail-label-gap: 20rpx;
   }
 
   .detail-info-row {
     display: flex;
-    min-height: 98rpx;
+    min-height: 82rpx;
     align-items: center;
-    border-top: 1px solid #eeedea;
-    font-size: 26rpx;
+    border-bottom: 1rpx solid $gray-e;
+    font-size: 24rpx;
+  }
+
+  .detail-info-row:last-child {
+    border-bottom: 0;
   }
 
   .detail-info-label {
-    flex: 0 0 98rpx;
-    color: #75716d;
+    flex: 0 0 var(--detail-label-width);
+    margin-right: var(--detail-label-gap);
+    color: $dark-9;
   }
 
   .detail-info-content {
     flex: 1;
     min-width: 0;
+    color: $dark-3;
   }
 
   .delivery-content {
@@ -778,59 +768,48 @@
   }
 
   .delivery-address-line {
+    display: flex;
     flex: 1;
     min-width: 0;
-    padding: 22rpx 0;
-    font-size: 28rpx;
-    line-height: 40rpx;
-    word-break: break-all;
+    align-self: stretch;
+    align-items: center;
+    margin-right: 16rpx;
+  }
+
+  .delivery-icon {
+    flex: 0 0 auto;
+    margin-right: 8rpx;
+    color: $dark-9;
   }
 
   .delivery-address {
-    margin-top: 6rpx;
-    font-size: 25rpx;
-    line-height: 34rpx;
-    color: #75716d;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .delivery-address-action {
     display: flex;
-    justify-content: flex-end;
+    flex: 0 0 auto;
     align-items: center;
-    flex-shrink: 0;
-    gap: 6rpx;
-    margin-left: 16rpx;
     min-height: 80rpx;
-    font-size: 24rpx;
-    color: #b32624;
-    white-space: nowrap;
+    color: var(--ui-BG-Main);
   }
 
   .detail-info-arrow {
-    font-size: 24rpx;
-    color: #75716d;
+    flex: 0 0 auto;
+    color: $dark-9;
   }
 
-  .services, .service {
-    display: flex;
-    align-items: center;
-  }
-
-  .services {
-    flex-wrap: wrap;
-    gap: 10rpx 20rpx;
-    padding: 16rpx 0;
-    font-size: 24rpx;
-  }
-
-  .service {
-    gap: 6rpx;
-    white-space: nowrap;
+  .detail-card {
+    background-color: #ffff;
+    margin: 14rpx 0;
+    overflow: hidden;
   }
 
   // 价格标题卡片
   .title-card {
-    padding: 20rpx 34rpx 28rpx;
+    padding: 22rpx 30rpx 16rpx;
     background: #fff;
     color: #262626;
 
@@ -840,43 +819,25 @@
       justify-content: space-between;
     }
 
-    .price-info {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      min-width: 0;
-      gap: 10rpx 20rpx;
-    }
-
-    .presale-label {
-      padding: 4rpx 12rpx;
-      border-radius: 8rpx;
-      background: #fff2ef;
-      color: #b7342d;
-      font-size: 23rpx;
-      line-height: 36rpx;
-    }
-
     .exchange-stock {
-      color: #75716d;
+      color: $dark-9;
       font-size: 24rpx;
     }
 
     .price-range, .member-price {
-      font-family: Arial, sans-serif;
+      font-family: "Times New Roman", "Songti SC", serif;
       font-weight: 700;
       font-variant-numeric: lining-nums;
     }
 
     .price-range {
-      font-size: 56rpx;
-      line-height: 68rpx;
-      color: #c32723;
+      font-size: 40rpx;
+      line-height: 46rpx;
     }
 
     .currency {
-      font-size: 36rpx;
-      margin-right: 4rpx;
+      font-size: 0.8em;
+      margin-right: 2rpx;
     }
 
     .activity-price-label {
@@ -907,22 +868,9 @@
     }
 
     .title-row {
+      display: flex;
+      align-items: flex-start;
       margin-top: 14rpx;
-      line-height: 50rpx;
-      word-break: break-all;
-    }
-
-    .title-badge {
-      display: inline-block;
-      margin-right: 14rpx;
-      padding: 0 10rpx;
-      border: 1rpx solid #e7cf9e;
-      border-radius: 6rpx;
-      background: #fff8ea;
-      color: #91601e;
-      font-size: 22rpx;
-      line-height: 36rpx;
-      vertical-align: middle;
     }
 
     .discounts-box {
@@ -964,43 +912,23 @@
     }
 
     .title-text {
-      font-size: 36rpx;
+      font-size: 30rpx;
       font-weight: 600;
-      vertical-align: middle;
+      line-height: 36rpx;
     }
 
     .subtitle-text {
-      margin-top: 10rpx;
       font-size: 26rpx;
-      color: #68635f;
-      line-height: 40rpx;
+      font-weight: 400;
+      color: $dark-9;
+      line-height: 42rpx;
     }
 
-    .merchant-row {
-      display: flex;
-      align-items: center;
-      margin-top: 20rpx;
-      padding: 16rpx 20rpx;
-      border-radius: 12rpx;
-      background: #fff6e6;
-      line-height: 44rpx;
-    }
-
-    .merchant-label {
-      flex-shrink: 0;
-      margin: 0 18rpx 0 10rpx;
-      color: #8b5012;
-      font-size: 26rpx;
-      font-weight: 500;
-    }
-
-    .merchant-name {
-      flex: 1;
-      min-width: 0;
-      color: #532b09;
-      font-size: 32rpx;
-      font-weight: 600;
-      word-break: break-all;
+    .supplier-line {
+      margin-top: 8rpx;
+      color: #444;
+      font-size: 20rpx;
+      line-height: 34rpx;
     }
 
     .goods-rating {
@@ -1016,22 +944,24 @@
 
   // 购买
   .buy-box {
-    .add-btn, .buy-btn {
-      width: 198rpx;
-      height: 84rpx;
-      font-weight: 600;
-      font-size: 28rpx;
-    }
-
     .add-btn {
-      border-radius: 44rpx 0 0 44rpx;
-      background: #fcece7;
-      color: #b92720;
+      width: 214rpx;
+      height: 72rpx;
+      font-weight: 500;
+      font-size: 28rpx;
+      border-radius: 40rpx 0 0 40rpx;
+      background-color: var(--ui-BG-Main-light);
+      color: var(--ui-BG-Main);
     }
 
     .buy-btn {
-      border-radius: 0 44rpx 44rpx 0;
-      background: #c32723;
+      width: 214rpx;
+      height: 72rpx;
+      font-weight: 500;
+      font-size: 28rpx;
+
+      border-radius: 0 40rpx 40rpx 0;
+      background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
       color: $white;
     }
 
@@ -1041,8 +971,8 @@
     }
 
     .disabled-btn {
-      width: 396rpx;
-      height: 84rpx;
+      width: 428rpx;
+      height: 72rpx;
       border-radius: 40rpx;
       background: #999999;
       color: $white;

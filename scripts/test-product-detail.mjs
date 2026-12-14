@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  getProductHeading,
   getGoodsDisplayPrice,
   getActivityPriceRange,
   getCardPrices,
@@ -13,11 +12,6 @@ import {
   getRemainingStock,
 } from '../sheep/helper/productDetail.mjs';
 
-assert.deepEqual(getProductHeading('3周年庆  【晒红留香】 2026年云南日晒红茶 头春原料 蜜韵蜜香蜜甜'), {
-  badge: '3周年庆', title: '晒红留香 · 2026年云南日晒红茶', subtitle: '头春原料 · 蜜韵蜜香蜜甜',
-});
-assert.deepEqual(getProductHeading('【春茶】 红茶 100 g'), { title: '【春茶】 红茶 100 g' });
-assert.deepEqual(getProductHeading('3周年庆 【礼盒】'), { title: '3周年庆 【礼盒】' });
 assert.equal(getRemainingStock({}, { stock: 12 }), 12);
 assert.equal(getRemainingStock({ id: 4, stock: 3 }, { stock: 12 }), 3);
 assert.equal(getSkuMemberPrice({ price: 23900, memberPrice: 22900 }), 22900);

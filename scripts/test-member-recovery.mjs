@@ -322,10 +322,11 @@ test('原地换号立即清空旧概览，并忽略旧账号未完成的请求',
   assert.equal(state.error, false);
 });
 
-test('商品详情单独显示商家名称，不再使用供应商文案', () => {
+test('商品详情显示商家名称，兼容旧数据的 supplierName', () => {
   const page = source('pages/goods/components/product-detail.vue');
+  assert.match(page, /v-if="supplierName"[^>]*>商家：{{ supplierName }}/);
   assert.doesNotMatch(page, /供应商/);
-  assert.match(page, /v-if="merchantName"[^>]*>[\s\S]*?>商家<\/text>[\s\S]*?{{ merchantName }}/);
+  assert.match(page, /const supplierName = computed\(\s*\(\) => state\.goodsInfo\?\.merchantName \|\| state\.goodsInfo\?\.supplierName \|\| ''/);
 });
 
 test('只恢复等级时显示等级名，收到回执后不能再提交', async () => {

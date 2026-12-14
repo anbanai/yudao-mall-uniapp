@@ -51,7 +51,7 @@ for (let index = 0; index < segmentCount; index++) {
     if (glyph) glyphs.add(code);
   }
 }
-for (const icon of ['compose', 'shop', 'upload', 'checkbox', 'heart', 'heart-filled', 'headphones']) {
+for (const icon of ['compose', 'shop', 'redo-filled', 'headphones']) {
   const code = styles.match(new RegExp(`\\.uniui-${icon}:before\\s*\\{\\s*content:\\s*"\\\\([\\da-f]+)"`));
   assert.ok(code, `missing icon style for ${icon}`);
   assert.ok(glyphs.has(parseInt(code[1], 16)), `MP-WEIXIN icon font is missing ${icon}`);

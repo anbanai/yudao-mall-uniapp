@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { compile, createSSRApp } from 'vue';
-import { renderToString } from 'vue/server-renderer';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [goodsPage, tabbar, goodsPoster, detailCellSku] = await Promise.all([
@@ -22,21 +20,13 @@ assert.match(goodsPage, /<detail-share-button/);
 assert.match(goodsPage, /:onShareAppMessage="shareInfo"/);
 assert.match(shareButton, /@tap="showShareModal"/);
 assert.match(await read('sheep/components/s-share-modal/s-share-modal.vue'), /open-type="share"/);
-assert.match(shareButton, /type="upload"/);
+assert.match(shareButton, /type="redo-filled"/);
 assert.match(shareButton, />分享</);
 assert.match(tabbar, /cicon-home-o[\s\S]*首页/);
 assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
 assert.match(goodsPage, /getPreSaleLabel\(state\.goodsInfo\)/);
-assert.match(goodsPage, /aria-label="添加\/编辑地址"\s+@tap="onEditDeliveryAddress"[\s\S]*?type="compose"/);
-const addressAction = goodsPage.match(/<view\s+class="delivery-address-action"[\s\S]*?<\/view>/)[0];
-for (const [deliveryAddress, label] of [[null, '添加地址'], [{ id: 21 }, '编辑地址']]) {
-  const html = await renderToString(createSSRApp({
-    setup: () => ({ state: { deliveryAddress }, onEditDeliveryAddress() {} }),
-    render: compile(addressAction, { isCustomElement: () => true }),
-  }));
-  assert.match(html.replace(/<[^>]*>/g, ''), new RegExp(label), '地址操作必须有可见文字');
-}
+assert.match(goodsPage, /@tap="onEditDeliveryAddress">\s*<text>添加\/编辑地址<\/text>/);
 assert.doesNotMatch(goodsPage, /快递包邮/);
 assert.match(goodsPage, /createDeliveryAddressLoader/);
 assert.match(goodsPage, /detailAddress/);
@@ -48,13 +38,13 @@ assert.match(
   /class="detail-info-content delivery-content"[\s\S]*delivery-address[\s\S]*delivery-address-action/,
 );
 assert.match(goodsPage, /\.delivery-content\s*\{[^}]*align-items:\s*center/);
-assert.match(goodsPage, /state\.deliveryAddress\.areaName[\s\S]*?state\.deliveryAddress\.detailAddress/);
+assert.match(goodsPage, /\.delivery-address\s*\{[^}]*text-overflow:\s*ellipsis/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
 assert.match(goodsPage, /<text class="detail-info-label">服务<\/text>/);
 assert.match(goodsPage, /退货包运费/);
 assert.match(
   goodsPage,
-  /<detail-cell-sku[\s\S]*label="规格"[\s\S]*placeholder="请选择产品规格"[\s\S]*@tap="state\.showSelectSku = true"[\s\S]*?配送/,
+  /<detail-cell-sku[\s\S]*label="选择"[\s\S]*placeholder="产品规格"[\s\S]*@tap="state\.showSelectSku = true"/,
 );
 assert.match(
   orderConfirm,

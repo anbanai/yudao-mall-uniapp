@@ -1,6 +1,6 @@
 <!-- 商品详情：商品/评价/详情的 nav -->
 <template>
-  <su-fixed alway :bgStyles="{ background: '#fff' }" :val="0" noNav :opacity="!fixedTabs">
+  <su-fixed alway :bgStyles="{ background: '#fff' }" :val="0" noNav :opacity="!compact">
     <su-status-bar />
     <view
       class="ui-bar ss-flex ss-col-center ss-row-between"
@@ -23,7 +23,8 @@
         </view>
       </view>
       <!-- 中 -->
-      <view class="detail-tab-card ss-flex-1" :class="{ 'fixed-tabs': fixedTabs }" :style="{ opacity: fixedTabs ? 1 : state.tabOpacityVal }">
+      <view v-if="compact" class="compact-title ss-flex-1">{{ title }}</view>
+      <view v-else class="detail-tab-card ss-flex-1" :style="[{ opacity: state.tabOpacityVal }]">
         <view class="tab-box ss-flex ss-col-center ss-row-around">
           <view
             class="tab-item ss-flex-1 ss-flex ss-row-center ss-col-center"
@@ -43,13 +44,14 @@
       <!-- #endif -->
     </view>
   </su-fixed>
-  <view v-if="fixedTabs" :style="{ height: sys_navBar + 'px' }" />
+  <view v-if="compact" :style="{ height: sys_navBar + 'px' }" />
 </template>
 
 <script setup>
-  import { onBeforeUnmount, reactive } from 'vue';
+  import { reactive } from 'vue';
   import { onPageScroll } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
+  import throttle from '@/sheep/helper/throttle.js';
   import { showMenuTools } from '@/sheep/hooks/useModal';
 
   const sys_statusBar = sheep.$platform.device.statusBarHeight;
@@ -81,10 +83,10 @@
     ],
   });
   const emits = defineEmits(['clickLeft']);
-  const props = defineProps({
-    querySections: Function,
+  defineProps({
+    compact: { type: Boolean, default: false },
+    title: { type: String, default: '' },
   });
-  const fixedTabs = Boolean(props.querySections);
   const hasHistory = sheep.$router.hasHistory();
 
   function onClickLeft() {
@@ -100,43 +102,60 @@
     showMenuTools();
   }
 
-  let timer;
-  onBeforeUnmount(() => clearTimeout(timer));
-  function measureSections(tab) {
-    const query = props.querySections ? props.querySections() : uni.createSelectorQuery();
-    query.select('.detail-comment-selector').boundingClientRect();
-    query.select('.detail-content-selector').boundingClientRect();
-    query.selectViewport().scrollOffset();
-    query.exec(([comment, detail, viewport]) => {
-      if (!comment || !detail || !viewport) return;
-      if (tab) {
-        const target = tab.value === 'comment' ? comment : detail;
-        uni.pageScrollTo({ scrollTop: viewport.scrollTop + target.top - sys_navBar + 1, duration: 200 });
-        state.curTab = tab.value;
-        return;
-      }
-      state.curTab = detail.top <= sys_navBar + 1 ? 'detail' : comment.top <= sys_navBar + 1 ? 'comment' : 'goods';
+  let commentCard = {
+    top: 0,
+    bottom: 0,
+  };
+
+  function getCommentCardNode() {
+    return new Promise((res, rej) => {
+      uni
+        .createSelectorQuery()
+        .select('.detail-comment-selector')
+        .boundingClientRect((data) => {
+          if (data) {
+            commentCard.top = data.top;
+            commentCard.bottom = data.top + data.height;
+            res(data);
+          } else {
+            res(null);
+          }
+        })
+        .exec();
     });
   }
 
   function onTab(tab) {
-    if (tab.value === 'goods') {
-      uni.pageScrollTo({ scrollTop: 0, duration: 200 });
-      state.curTab = 'goods';
-    } else {
-      measureSections(tab);
+    let scrollTop = 0;
+    if (tab.value === 'comment') {
+      scrollTop = commentCard.top - sys_navBar + 1;
+    } else if (tab.value === 'detail') {
+      scrollTop = commentCard.bottom - sys_navBar + 1;
     }
+    uni.pageScrollTo({
+      scrollTop,
+      duration: 200,
+    });
   }
 
   onPageScroll((e) => {
-    if (!props.querySections) {
-      state.tabOpacityVal = e.scrollTop > sys_navBar ? 1 : e.scrollTop * 0.01;
+    state.tabOpacityVal = e.scrollTop > sheep.$platform.navbar ? 1 : e.scrollTop * 0.01;
+    if (commentCard.top === 0) {
+      throttle(() => {
+        getCommentCardNode();
+      }, 50);
     }
-    if (timer) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      measureSections();
-    }, 80);
+
+    if (e.scrollTop < commentCard.top - sys_navBar) {
+      state.curTab = 'goods';
+    } else if (
+      e.scrollTop >= commentCard.top - sys_navBar &&
+      e.scrollTop <= commentCard.bottom - sys_navBar
+    ) {
+      state.curTab = 'comment';
+    } else {
+      state.curTab = 'detail';
+    }
   });
 </script>
 
@@ -220,11 +239,6 @@
   }
   .detail-tab-card {
     width: 50%;
-    &.fixed-tabs .tab-item .tab-line {
-      width: 42rpx;
-      background-color: #c32723;
-    }
-
     .tab-item {
       height: 80rpx;
       position: relative;
@@ -250,5 +264,16 @@
         z-index: 12;
       }
     }
+  }
+  .compact-title {
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 18rpx;
+    color: #222;
+    font-size: 28rpx;
+    font-weight: 600;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>
