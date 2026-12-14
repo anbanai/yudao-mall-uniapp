@@ -25,14 +25,16 @@ const props = reactive({ detailId: 12, refreshKey: 1, pointMode: true });
 const user = reactive({ isLogin: false });
 let getUserInfo = async () => ({ code: 0, data: { point: 150 } });
 let addressId = 1;
+let addresses;
 let authOpened = false;
 const orders = [];
 const messages = [];
+const addressRoutes = [];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) {
   const scope = effectScope();
   const instance = scope.run(() => runInNewContext(setup +
-    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart })', {
+    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart, onChooseDeliveryAddress, onEditDeliveryAddress })', {
     computed, reactive, ref, watch, defineProps: () => props, ...helpers, getPointOffers,
     isCurrentSession, sessionEpoch, createDeliveryAddressLoader,
     isEmpty: (value) => !value || !Object.keys(value).length,
@@ -45,11 +47,18 @@ async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) 
     ActivityApi: { getActivityListBySpuId: async () => ({ data: [], code: 0 }) },
     CouponApi: { getCouponTemplateList: async () => ({ data: [], code: 0 }) },
     UserApi: { getUserInfo: () => getUserInfo() },
-    AddressApi: { getAddressList: async () => ({ code: 0, data: [{ id: addressId, defaultStatus: true }] }) },
+    AddressApi: { getAddressList: async () => ({ code: 0, data: addresses ?? [{ id: addressId, defaultStatus: true }] }) },
     showAuthModal() { authOpened = true; },
     sheep: { $store: () => user, $url: { cdn: (url) => url },
       $platform: { share: { getShareInfo: (info, poster) => ({ ...info, query: 'spm=test', forward: { path: 'pages/index/index?spm=test' }, poster }) } },
-      $router: { requireFormalAuth: (fn) => fn(), go: (path, { data }) => { assert.equal(path, '/pages/order/confirm'); orders.push(JSON.parse(data)); } },
+      $router: { requireFormalAuth: (fn) => fn(), go: (path, params, options) => {
+        if (path.startsWith('/pages/user/address/')) {
+          addressRoutes.push({ path, params, options });
+        } else {
+          assert.equal(path, '/pages/order/confirm');
+          orders.push(JSON.parse(params.data));
+        }
+      } },
       $helper: { toast: (message) => messages.push(message) } },
   }));
   await tick();
@@ -164,4 +173,45 @@ user.add = async () => true;
 await single.onAddCart(selected);
 assert.equal(single.state.showSelectSku, false);
 single.unmount();
+
+addresses = [];
+const deliveryPage = await mount();
+const openAddressRoute = () => {
+  const { path, params, options } = addressRoutes.pop();
+  let event, notify;
+  options.success({ eventChannel: { once: (name, callback) => { event = name; notify = callback; } } });
+  return { path, params, event, notify };
+};
+await deliveryPage.onEditDeliveryAddress();
+let route = openAddressRoute();
+assert.equal(route.path, '/pages/user/address/edit');
+assert.equal(route.params.id, undefined, 'without an address, open the create form');
+assert.equal(route.event, 'addressChanged');
+const newAddress = { id: 21, detailAddress: '新地址' };
+const defaultAddress = { id: 22, defaultStatus: true };
+addresses = [defaultAddress, newAddress];
+await route.notify(newAddress.id);
+assert.equal(deliveryPage.state.deliveryAddress.id, 21, 'select the newly created address');
+
+await deliveryPage.onEditDeliveryAddress();
+route = openAddressRoute();
+assert.equal(route.params.id, 21, 'edit the address the product page currently displays');
+addresses = [defaultAddress, { ...newAddress, detailAddress: '编辑后的地址' }];
+await route.notify(newAddress.id);
+assert.equal(deliveryPage.state.deliveryAddress.detailAddress, '编辑后的地址');
+
+await deliveryPage.onEditDeliveryAddress();
+route = openAddressRoute();
+addresses = [defaultAddress];
+await route.notify();
+assert.equal(deliveryPage.state.deliveryAddress.id, 22, 'fall back to the default after deletion');
+
+deliveryPage.onChooseDeliveryAddress();
+route = openAddressRoute();
+assert.equal(route.path, '/pages/user/address/list');
+assert.equal(route.params.type, 'selectByChannel');
+assert.equal(route.event, 'SELECT_ADDRESS');
+route.notify({ addressInfo: newAddress });
+assert.equal(deliveryPage.state.deliveryAddress.id, 21);
+deliveryPage.unmount();
 console.log('point detail checks passed');

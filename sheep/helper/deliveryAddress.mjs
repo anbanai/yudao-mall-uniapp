@@ -18,21 +18,30 @@ export function createDeliveryAddressLoader({ getSession, fetchAddresses, applyA
     return { ...session, key: nextKey, version: sessionVersion };
   }
 
-  async function load() {
+  async function load({ refresh = false, addressId } = {}) {
     const session = syncSession();
-    if (!session.isLogin || hasSelectedAddress || loaded) return;
-    if (request?.key === session.key) return request.promise;
+    if (!session.isLogin) return;
+    if (refresh) {
+      hasSelectedAddress = false;
+      loaded = false;
+    } else {
+      if (hasSelectedAddress || loaded) return;
+      if (request?.key === session.key) return request.promise;
+    }
 
     let task;
     task = (async () => {
       try {
         const addresses = await fetchAddresses();
         const current = syncSession();
-        if (current.version !== session.version || hasSelectedAddress) return;
-        applyAddress(addresses.find((address) => address.defaultStatus) || addresses[0] || null);
+        if (current.version !== session.version || request?.promise !== task || hasSelectedAddress) return;
+        const savedAddress = addressId == null
+          ? null
+          : addresses.find((address) => String(address.id) === String(addressId));
+        applyAddress(savedAddress || addresses.find((address) => address.defaultStatus) || addresses[0] || null);
       } catch {
         const current = syncSession();
-        if (current.version !== session.version || hasSelectedAddress) return;
+        if (current.version !== session.version || request?.promise !== task || hasSelectedAddress) return;
         applyAddress(null);
       } finally {
         if (request?.promise === task) {

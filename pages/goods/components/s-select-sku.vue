@@ -72,10 +72,15 @@
       <!-- 操作区 -->
       <view class="modal-footer border-top">
         <view class="buy-box ss-flex ss-col-center ss-flex ss-col-center ss-row-center">
-          <button class="ss-reset-button add-btn ui-Shadow-Main" :disabled="exchangeSoldOut" @tap="onSecondaryAction">
-            {{ pointMode ? '积分兑换' : '加入购物车' }}
+          <button v-if="!pointMode" class="ss-reset-button add-btn ui-Shadow-Main" @tap="onSecondaryAction">
+            加入购物车
           </button>
-          <button class="ss-reset-button buy-btn ui-Shadow-Main" @tap="onBuy">立即购买</button>
+          <button class="ss-reset-button ui-Shadow-Main" :class="pointMode ? 'add-btn' : 'buy-btn'" @tap="onBuy">
+            立即购买
+          </button>
+          <button v-if="pointMode" class="ss-reset-button buy-btn ui-Shadow-Main" :disabled="exchangeSoldOut" @tap="onSecondaryAction">
+            积分兑换
+          </button>
         </view>
       </view>
     </view>
@@ -233,17 +238,17 @@
       color: var(--ui-BG-Main);
     }
 
-    .add-btn[disabled] {
-      background: #eee;
-      color: $dark-9;
-    }
-
     .buy-btn {
       width: 356rpx;
       height: 80rpx;
       border-radius: 0 40rpx 40rpx 0;
       background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
       color: #fff;
+    }
+
+    .buy-btn[disabled] {
+      background: #eee;
+      color: $dark-9;
     }
 
     .score-btn {

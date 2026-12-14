@@ -128,10 +128,10 @@
           </view>
 
           <view class="detail-info-card detail-card ss-flex-col">
-            <view class="detail-info-row" @tap="onChooseDeliveryAddress">
+            <view class="detail-info-row">
               <text class="detail-info-label">配送</text>
               <view class="detail-info-content delivery-content">
-                <view class="delivery-address-line">
+                <view class="delivery-address-line" @tap="onChooseDeliveryAddress">
                   <text class="cicon-place-o delivery-icon" />
                   <text class="delivery-address">
                     {{
@@ -141,9 +141,11 @@
                     }}
                   </text>
                 </view>
-                <text class="delivery-shipping">运费以结算为准</text>
+                <view class="delivery-address-action" @tap="onEditDeliveryAddress">
+                  <text>添加/编辑地址</text>
+                  <text class="_icon-forward detail-info-arrow" />
+                </view>
               </view>
-              <text class="_icon-forward detail-info-arrow" />
             </view>
             <view class="detail-info-row">
               <text class="detail-info-label">服务</text>
@@ -192,22 +194,26 @@
         <detail-tabbar v-model="state.goodsInfo" commerce-nav>
           <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-if="state.goodsInfo.stock > 0">
             <button
-              v-if="pointMode"
-              class="ss-reset-button add-btn ui-Shadow-Main"
-              :disabled="remainingStock === 0"
-              @tap="onExchangeTap"
-            >
-              积分兑换
-            </button>
-            <button
-              v-else
+              v-if="!pointMode"
               class="ss-reset-button add-btn ui-Shadow-Main"
               @tap="state.showSelectSku = true"
             >
               加入购物车
             </button>
-            <button class="ss-reset-button buy-btn ui-Shadow-Main" @tap="onBuyTap">
+            <button
+              class="ss-reset-button ui-Shadow-Main"
+              :class="pointMode ? 'add-btn' : 'buy-btn'"
+              @tap="onBuyTap"
+            >
               立即购买
+            </button>
+            <button
+              v-if="pointMode"
+              class="ss-reset-button buy-btn ui-Shadow-Main"
+              :disabled="remainingStock === 0"
+              @tap="onExchangeTap"
+            >
+              积分兑换
             </button>
           </view>
           <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-else>
@@ -506,10 +512,29 @@
       return;
     }
     const epoch = sessionEpoch();
-    uni.$once('SELECT_ADDRESS', ({ addressInfo } = {}) => {
-      if (addressInfo && isCurrentSession(epoch)) deliveryAddress.select(addressInfo);
+    sheep.$router.go('/pages/user/address/list', { type: 'selectByChannel' }, {
+      success: ({ eventChannel }) => eventChannel.once('SELECT_ADDRESS', ({ addressInfo } = {}) => {
+        if (addressInfo && isCurrentSession(epoch)) deliveryAddress.select(addressInfo);
+      }),
     });
-    sheep.$router.go('/pages/user/address/list', { type: 'select' });
+  }
+
+  async function onEditDeliveryAddress() {
+    if (!isLogin.value) {
+      showAuthModal();
+      return;
+    }
+    const epoch = sessionEpoch();
+    await loadDeliveryAddress();
+    if (!isCurrentSession(epoch)) return;
+    const id = state.deliveryAddress?.id;
+    sheep.$router.go('/pages/user/address/edit', id ? { from: 'product', id } : { from: 'product' }, {
+      success: ({ eventChannel }) => eventChannel.once('addressChanged', (changedId) => {
+        if (isCurrentSession(epoch)) {
+          return loadDeliveryAddress({ refresh: true, addressId: changedId });
+        }
+      }),
+    });
   }
 
   // 打开营销弹窗
@@ -743,6 +768,7 @@
     display: flex;
     flex: 1;
     min-width: 0;
+    align-self: stretch;
     align-items: center;
     margin-right: 16rpx;
   }
@@ -759,8 +785,11 @@
     white-space: nowrap;
   }
 
-  .delivery-shipping {
+  .delivery-address-action {
+    display: flex;
     flex: 0 0 auto;
+    align-items: center;
+    min-height: 80rpx;
     color: var(--ui-BG-Main);
   }
 
@@ -922,11 +951,6 @@
       color: var(--ui-BG-Main);
     }
 
-    .add-btn[disabled] {
-      background: #eee;
-      color: $dark-9;
-    }
-
     .buy-btn {
       width: 214rpx;
       height: 72rpx;
@@ -936,6 +960,11 @@
       border-radius: 0 40rpx 40rpx 0;
       background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
       color: $white;
+    }
+
+    .buy-btn[disabled] {
+      background: #eee;
+      color: $dark-9;
     }
 
     .disabled-btn {

@@ -100,6 +100,7 @@
   import AddressApi from '@/sheep/api/member/address';
 
   const page = getCurrentInstance().proxy;
+  let fromProduct = false;
   const addressFormRef = ref(null);
   const state = reactive({
     showRegion: false,
@@ -198,11 +199,12 @@
     const formData = {
       ...state.model,
     };
-    const { code } =
+    const { code, data } =
       state.model.id > 0
         ? await AddressApi.updateAddress(formData)
         : await AddressApi.createAddress(formData);
     if (code === 0) {
+      if (fromProduct) page.getOpenerEventChannel().emit('addressChanged', formData.id || data);
       sheep.$router.back();
     }
   };
@@ -218,6 +220,7 @@
         }
         const { code } = await AddressApi.deleteAddress(state.model.id);
         if (code === 0) {
+          if (fromProduct) page.getOpenerEventChannel().emit('addressChanged');
           sheep.$router.back();
         }
       },
@@ -242,6 +245,7 @@
   }
 
   onLoad(async (options) => {
+    fromProduct = options.from === 'product';
     // 情况一：基于 id 获得收件地址
     if (options.id) {
       let { code, data } = await AddressApi.getAddress(options.id);

@@ -75,7 +75,8 @@ assert.match(
 );
 // Exercise the normal buy button with the same default property the product API returns.
 const page = await readFile(new URL('../pages/goods/components/product-detail.vue', import.meta.url), 'utf8');
-assert.match(page, /class="ss-reset-button buy-btn ui-Shadow-Main"\s+@tap="onBuyTap"/);
+assert.match(page, /@tap="onBuyTap"[^>]*>\s*立即购买\s*<\/button>\s*<button[^>]*v-if="pointMode"[^>]*@tap="onExchangeTap"[^>]*>\s*积分兑换/);
+assert.match(selectorSource, /@tap="onBuy"[^>]*>\s*立即购买\s*<\/button>\s*<button[^>]*v-if="pointMode"[^>]*:disabled="exchangeSoldOut"[^>]*>\s*积分兑换/);
 assert.match(page, /:cash-price-text="priceRangeText"/);
 assert.match(selectorSource, /pointMode \? cashPriceText : fen2yuan\(displayPrice.price\)/);
 assert.match(selectorSource, /v-if="!pointMode && displayPrice.originalPrice"/);

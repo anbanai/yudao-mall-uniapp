@@ -26,7 +26,7 @@ assert.match(tabbar, /cicon-home-o[\s\S]*首页/);
 assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
 assert.match(goodsPage, /getPreSaleLabel\(state\.goodsInfo\)/);
-assert.match(goodsPage, /运费以结算为准/);
+assert.match(goodsPage, /@tap="onEditDeliveryAddress">\s*<text>添加\/编辑地址<\/text>/);
 assert.doesNotMatch(goodsPage, /快递包邮/);
 assert.match(goodsPage, /createDeliveryAddressLoader/);
 assert.match(goodsPage, /detailAddress/);
@@ -35,7 +35,7 @@ assert.match(goodsPage, /addressInfo:\s*state\.deliveryAddress/);
 assert.match(goodsPage, /async function checkout\(e, promotion = \{\}\)[\s\S]*?await loadDeliveryAddress\(\);/);
 assert.match(
   goodsPage,
-  /class="detail-info-content delivery-content"[\s\S]*delivery-address[\s\S]*delivery-shipping/,
+  /class="detail-info-content delivery-content"[\s\S]*delivery-address[\s\S]*delivery-address-action/,
 );
 assert.match(goodsPage, /\.delivery-content\s*\{[^}]*align-items:\s*center/);
 assert.match(goodsPage, /\.delivery-address\s*\{[^}]*text-overflow:\s*ellipsis/);
