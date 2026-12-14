@@ -36,11 +36,13 @@
               v-else
               class="ss-reset-button ss-m-b-30"
               :class="state.coupon.canTake || state.coupon.status === 1 ? 'use-btn' : 'disable-btn'"
-              :disabled="!(state.newcomer?.canTake || state.newcomer?.reasonCode === 'LOGIN_REQUIRED' || state.coupon.canTake)"
-              @click="getCoupon"
+              :disabled="state.id > 0
+                ? !(state.newcomer?.canTake || state.newcomer?.reasonCode === 'LOGIN_REQUIRED' || state.coupon.canTake)
+                : state.coupon.status !== 1"
+              @click="handleCouponAction"
             >
               <text v-if="state.id > 0">{{ state.newcomer?.reasonCode === 'LOGIN_REQUIRED' ? '登录领取' : state.newcomer?.canTake || state.coupon.canTake ? '立即领取' : '暂不可领' }}</text>
-              <text v-else>{{ state.coupon.status === 1 ? '可使用' : state.coupon.status === 2 ? '已使用' : '已过期' }}</text>
+              <text v-else>{{ state.coupon.status === 1 ? '去使用' : state.coupon.status === 2 ? '已使用' : '已过期' }}</text>
             </button>
             <view v-if="state.newcomer?.reason && state.newcomer.reasonCode !== 'LOGIN_REQUIRED'" class="coupon-reason">{{ state.newcomer.reason }}</view>
             <view v-if="state.promotionError" class="promotion-error">{{ state.promotionError }}</view>
@@ -246,7 +248,7 @@
       let result;
       if (state.promotionCode) {
         result = await CouponApi.takeCouponPromotion(state.promotionCode);
-      } else if (state.newcomer?.templateId) {
+      } else if (state.coupon.newcomerOnly || state.newcomer?.templateId) {
         result = await CouponApi.takeNewcomerCoupon(state.id);
       } else {
         result = await CouponApi.takeCoupon(state.id);
@@ -261,7 +263,7 @@
         state.coupon.canTake = false;
         return;
       }
-      if (!state.promotionCode && state.newcomer?.templateId && !result.data?.canTake) {
+      if (!state.promotionCode && (state.coupon.newcomerOnly || state.newcomer?.templateId) && !result.data?.canTake) {
         uni.showToast({ title: result.data?.reason || '暂不可领取', icon: 'none' });
         state.newcomer = result.data;
         state.coupon.canTake = false;
@@ -279,6 +281,23 @@
       }
       setTimeout(getCouponContent, 600);
     });
+  }
+
+  function handleCouponAction() {
+    if (state.id > 0) {
+      return getCoupon();
+    }
+    return useCoupon();
+  }
+
+  function useCoupon() {
+    if (state.coupon.status !== 1) return;
+    if (state.coupon.useUrl) {
+      sheep.$router.go(state.coupon.useUrl);
+      return;
+    }
+    if (state.coupon.couponType === 2) return;
+    sheep.$router.go('/pages/coupon/list', { couponId: state.couponId });
   }
 
   function redeemExchangeCoupon() {

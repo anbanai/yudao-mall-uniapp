@@ -1,6 +1,6 @@
 <!-- 分销商品列表  -->
 <template>
-  <s-layout title="推广商品" :onShareAppMessage="state.shareInfo">
+  <s-layout @goods-poster="showGoodsPoster = true" title="推广商品" :onShareAppMessage="state.shareInfo">
     <view class="goods-item ss-m-20" v-for="item in state.pagination.list" :key="item.id">
       <s-goods-item
         size="lg"
@@ -52,18 +52,22 @@
       @tap="loadMore"
     />
   </s-layout>
+  <goods-poster v-if="showGoodsPoster" :share-info="state.shareInfo" @close="showGoodsPoster = false" />
 </template>
 
 <script setup>
+  import GoodsPoster from '@/sheep/components/s-share-modal/goods-poster.vue';
   import sheep from '@/sheep';
   import $share from '@/sheep/platform/share';
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
-  import { reactive } from 'vue';
+  import { reactive, ref } from 'vue';
   import { concat } from '@/sheep/helper/lodash';
   import { showShareModal } from '@/sheep/hooks/useModal';
   import SpuApi from '@/sheep/api/product/spu';
   import BrokerageApi from '@/sheep/api/trade/brokerage';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
+
+  const showGoodsPoster = ref(false);
 
   const state = reactive({
     pagination: {

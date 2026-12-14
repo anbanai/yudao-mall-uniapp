@@ -1,17 +1,19 @@
 export function createExpressTrackLoader({ getOrderExpressTrackList, onStateChange }) {
-  const publish = (state) => {
-    onStateChange(state);
+  let latest = 0;
+  const publish = (request, state) => {
+    if (request === latest) onStateChange(state);
     return state;
   };
 
-  return async function loadExpressTracks(orderId) {
-    publish({ status: 'loading', tracks: [], message: '' });
+  return async function loadExpressTracks(orderId, subOrderId) {
+    const request = ++latest;
+    publish(request, { status: 'loading', tracks: [], message: '' });
 
     let response;
     try {
-      response = await getOrderExpressTrackList(orderId);
+      response = await getOrderExpressTrackList(orderId, subOrderId);
     } catch (_error) {
-      return publish({
+      return publish(request, {
         status: 'error',
         tracks: [],
         message: '物流信息加载失败，请稍后重试',
@@ -19,16 +21,19 @@ export function createExpressTrackLoader({ getOrderExpressTrackList, onStateChan
     }
 
     if (response?.code !== 0 || !Array.isArray(response.data)) {
-      return publish({
+      return publish(request, {
         status: 'error',
         tracks: [],
         message: '物流信息加载失败，请稍后重试',
       });
     }
     if (response.data.length === 0) {
-      return publish({ status: 'empty', tracks: [], message: '' });
+      return publish(request, { status: 'empty', tracks: [], message: '' });
     }
-    return publish({ status: 'success', tracks: response.data, message: '' });
+    // 顺丰直查可能按时间正序返回，页面首条和状态都应使用最新节点。
+    const tracks = [...response.data].sort((a, b) =>
+      new Date(b.time).getTime() - new Date(a.time).getTime());
+    return publish(request, { status: 'success', tracks, message: '' });
   };
 }
 
@@ -42,4 +47,12 @@ export async function loadOrderInfo(getOrderDetail, orderId) {
     // The tracking state remains independently usable when order details fail.
   }
   return {};
+}
+
+export function shipmentStatus(shipment, tracks) {
+  // 仅识别承运商最新节点的明确状态，避免把“请及时签收”等提示当作签收。
+  const latest = tracks[0]?.content?.trim() || '';
+  const status = latest.match(/^(?:【(已签收|已揽收|已发货)】|(已签收|已揽收|已发货)(?:$|[，。\s]))/);
+  if (status) return status[1] || status[2];
+  return shipment.logisticsNo || shipment.deliveryTime ? '已发货' : '暂无发货信息';
 }

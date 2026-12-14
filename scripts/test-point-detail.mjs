@@ -25,31 +25,40 @@ const props = reactive({ detailId: 12, refreshKey: 1, pointMode: true });
 const user = reactive({ isLogin: false });
 let getUserInfo = async () => ({ code: 0, data: { point: 150 } });
 let addressId = 1;
+let addresses;
 let authOpened = false;
 const orders = [];
 const messages = [];
+const addressRoutes = [];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-async function mount({ campaign = activity, spu = product } = {}) {
+async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) {
   const scope = effectScope();
   const instance = scope.run(() => runInNewContext(setup +
-    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap })', {
+    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart, onChooseDeliveryAddress, onEditDeliveryAddress })', {
     computed, reactive, ref, watch, defineProps: () => props, ...helpers, getPointOffers,
     isCurrentSession, sessionEpoch, createDeliveryAddressLoader,
     isEmpty: (value) => !value || !Object.keys(value).length,
     fen2yuanSimple: (price) => String(price / 100), fen2yuan: (price) => (price / 100).toFixed(2),
     formatGoodsSwiper: (urls) => urls,
     SharePageEnum: { POINT: { value: 'point' }, GOODS: { value: 'goods' } },
-    PointApi: { getPointActivity: async () => ({ data: campaign }) },
-    SpuApi: { getSpuDetail: async (id) => { assert.equal(id, 34); return { code: 0, data: structuredClone(spu) }; } },
+    PointApi: { getPointActivity: async () => ({ code: 0, data: campaign }) },
+    SpuApi: { getSpuDetail: getSpuDetail ?? (async (id) => { assert.equal(id, 34); return { code: 0, data: structuredClone(spu) }; }) },
     OrderApi: { getSettlementProduct: async () => ({ data: [], code: 0 }) },
     ActivityApi: { getActivityListBySpuId: async () => ({ data: [], code: 0 }) },
     CouponApi: { getCouponTemplateList: async () => ({ data: [], code: 0 }) },
     UserApi: { getUserInfo: () => getUserInfo() },
-    AddressApi: { getAddressList: async () => ({ code: 0, data: [{ id: addressId, defaultStatus: true }] }) },
+    AddressApi: { getAddressList: async () => ({ code: 0, data: addresses ?? [{ id: addressId, defaultStatus: true }] }) },
     showAuthModal() { authOpened = true; },
     sheep: { $store: () => user, $url: { cdn: (url) => url },
       $platform: { share: { getShareInfo: (info, poster) => ({ ...info, query: 'spm=test', forward: { path: 'pages/index/index?spm=test' }, poster }) } },
-      $router: { go: (path, { data }) => { assert.equal(path, '/pages/order/confirm'); orders.push(JSON.parse(data)); } },
+      $router: { requireFormalAuth: (fn) => fn(), go: (path, params, options) => {
+        if (path.startsWith('/pages/user/address/')) {
+          addressRoutes.push({ path, params, options });
+        } else {
+          assert.equal(path, '/pages/order/confirm');
+          orders.push(JSON.parse(params.data));
+        }
+      } },
       $helper: { toast: (message) => messages.push(message) } },
   }));
   await tick();
@@ -62,11 +71,36 @@ for (const fixture of [{ campaign: null }, { campaign: { ...activity, products: 
   assert.equal(Object.keys(page.shareInfo.value).length, 0);
   page.unmount();
 }
+props.pointMode = false;
+for (const [error, expectedMessage, retryable] of [
+  [new Error('request:fail timeout'), '商品详情加载失败，请重试', true],
+  [{ response: { code: 500 } }, '商品详情加载失败，请重试', true],
+  [{ response: { code: 1008005000 } }, '商品不存在或已下架', false],
+  [{ response: { code: 1008005003 } }, '商品不存在或已下架', false],
+]) {
+  let attempts = 0;
+  const failed = await mount({ getSpuDetail: async () => {
+    if (++attempts === 1) throw error;
+    return { code: 0, data: structuredClone(product) };
+  } });
+  assert.equal(failed.state.loadError, expectedMessage);
+  assert.equal(failed.state.canRetry, retryable);
+  assert.equal(failed.state.goodsInfo, null);
+  if (retryable) {
+    await failed.loadDetail();
+    await tick();
+    assert.equal(failed.state.goodsInfo.id, product.id);
+    assert.equal(failed.state.skeletonLoading, false);
+  }
+  failed.unmount();
+}
+props.pointMode = true;
 const page = await mount();
 assert.equal(page.goodsSwiper.value[0], 'tea.jpg');
 assert.equal(page.shareInfo.value.params.page, 'point');
 assert.equal(page.shareInfo.value.params.query, activity.id);
 assert.equal(page.shareInfo.value.poster.point, 200);
+assert.equal(page.shareInfo.value.poster.price, '5');
 assert.equal(page.shareInfo.value.forward.query, 'id=12&spm=test');
 assert.equal(page.shareInfo.value.forward.path, 'pages/index/index?spm=test');
 assert.equal(page.priceRangeText.value, '12');
@@ -123,5 +157,61 @@ const single = await mount({ campaign: { ...activity, stock: 0 },
 assert.equal(single.remainingStock.value, 0);
 await single.onBuyTap();
 assert.equal(orders.pop().items[0].skuId, 1);
+single.state.showSelectSku = true;
+let calls = 0;
+user.add = async (selection) => {
+  calls++;
+  assert.equal(selection.id, 1);
+  assert.equal(selection.goods_num, 2);
+  return false;
+};
+const selected = { id: 1, goods_num: 2 };
+await Promise.all([single.onAddCart(selected), single.onAddCart(selected)]);
+assert.equal(calls, 1);
+assert.equal(single.state.showSelectSku, true);
+user.add = async () => true;
+await single.onAddCart(selected);
+assert.equal(single.state.showSelectSku, false);
 single.unmount();
+
+addresses = [];
+const deliveryPage = await mount();
+const openAddressRoute = () => {
+  const { path, params, options } = addressRoutes.pop();
+  let event, notify;
+  options.success({ eventChannel: { once: (name, callback) => { event = name; notify = callback; } } });
+  return { path, params, event, notify };
+};
+await deliveryPage.onEditDeliveryAddress();
+let route = openAddressRoute();
+assert.equal(route.path, '/pages/user/address/edit');
+assert.equal(route.params.id, undefined, 'without an address, open the create form');
+assert.equal(route.event, 'addressChanged');
+const newAddress = { id: 21, detailAddress: '新地址' };
+const defaultAddress = { id: 22, defaultStatus: true };
+addresses = [defaultAddress, newAddress];
+await route.notify(newAddress.id);
+assert.equal(deliveryPage.state.deliveryAddress.id, 21, 'select the newly created address');
+
+await deliveryPage.onEditDeliveryAddress();
+route = openAddressRoute();
+assert.equal(route.params.id, 21, 'edit the address the product page currently displays');
+addresses = [defaultAddress, { ...newAddress, detailAddress: '编辑后的地址' }];
+await route.notify(newAddress.id);
+assert.equal(deliveryPage.state.deliveryAddress.detailAddress, '编辑后的地址');
+
+await deliveryPage.onEditDeliveryAddress();
+route = openAddressRoute();
+addresses = [defaultAddress];
+await route.notify();
+assert.equal(deliveryPage.state.deliveryAddress.id, 22, 'fall back to the default after deletion');
+
+deliveryPage.onChooseDeliveryAddress();
+route = openAddressRoute();
+assert.equal(route.path, '/pages/user/address/list');
+assert.equal(route.params.type, 'selectByChannel');
+assert.equal(route.event, 'SELECT_ADDRESS');
+route.notify({ addressInfo: newAddress });
+assert.equal(deliveryPage.state.deliveryAddress.id, 21);
+deliveryPage.unmount();
 console.log('point detail checks passed');

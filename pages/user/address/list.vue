@@ -40,11 +40,13 @@
 
 <script setup>
   import SAddressItem from '../components/s-address-item.vue';
-  import { reactive } from 'vue';
+  import { getCurrentInstance, reactive } from 'vue';
   import { onLoad, onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import AddressApi from '@/sheep/api/member/address';
 
+  const page = getCurrentInstance().proxy;
+  let selectionChannel;
   const state = reactive({
     list: [], // 地址列表
     loading: true,
@@ -53,13 +55,13 @@
 
   // 选择收货地址
   const onSelect = (addressInfo) => {
-    if (state.openType !== 'select') {
-      // 不作为选择组件时阻断操作
+    if (state.openType === 'selectByChannel') {
+      selectionChannel.emit('SELECT_ADDRESS', { addressInfo });
+    } else if (state.openType === 'select') {
+      uni.$emit('SELECT_ADDRESS', { addressInfo });
+    } else {
       return;
     }
-    uni.$emit('SELECT_ADDRESS', {
-      addressInfo,
-    });
     sheep.$router.back();
   };
 
@@ -99,6 +101,9 @@
   onLoad((option) => {
     if (option.type) {
       state.openType = option.type;
+    }
+    if (state.openType === 'selectByChannel') {
+      selectionChannel = page.getOpenerEventChannel();
     }
   });
 

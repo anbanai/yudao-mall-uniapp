@@ -63,7 +63,7 @@
     </view>
     <su-fixed bottom placeholder>
       <view class="foot_box ss-flex ss-row-center ss-col-center">
-        <button class="ss-reset-button post-btn ui-BG-Main-Gradient ui-Shadow-Main" :disabled="state.posting" :loading="state.posting" @tap="onSubmit">
+        <button class="ss-reset-button post-btn ui-BG-Main-Gradient ui-Shadow-Main" :disabled="state.posting || !state.commentList.length" :loading="state.posting" @tap="onSubmit">
           发布
         </button>
       </view>
@@ -76,6 +76,7 @@
   import { onLoad } from '@dcloudio/uni-app';
   import { reactive } from 'vue';
   import OrderApi from '@/sheep/api/trade/order';
+  import { commentableOrderItems } from '@/sheep/helper/orderStatus.mjs';
 
   const state = reactive({
     orderInfo: {},
@@ -135,13 +136,13 @@
     state.id = options.id;
 
     const { code, data } = await OrderApi.getOrderDetail(state.id);
-    if (code !== 0) {
+    const items = code === 0 && data ? commentableOrderItems(data) : [];
+    if (!items.length) {
       sheep.$helper.toast('无待评价订单');
       return;
     }
     // 处理评论
-    data.items = data.items.filter((item) => !item.commentStatus);
-    data.items.forEach((item) => {
+    items.forEach((item) => {
       state.commentList.push({
         anonymous: false,
         orderItemId: item.id,
@@ -151,7 +152,7 @@
         picUrls: [],
       });
     });
-    state.orderInfo = data;
+    state.orderInfo = { ...data, items };
   });
 </script>
 

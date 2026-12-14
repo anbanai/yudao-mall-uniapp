@@ -144,13 +144,11 @@ const OrderApi = {
     });
   },
   // 获得交易订单的物流轨迹
-  getOrderExpressTrackList: (id) => {
+  getOrderExpressTrackList: (id, subOrderId) => {
     return request({
       url: `/trade/order/get-express-track-list`,
       method: 'GET',
-      params: {
-        id,
-      },
+      params: { id, ...(subOrderId ? { subOrderId } : {}) },
       custom: {
         showError: false,
       },

@@ -12,15 +12,16 @@
       <view class="points">可用积分 {{ formal ? user.userInfo.point ?? 0 : '--' }}<view>{{ expanded ? '收起等级卡' : '查看等级卡' }}</view></view>
     </button>
     <view v-if="expanded" class="ss-m-t-24">
-      <view v-if="formal">成长值：{{ progress.experience }}</view>
-      <view v-if="formal && progress.next">距 {{ progress.next.name }} 还差 {{ progress.remaining }} 成长值</view>
+      <view v-if="formal && progress.next?.consumptionThreshold != null">12个月内累计消费满 ¥{{ fen2yuan(progress.next.consumptionThreshold) }}，即可升级为{{ progress.next.name }}</view>
       <view v-else-if="formal && progress.isHighest">您已达到最高等级</view>
       <view v-if="formal">{{ progress.current ? '当前生效权益：' + discountText(progress.discount) : '当前暂无等级权益' }}</view>
       <view v-if="loading">等级信息加载中</view>
       <button v-else-if="loadFailed" @tap="loadLevels">等级信息加载失败，点击重试</button>
       <view v-else-if="!levels.length">会员等级规则即将公布</view>
       <view v-for="tier in progress.levels" :key="tier.level" class="ss-m-t-16">
-        {{ tier.name }} · {{ tier.experience }} 成长值 · {{ discountText(tier.discountPercent) }}
+        {{ tier.name }}
+        <text v-if="tier.consumptionThreshold != null"> · 12个月内消费门槛 ¥{{ fen2yuan(tier.consumptionThreshold) }}</text>
+        · {{ discountText(tier.discountPercent) }}
         <text v-if="formal && tier.level === progress.current?.level">（当前等级）</text>
       </view>
     </view>
@@ -32,6 +33,7 @@
   import { computed, onMounted, ref } from 'vue';
   import sheep from '@/sheep';
   import LevelApi from '@/sheep/api/member/level';
+  import { fen2yuan } from '@/sheep/hooks/useGoods';
   import { discountText, getMemberProgress } from '@/sheep/helper/member.mjs';
 
   const user = sheep.$store('user');

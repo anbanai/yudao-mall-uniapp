@@ -24,6 +24,7 @@ export function getPointOffers(activity, goods) {
   if (!activity || !goods?.skus) return [];
   const skus = new Map(goods.skus.map((sku) => [String(sku.id), sku]));
   return activity.products.flatMap((product) => {
+    if (nonNegativeInteger(product.point) < 1) return [];
     const sku = skus.get(String(product.skuId));
     if (!sku) return [];
     const limitCount = nonNegativeInteger(product.count ?? 1);

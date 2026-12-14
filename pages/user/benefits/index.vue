@@ -111,6 +111,7 @@
   import { onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import BenefitApi from '@/sheep/api/member/benefit';
+  import { getMemberProgress } from '@/sheep/helper/member.mjs';
   import { sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
   // #ifdef MP-WEIXIN
   import UserApi from '@/sheep/api/member/user';
@@ -145,25 +146,20 @@
     }
     return `有效期至${String(value).slice(0, 10)}`;
   });
-  const nextLevel = computed(() => {
-    const current = Number(state.overview?.level || 0);
-    return state.overview?.levels?.find((level) => Number(level.level) > current) || null;
-  });
   const upgradeText = computed(() => {
-    if (!state.overview?.levels?.length) return '';
-    if (!nextLevel.value) {
+    const overview = state.overview;
+    if (!overview?.levels?.length) return '';
+    const { next, isHighest } = getMemberProgress({ level: { level: overview.level ?? 0 } }, overview.levels);
+    if (!next) {
+      if (!isHighest) return '';
       const threshold = state.overview?.consumptionThreshold;
       if (threshold > 0 && state.overview.levelName) {
         return `12个月内累计消费满￥${threshold / 100}，即可保留为${state.overview.levelName}`;
       }
       return '您已达到最高等级';
     }
-    const threshold = Number(nextLevel.value.consumptionThreshold);
-    if (!Number.isFinite(threshold) || threshold <= 0) {
-      return `继续积累消费，即可升级为${nextLevel.value.name}`;
-    }
-    const amount = Number((threshold / 100).toFixed(2));
-    return `12个月内累计消费满 ¥${amount}，即可升级为${nextLevel.value.name}`;
+    const amount = next.consumptionThreshold / 100;
+    return `12个月内累计消费满 ¥${amount}，即可升级为${next.name}`;
   });
 
   // #ifdef MP-WEIXIN

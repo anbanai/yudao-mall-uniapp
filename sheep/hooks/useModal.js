@@ -3,7 +3,7 @@ import $helper from '@/sheep/helper';
 import dayjs from 'dayjs';
 import { ref } from 'vue';
 import test from '@/sheep/helper/test.js';
-import { navigateToKefuChat } from '@/sheep/helper/kefu.mjs';
+import { navigateToKefuChat, shouldUseKefuImageModal } from '@/sheep/helper/kefu.mjs';
 import AuthUtil from '@/sheep/api/member/auth';
 
 // 打开授权弹框
@@ -85,7 +85,7 @@ export function closeMenuTools() {
   });
 }
 
-// 打开客服弹框。企微配置缺失或读取失败时回退到在线客服页。
+// 按客服配置打开在线客服页或图片弹框。
 export async function showKefuModal(options = {}, router) {
   const modal = $store('modal');
   const tradeConfig = $store('tradeConfig');
@@ -93,7 +93,7 @@ export async function showKefuModal(options = {}, router) {
 
   try {
     const config = await tradeConfig.getTradeConfig();
-    if (!config?.kefuWechatQrCodeUrl) {
+    if (!shouldUseKefuImageModal(config) || !config?.kefuWechatQrCodeUrl) {
       $store('modal').$patch((state) => {
         state.kefu = false;
         state.kefuOptions = chatOptions;

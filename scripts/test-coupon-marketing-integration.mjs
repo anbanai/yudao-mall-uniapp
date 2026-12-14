@@ -25,11 +25,54 @@ assert.match(homeCoupons, /getVisibleNewcomerCoupons/);
 assert.match(homeCoupons, /requireFormalAuth\(async \(\) =>/);
 assert.match(homeCoupons, /reasonCode === 'CLAIMED'/);
 assert.match(homeCoupons, /'去使用'/);
-assert.match(homeCoupons, /\/pages\/goods\/list/);
+assert.match(homeCoupons, /item\.useUrl[\s\S]*?\/pages\/coupon\/list[\s\S]*?templateId: item\.templateId \|\| item\.id/);
+assert.match(homeCoupons, /isClaimedCoupon/);
+assert.match(homeCoupons, /item\.claimed === true/);
+assert.match(homeCoupons, /item\.canTake = false/);
+assert.match(homeCoupons, /item\.reasonCode = 'TAKE_LIMIT_REACHED'/);
+const ordinaryCouponAction = homeCoupons.slice(
+  homeCoupons.indexOf('function onCouponAction('),
+  homeCoupons.indexOf('function onNewcomerAction('),
+);
+assert.match(ordinaryCouponAction, /isClaimedCoupon\(item\)/);
+assert.match(ordinaryCouponAction, /onGetCoupon\(item\.id, item\)/);
 const newcomerCard = homeCoupons.slice(homeCoupons.indexOf('v-for="item in newcomerCoupons"'), homeCoupons.indexOf('</s-block>'));
 assert.match(newcomerCard, /mode="widthFix"/);
 assert.deepEqual([...newcomerCard.matchAll(/{{(.*?)}}/g)].map((match) => match[1].trim()), [
   "item.claimed ? '去使用' : '立即领取'",
+]);
+const { couponArtwork } = await import('../sheep/components/s-coupon-block/artwork.mjs');
+assert.equal(couponArtwork(5, { bgImg: 'legacy.jpg' }, {}, false), '');
+const perCoupon = { bgImg: 'legacy.jpg', couponImages: { 5: 'five.jpg', 6: ' ' } };
+assert.equal(couponArtwork(5, perCoupon, {}, false), 'five.jpg');
+assert.equal(couponArtwork(6, perCoupon, {}, false), '');
+assert.equal(couponArtwork(7, perCoupon, {}, false), '');
+assert.equal(couponArtwork(5, perCoupon, { bgType: 'img', bgImg: 'new.jpg' }, true), 'new.jpg');
+assert.equal(couponArtwork(5, perCoupon, { bgType: 'color', bgImg: 'old.jpg' }, true), '');
+const ordinaryCouponCards = homeCoupons.slice(
+  homeCoupons.indexOf('v-for="(item, index) in couponList"'),
+  homeCoupons.indexOf('</scroll-view>'),
+);
+assert.match(ordinaryCouponCards, /mode="widthFix"/);
+assert.match(ordinaryCouponCards, /@tap="goCouponDetail\(item\)"/);
+assert.deepEqual([...ordinaryCouponCards.matchAll(/{{(.*?)}}/g)].map((match) => match[1].trim()), [
+  "isClaimedCoupon(item) ? '去使用' : '立即领取'",
+]);
+assert.match(homeCoupons, /function goToCouponUse\(item\)[\s\S]*?item\.useUrl/);
+assert.match(detail, /state\.coupon\.status === 1 \? '去使用'/);
+assert.match(detail, /state\.coupon\.useUrl[\s\S]*?\/pages\/coupon\/list[\s\S]*?couponId: state\.couponId/);
+const links = [];
+const goToCouponUse = new Function('sheep', homeCoupons.slice(
+  homeCoupons.indexOf('function goToCouponUse('),
+  homeCoupons.indexOf('function artwork('),
+) + 'return goToCouponUse;')({ $router: { go: (...args) => links.push(args) } });
+goToCouponUse({ id: 12 });
+goToCouponUse({ templateId: 32 });
+goToCouponUse({ templateId: 32, useUrl: '/pages/goods/list' });
+assert.deepEqual(links, [
+  ['/pages/coupon/list', { templateId: 12, type: 'unused' }],
+  ['/pages/coupon/list', { templateId: 32, type: 'unused' }],
+  ['/pages/goods/list'],
 ]);
 const resolvePromotionCode = new Function('options',
   detail.slice(detail.indexOf('const scannedCode ='), detail.indexOf('if (state.promotionCode) {', detail.indexOf('const scannedCode =')))
@@ -59,7 +102,7 @@ assert.match(detail, /reasonCode === 'CLAIMED'[\s\S]*?title: '领取成功'/);
 assert.match(detail, /exchangeSkuId/);
 assert.match(detail, /couponIds: \[Number\(state\.couponId\)\]/);
 assert.match(orderApi, /couponIds\.map\(\(id\) => `couponIds=/);
-assert.match(selector, /state\.couponIds\.length >= 10/);
+assert.match(selector, /state\.couponIds\.length >= 3/);
 assert.match(confirm, /effectiveCouponIds/);
 assert.match(confirm, /couponExclusionReasons/);
 assert.match(router, /pendingFormalAuthContinuation/);
@@ -106,7 +149,7 @@ let listedTemplates = [ordinaryCoupon];
 let qualifiedCoupons = [];
 const renderedNewcomers = { value: [] };
 const loadCouponTemplates = new Function(
-  'tenantReady', 'couponList', 'CouponApi', 'getVisibleNewcomerCoupons', 'newcomerCoupons', 'sessionEpoch',
+  'tenantReady', 'ordinaryTemplates', 'CouponApi', 'getVisibleNewcomerCoupons', 'newcomerTemplates', 'sessionEpoch',
   `let latestRequest = 0;
   let displayedEpoch;
   const templateIds = { value: [5] };

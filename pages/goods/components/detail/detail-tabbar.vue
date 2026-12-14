@@ -74,7 +74,7 @@
   import { ref, watch } from 'vue';
   import { sessionEpoch, isCurrentSession } from '@/sheep/helper/sessionEpoch.mjs';
   import sheep from '@/sheep';
-  import { showShareModal } from '@/sheep/hooks/useModal';
+  import { showKefuModal, showShareModal } from '@/sheep/hooks/useModal';
   import FavoriteApi from '@/sheep/api/product/favorite';
 
 
@@ -155,9 +155,9 @@
   }
 
   const onChat = () => {
-    sheep.$router.go('/pages/chat/index', {
+    void showKefuModal({
       id: props.modelValue.id,
-    });
+    }, sheep.$router);
   };
 
   const goHome = () => sheep.$router.go('/pages/index/index');

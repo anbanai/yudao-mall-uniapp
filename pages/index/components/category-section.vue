@@ -92,13 +92,12 @@
   }
 
   .product-grid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 16rpx;
   }
 
   .product-item {
-    width: calc((100% - 32rpx) / 3);
     margin-bottom: 20rpx;
     text-align: center;
   }

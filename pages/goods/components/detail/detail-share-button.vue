@@ -1,16 +1,8 @@
 <template>
-  <!-- #ifdef MP-WEIXIN -->
-  <button class="ss-reset-button share-button" open-type="share">
-    <uni-icons type="redo-filled" size="36rpx" color="#292929" />
-    <text>分享</text>
-  </button>
-  <!-- #endif -->
-  <!-- #ifndef MP-WEIXIN -->
   <button class="ss-reset-button share-button" @tap="showShareModal">
     <uni-icons type="redo-filled" size="36rpx" color="#292929" />
     <text>分享</text>
   </button>
-  <!-- #endif -->
 </template>
 
 <script setup>
@@ -31,6 +23,5 @@
     color: #333;
     font-size: 21rpx;
     white-space: nowrap;
-
   }
 </style>

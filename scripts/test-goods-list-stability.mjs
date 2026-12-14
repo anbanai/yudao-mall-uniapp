@@ -35,12 +35,25 @@ assert.deepEqual(
 );
 assert.equal(existing.length, 2, 'only unseen goods are appended');
 
+const offerProducts = [{ id: '20' }, { id: 30 }];
+renderHelpers.applyProductOffers(offerProducts, [
+  { spuId: 20, type: 1, activityId: 5, price: 190 },
+  { spuId: 20, type: 3, activityId: 5, price: 250 },
+  { spuId: 40, type: 1, activityId: 6, price: 0 },
+]);
+assert.deepEqual(offerProducts[0].promos, [
+  { id: '1-5', title: '秒杀 ¥1.90起' },
+  { id: '3-5', title: '拼团 ¥2.50起' },
+]);
+assert.deepEqual(offerProducts[1].promos, []);
+
 const column = await import('../sheep/components/s-goods-column/goods-column.mjs');
 assert.equal(column.getPreSaleDeliveryLabel({ isPreSale: false, deliveryDays: 7 }), '');
 assert.equal(column.getPreSaleDeliveryLabel({ isPreSale: true }), '预售');
 assert.equal(
   column.getPreSaleDeliveryLabel({ isPreSale: true, deliveryDays: 7 }),
-  '预售 · 付款后7天内发货',
+  '预售',
+  'product cards should show only the presale status',
 );
 assert.equal(
   column.getPreSaleDeliveryLabel({ isPreSale: true, deliveryDays: 0 }),
@@ -81,6 +94,11 @@ assert.match(
   'other surfaces must retain lazy image loading by default',
 );
 assert.match(goodsColumn, /preSaleDeliveryLabel/);
+assert.match(
+  goodsColumn,
+  /class="sm-price-line"[\s\S]*?class="sm-goods-price[\s\S]*?preSaleDeliveryLabel/,
+  'three-column cards should keep price on the left and the presale tag on the right',
+);
 assert.match(
   goodsColumn,
   /class="sm-img-box"[\s\S]*?:lazy-load="lazyLoad"/,

@@ -5,7 +5,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [goodsPage, tabbar, goodsPoster, detailCellSku] = await Promise.all([
   read('pages/goods/components/product-detail.vue'),
   read('pages/goods/components/detail/detail-tabbar.vue'),
-  read('pages/public/components/canvas-poster/poster/goods.js'),
+  read('sheep/components/s-share-modal/canvas-poster/poster/goods.js'),
   read('pages/goods/components/detail/detail-cell-sku.vue'),
 ]);
 const orderConfirm = await read('pages/order/confirm.vue');
@@ -18,14 +18,15 @@ for (const page of ['index', 'point']) {
 const shareButton = await read('pages/goods/components/detail/detail-share-button.vue');
 assert.match(goodsPage, /<detail-share-button/);
 assert.match(goodsPage, /:onShareAppMessage="shareInfo"/);
-assert.match(shareButton, /open-type="share"/);
+assert.match(shareButton, /@tap="showShareModal"/);
+assert.match(await read('sheep/components/s-share-modal/s-share-modal.vue'), /open-type="share"/);
 assert.match(shareButton, /type="redo-filled"/);
 assert.match(shareButton, />分享</);
 assert.match(tabbar, /cicon-home-o[\s\S]*首页/);
 assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
 assert.match(goodsPage, /getPreSaleLabel\(state\.goodsInfo\)/);
-assert.match(goodsPage, /运费以结算为准/);
+assert.match(goodsPage, /@tap="onEditDeliveryAddress">\s*<text>添加\/编辑地址<\/text>/);
 assert.doesNotMatch(goodsPage, /快递包邮/);
 assert.match(goodsPage, /createDeliveryAddressLoader/);
 assert.match(goodsPage, /detailAddress/);
@@ -34,7 +35,7 @@ assert.match(goodsPage, /addressInfo:\s*state\.deliveryAddress/);
 assert.match(goodsPage, /async function checkout\(e, promotion = \{\}\)[\s\S]*?await loadDeliveryAddress\(\);/);
 assert.match(
   goodsPage,
-  /class="detail-info-content delivery-content"[\s\S]*delivery-address[\s\S]*delivery-shipping/,
+  /class="detail-info-content delivery-content"[\s\S]*delivery-address[\s\S]*delivery-address-action/,
 );
 assert.match(goodsPage, /\.delivery-content\s*\{[^}]*align-items:\s*center/);
 assert.match(goodsPage, /\.delivery-address\s*\{[^}]*text-overflow:\s*ellipsis/);
@@ -43,18 +44,18 @@ assert.match(goodsPage, /<text class="detail-info-label">服务<\/text>/);
 assert.match(goodsPage, /退货包运费/);
 assert.match(
   goodsPage,
-  /<detail-cell-sku[\s\S]*label="规格"[\s\S]*@tap="state\.showSelectSku = true"/,
+  /<detail-cell-sku[\s\S]*label="选择"[\s\S]*placeholder="产品规格"[\s\S]*@tap="state\.showSelectSku = true"/,
 );
 assert.match(
   orderConfirm,
   /addressState\.value\.addressInfo = state\.orderPayload\.addressInfo \|\| \{\}/,
 );
 assert.match(orderConfirm, /addressId:\s*addressState\.value\.addressInfo\.id/);
-assert.match(detailCellSku, /if \(!props\.sku\?\.id\) \{\s*return '选择';/);
-assert.match(goodsPage, /price: quote \? fen2yuan\(quote\.price \|\| 0\) : fen2yuan\(state\.goodsInfo\.price\)/);
+assert.match(detailCellSku, /if \(!props\.sku\?\.id\) \{\s*return props\.placeholder;/);
+assert.match(detailCellSku, /placeholder:[\s\S]*?default: '选择'/);
 assert.doesNotMatch(goodsPage, /已兑换|已售数量|销量/);
 assert.match(goodsPage, /v-if="pointMode" class="exchange-stock">剩余库存/);
-assert.match(goodsPoster, /poster\.shareInfo\.poster\.point/);
+assert.match(goodsPoster, /point == null/);
 assert.match(tabbar, /v-if="collectIcon"[\s\S]*?@tap="onFavorite"/);
 assert.match(tabbar, /v-if="shareIcon && !commerceNav"/);
 

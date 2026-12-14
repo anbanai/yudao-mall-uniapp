@@ -1,6 +1,6 @@
 <!-- 商品详情：商品/评价/详情的 nav -->
 <template>
-  <su-fixed alway :bgStyles="{ background: '#fff' }" :val="0" noNav opacity :placeholder="false">
+  <su-fixed alway :bgStyles="{ background: '#fff' }" :val="0" noNav :opacity="!compact">
     <su-status-bar />
     <view
       class="ui-bar ss-flex ss-col-center ss-row-between"
@@ -44,6 +44,7 @@
       <!-- #endif -->
     </view>
   </su-fixed>
+  <view v-if="compact" :style="{ height: sys_navBar + 'px' }" />
 </template>
 
 <script setup>
@@ -265,6 +266,7 @@
     }
   }
   .compact-title {
+    min-width: 0;
     overflow: hidden;
     padding: 0 18rpx;
     color: #222;

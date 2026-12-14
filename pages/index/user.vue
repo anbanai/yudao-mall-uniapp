@@ -17,7 +17,6 @@
           <text class="nickname">{{ nickname }}</text>
         </view>
       </view>
-      <button class="checkin-hit-area ss-reset-button" aria-label="签到" @tap="openCheckin" />
     </view>
     <view
       class="member-promo"
@@ -134,7 +133,7 @@
   const memberConfig = computed(() => template.value?.page?.memberCenter || {});
   const defaultShortcuts = [
     { key: 'member-shop', title: '会员商城', section: 'member', icon: '', path: '/pages/goods/list', visible: true },
-    { key: 'points', title: '我的积分', section: 'member', icon: '', path: '/pages/user/wallet/score', visible: true },
+    { key: 'points', title: '积分兑换', section: 'member', icon: '', path: '/pages/activity/point/list', visible: true },
     { key: 'benefits', title: '我的权益', section: 'member', icon: '', path: '/pages/user/benefits/index', visible: true },
     { key: 'coupon', title: '优惠券', section: 'member', icon: '', path: '/pages/coupon/list', visible: true },
     { key: 'checkin', title: '签到领积分', section: 'member', icon: '', path: '/pages/app/sign', visible: true },
@@ -185,10 +184,6 @@
 
   function openProfile() {
     sheep.$router.go('/pages/user/info');
-  }
-
-  function openCheckin() {
-    sheep.$router.go('/pages/app/sign');
   }
 
   function openMembership() {
@@ -292,15 +287,6 @@
     font-size: 40rpx;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-  .checkin-hit-area {
-    position: absolute;
-    z-index: 1;
-    top: 58rpx;
-    right: 0;
-    width: 178rpx;
-    height: 90rpx;
-    background: transparent;
   }
   .member-promo {
     position: relative;

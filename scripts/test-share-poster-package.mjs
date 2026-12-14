@@ -90,4 +90,15 @@ for (const packageRoot of ['pages/public', 'pages/order']) {
   );
 }
 
+const popup = await readProjectFile('sheep/components/s-share-modal/goods-poster.vue');
+assert.match(shareModalSource, /poster\?\.type === 'goods'\) \{\s*emit\('goods-poster'\);\s*return;/);
+assert.match(shareModalSource, /分享给好友[\s\S]*分享到朋友圈[\s\S]*生成海报/);
+assert.match(popup, /发送给朋友[\s\S]*分享到朋友圈[\s\S]*收藏[\s\S]*保存图片/);
+assert.doesNotMatch(popup, /转发为贴图|uni\.navigateTo/);
+for (const page of ['goods/components/product-detail', 'goods/seckill', 'goods/groupon', 'commission/goods']) {
+  const source = await readProjectFile(`pages/${page}.vue`);
+  assert.match(source, /@goods-poster="showGoodsPoster = true"/);
+  assert.match(source, /<goods-poster v-if="showGoodsPoster"[\s\S]*?@close="showGoodsPoster = false"/);
+}
+
 console.log('share poster subpackage checks passed');

@@ -48,12 +48,7 @@ assert.match(
   /\/static\/img\/shop\/default_avatar\.png/,
   '个人中心应沿用用户资料页原有的默认头像',
 );
-assert.match(userPage, /aria-label="签到" @tap="openCheckin"/, '签到按钮应响应点击');
-assert.match(
-  userPage,
-  /function openCheckin\(\) \{\s*sheep\.\$router\.go\('\/pages\/app\/sign'\);\s*\}/,
-  '签到应经过路由守卫，以便游客登录后继续前往签到页',
-);
+assert.doesNotMatch(userPage, /checkin-hit-area|openCheckin/, '用户资料区不应保留隐藏签到按钮');
 assert.equal(
   userPage.includes('>会员权益中心</button>'),
   false,

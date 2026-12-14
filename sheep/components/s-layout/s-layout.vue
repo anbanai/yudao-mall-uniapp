@@ -50,7 +50,7 @@
       <!-- 全局授权弹窗 -->
       <s-auth-modal />
       <!-- 全局分享弹窗 -->
-      <s-share-modal :shareInfo="shareInfo" />
+      <s-share-modal :shareInfo="shareInfo" @goods-poster="emits('goods-poster')" />
       <!-- 全局客服弹窗 -->
       <s-kefu-modal />
       <!-- 全局快捷入口 -->
@@ -149,7 +149,7 @@
       default: false,
     },
   });
-  const emits = defineEmits(['search']);
+  const emits = defineEmits(['search', 'goods-poster']);
 
   const sysStore = sheep.$store('sys');
   const userStore = sheep.$store('user');

@@ -646,7 +646,34 @@ export function getRootUrl() {
 /**
  * copyText 多端复制文本
  */
-export function copyText(text, failureMessage) {
+function copyTextFallback(text) {
+  if (
+    typeof document === 'undefined' ||
+    typeof document.createElement !== 'function' ||
+    !document.body ||
+    typeof document.execCommand !== 'function'
+  ) {
+    return false;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch (err) {
+    console.error('[copyText] fallback copy failed:', err);
+  }
+  document.body.removeChild(textarea);
+  return copied;
+}
+
+export function copyText(text, onFailure) {
   const clipboardText = text == null ? '' : String(text);
   if (!clipboardText) {
     toast('复制失败!');
@@ -661,8 +688,28 @@ export function copyText(text, failureMessage) {
     },
     fail: function (err) {
       console.error('[copyText] setClipboardData fail:', err);
-      toast(failureMessage || `复制失败: ${err?.errMsg || '未知错误'}`);
+      if (copyTextFallback(clipboardText)) {
+        toast('复制成功!');
+        return;
+      }
+      if (typeof onFailure === 'function') {
+        onFailure(clipboardText);
+        return;
+      }
+      toast(onFailure || `复制失败: ${err?.errMsg || '未知错误'}`);
     },
+  });
+}
+
+export function copyOrderNo(orderNo) {
+  copyText(orderNo, (content) => {
+    uni.showModal({
+      title: '请长按下方编号复制',
+      content,
+      editable: true,
+      showCancel: false,
+      confirmText: '关闭',
+    });
   });
 }
 
@@ -696,4 +743,5 @@ export default {
   test,
   getRootUrl,
   copyText,
+  copyOrderNo,
 };

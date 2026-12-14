@@ -19,6 +19,13 @@ test('找茶分类横幅与商品列表保持清晰间距', () => {
   assert.match(section, /\.category-banner\s*\{[^}]*margin-bottom:\s*16rpx;/);
 });
 
+test('找茶商品按三列依次排列，末行不足三件时保持列间距', () => {
+  const grid = section.match(/\.product-grid\s*\{([^}]+)\}/)?.[1] || '';
+  assert.match(grid, /display:\s*grid;/);
+  assert.match(grid, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/);
+  assert.match(grid, /column-gap:\s*16rpx;/);
+});
+
 test('找茶页左侧菜单与右侧分类内容从同一顶部基准开始', () => {
   assert.match(categoryPage, /\.category-body\s*\{\s*position:\s*relative;/);
   assert.match(categoryPage, /\.side-menu-wrap\s*\{[^}]*position:\s*absolute;[^}]*top:\s*0;/);

@@ -1,6 +1,6 @@
 <template>
   <view>
-    <s-layout :onShareAppMessage="shareInfo" navbar="goods">
+    <s-layout @goods-poster="showGoodsPoster = true" :onShareAppMessage="shareInfo" navbar="goods">
       <!-- 标题栏 -->
       <detailNavbar compact :title="state.goodsInfo?.name || ''" />
 
@@ -10,10 +10,11 @@
       <s-empty
         v-else-if="state.goodsInfo === null"
         :text="state.loadError"
-        icon="/static/soldout-empty.png"
+        :icon="state.canRetry ? '/static/internet-empty.png' : '/static/soldout-empty.png'"
         showAction
-        actionText="再逛逛"
-        actionUrl="/pages/goods/list"
+        :actionText="state.canRetry ? '重新加载' : '再逛逛'"
+        :actionUrl="state.canRetry ? '' : '/pages/goods/list'"
+        @clickAction="state.canRetry && loadDetail()"
       />
       <block v-else>
         <view class="detail-swiper-selector">
@@ -83,7 +84,9 @@
                 :key="coupon.id"
                 @tap="onOpenActivity"
               >
-                [劵]满{{ fen2yuanSimple(coupon.usePrice) }}元{{
+                {{ coupon.discountType === 1 ? '[立减券]' : '[折扣券]' }}满{{
+                  fen2yuanSimple(coupon.usePrice)
+                }}元{{
                   coupon.discountType === 1
                     ? '减' + fen2yuanSimple(coupon.discountPrice) + '元'
                     : '打' + formatDiscountPercent(coupon.discountPercent) + '折'
@@ -120,16 +123,15 @@
               }}</view>
               <detail-share-button />
             </view>
-            <view v-if="state.goodsInfo.introduction" class="subtitle-text ss-line-1">{{ state.goodsInfo.introduction }}</view>
-            <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}</view>
+            <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}%</view>
             <view v-if="supplierName" class="supplier-line">供应商：{{ supplierName }}</view>
           </view>
 
           <view class="detail-info-card detail-card ss-flex-col">
-            <view class="detail-info-row" @tap="onChooseDeliveryAddress">
+            <view class="detail-info-row">
               <text class="detail-info-label">配送</text>
               <view class="detail-info-content delivery-content">
-                <view class="delivery-address-line">
+                <view class="delivery-address-line" @tap="onChooseDeliveryAddress">
                   <text class="cicon-place-o delivery-icon" />
                   <text class="delivery-address">
                     {{
@@ -139,9 +141,11 @@
                     }}
                   </text>
                 </view>
-                <text class="delivery-shipping">运费以结算为准</text>
+                <view class="delivery-address-action" @tap="onEditDeliveryAddress">
+                  <text>添加/编辑地址</text>
+                  <text class="_icon-forward detail-info-arrow" />
+                </view>
               </view>
-              <text class="_icon-forward detail-info-arrow" />
             </view>
             <view class="detail-info-row">
               <text class="detail-info-label">服务</text>
@@ -150,7 +154,8 @@
             <detail-cell-sku
               v-model="state.selectedSku.goods_sku_text"
               :sku="state.selectedSku"
-              label="规格"
+              label="选择"
+              placeholder="产品规格"
               @tap="state.showSelectSku = true"
             />
           </view>
@@ -173,7 +178,12 @@
         </view>
 
         <!-- 评价 -->
-        <detail-comment-card class="detail-comment-selector" :goodsId="state.goodsId" :refresh-key="refreshKey" />
+        <detail-comment-card
+          class="detail-comment-selector"
+          :goodsId="state.goodsId"
+          :refresh-key="refreshKey"
+          @rating-change="onCommentRatingChange"
+        />
         <!-- 详情 -->
         <detail-content-card
           class="detail-content-selector"
@@ -184,22 +194,26 @@
         <detail-tabbar v-model="state.goodsInfo" commerce-nav>
           <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-if="state.goodsInfo.stock > 0">
             <button
-              v-if="pointMode"
-              class="ss-reset-button add-btn ui-Shadow-Main"
-              :disabled="remainingStock === 0"
-              @tap="onExchangeTap"
-            >
-              积分兑换
-            </button>
-            <button
-              v-else
+              v-if="!pointMode"
               class="ss-reset-button add-btn ui-Shadow-Main"
               @tap="state.showSelectSku = true"
             >
               加入购物车
             </button>
-            <button class="ss-reset-button buy-btn ui-Shadow-Main" @tap="onBuyTap">
+            <button
+              class="ss-reset-button ui-Shadow-Main"
+              :class="pointMode ? 'add-btn' : 'buy-btn'"
+              @tap="onBuyTap"
+            >
               立即购买
+            </button>
+            <button
+              v-if="pointMode"
+              class="ss-reset-button buy-btn ui-Shadow-Main"
+              :disabled="remainingStock === 0"
+              @tap="onExchangeTap"
+            >
+              积分兑换
             </button>
           </view>
           <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-else>
@@ -216,10 +230,12 @@
         />
       </block>
     </s-layout>
+    <goods-poster v-if="showGoodsPoster" :share-info="shareInfo" @close="showGoodsPoster = false" />
   </view>
 </template>
 
 <script setup>
+  import GoodsPoster from '@/sheep/components/s-share-modal/goods-poster.vue';
   import SCountDown from './s-count-down.vue';
   import SSelectSku from './s-select-sku.vue';
   import SActivityPop from './s-activity-pop.vue';
@@ -264,10 +280,13 @@
   import OrderApi from '@/sheep/api/trade/order';
   import { SharePageEnum } from '@/sheep/helper/const';
 
+  const showGoodsPoster = ref(false);
+
   const props = defineProps({
     detailId: { type: [String, Number], required: true },
     pointMode: Boolean,
     refreshKey: Number,
+    selectSku: Boolean,
   });
 
   const bgColor = {
@@ -280,7 +299,8 @@
   const isLogin = computed(() => sheep.$store('user').isLogin);
   let state = reactive({
     goodsId: 0,
-    loadError: '商品不存在或已下架',
+    loadError: '',
+    canRetry: false,
     skeletonLoading: true, // SPU 加载中
     goodsInfo: {}, // SPU 信息
     showSelectSku: false, // 是否展示 SKU 选择弹窗
@@ -318,10 +338,10 @@
   const supplierName = computed(
     () => state.goodsInfo?.merchantName || state.goodsInfo?.supplierName || '',
   );
-  const goodsRatingText = computed(() => {
-    const value = Number(state.goodsInfo?.goodCommentRate);
-    return Number.isFinite(value) && value > 0 ? `${value}%` : '';
-  });
+  const goodsRatingText = ref('');
+  function onCommentRatingChange(goodCommentRate) {
+    goodsRatingText.value = Number.isFinite(goodCommentRate) ? goodCommentRate : '';
+  }
   const goodsSwiper = computed(() => {
     const images = Array.isArray(state.goodsInfo?.sliderPicUrls) && state.goodsInfo.sliderPicUrls.length
       ? state.goodsInfo.sliderPicUrls
@@ -343,7 +363,8 @@
     return Math.min(activity.value?.stock || 0, state.goodsInfo?.stock || 0,
       offers.value.reduce((sum, offer) => sum + offer.stock, 0));
   });
-  const pointQuote = computed(() => selectedOffer.value || (!state.selectedSku.id && activity.value));
+  const pointQuote = computed(() => selectedOffer.value ||
+    (!state.selectedSku.id && Number(activity.value?.point) >= 1 ? activity.value : null));
   const pointPriceText = computed(() => {
     if (!props.pointMode) return '';
     if (!pointQuote.value) return '该规格不可兑换';
@@ -418,13 +439,22 @@
   }
 
   // 添加购物车
+  let addingCart = false;
   function onAddCart(e) {
     if (!e.id) {
       sheep.$helper.toast('请选择商品规格');
       return;
     }
     const selection = { id: e.id, goods_num: e.goods_num };
-    return sheep.$router.requireFormalAuth(() => sheep.$store('cart').add(selection));
+    return sheep.$router.requireFormalAuth(async () => {
+      if (addingCart) return;
+      addingCart = true;
+      try {
+        if (await sheep.$store('cart').add(selection)) state.showSelectSku = false;
+      } finally {
+        addingCart = false;
+      }
+    });
   }
 
   function onBuyTap() {
@@ -482,10 +512,29 @@
       return;
     }
     const epoch = sessionEpoch();
-    uni.$once('SELECT_ADDRESS', ({ addressInfo } = {}) => {
-      if (addressInfo && isCurrentSession(epoch)) deliveryAddress.select(addressInfo);
+    sheep.$router.go('/pages/user/address/list', { type: 'selectByChannel' }, {
+      success: ({ eventChannel }) => eventChannel.once('SELECT_ADDRESS', ({ addressInfo } = {}) => {
+        if (addressInfo && isCurrentSession(epoch)) deliveryAddress.select(addressInfo);
+      }),
     });
-    sheep.$router.go('/pages/user/address/list', { type: 'select' });
+  }
+
+  async function onEditDeliveryAddress() {
+    if (!isLogin.value) {
+      showAuthModal();
+      return;
+    }
+    const epoch = sessionEpoch();
+    await loadDeliveryAddress();
+    if (!isCurrentSession(epoch)) return;
+    const id = state.deliveryAddress?.id;
+    sheep.$router.go('/pages/user/address/edit', id ? { from: 'product', id } : { from: 'product' }, {
+      success: ({ eventChannel }) => eventChannel.once('addressChanged', (changedId) => {
+        if (isCurrentSession(epoch)) {
+          return loadDeliveryAddress({ refresh: true, addressId: changedId });
+        }
+      }),
+    });
   }
 
   // 打开营销弹窗
@@ -510,6 +559,8 @@
   const shareInfo = computed(() => {
     if (isEmpty(state.goodsInfo)) return {};
     const quote = props.pointMode ? pointQuote.value || activity.value : null;
+    const range = getGoodsPriceRange(state.goodsInfo);
+    const hasRange = !quote && range && range.min < range.max;
     const info = sheep.$platform.share.getShareInfo(
       {
         title: state.goodsInfo.name,
@@ -524,7 +575,10 @@
         type: 'goods', // 商品海报
         title: state.goodsInfo.name, // 商品名称
         image: sheep.$url.cdn(state.goodsInfo.picUrl), // 商品主图
-        price: quote ? fen2yuan(quote.price || 0) : fen2yuan(state.goodsInfo.price),
+        price: quote ? fen2yuanSimple(quote.price || 0) : hasRange
+          ? `${fen2yuanSimple(range.min)}-${fen2yuanSimple(range.max)}`
+          : fen2yuanSimple(range?.min ?? state.goodsInfo.price),
+        priceSuffix: hasRange ? '起' : '',
         point: quote?.point,
         original_price: fen2yuan(state.goodsInfo.marketPrice), // 商品原价
       },
@@ -593,49 +647,62 @@
     watch([isLogin, sessionEpoch, () => props.refreshKey], loadPointBalance, { immediate: true });
   }
 
+  function showDetailError(message, canRetry = false) {
+    state.loadError = message;
+    state.canRetry = canRetry;
+    state.goodsInfo = null;
+    state.skeletonLoading = false;
+  }
+
   async function loadDetail() {
     if (!props.detailId) {
-      state.goodsInfo = null;
-      state.skeletonLoading = false;
+      showDetailError('商品链接缺少编号');
       return;
     }
+    state.canRetry = false;
+    state.skeletonLoading = true;
     if (props.pointMode) {
       try {
-        const { data } = await PointApi.getPointActivity(props.detailId);
-        if (!data?.spuId || !Array.isArray(data.products) || !data.products.length) {
-          state.loadError = '活动不存在或已结束';
-        } else {
-          activity.value = data;
+        const { code, data } = await PointApi.getPointActivity(props.detailId);
+        if (code !== 0) {
+          showDetailError('活动信息暂不可用', true);
+          return;
         }
+        if (!data?.spuId || !Array.isArray(data.products) || !data.products.length) {
+          showDetailError('活动不存在或已结束');
+          return;
+        }
+        activity.value = data;
       } catch {
-        state.loadError = '活动信息暂不可用';
-      }
-      if (!activity.value) {
-        state.goodsInfo = null;
-        state.skeletonLoading = false;
+        showDetailError('活动信息暂不可用', true);
         return;
       }
     }
     state.goodsId = props.pointMode ? activity.value.spuId : props.detailId;
-    // 1. 加载商品信息
     loadDeliveryAddress();
-    SpuApi.getSpuDetail(state.goodsId)
-      .then((res) => {
-        if (res.code !== 0 || !res.data || (props.pointMode && !res.data.skus?.length)) {
-          state.goodsInfo = null;
-          state.skeletonLoading = false;
-          return;
-        }
-        // 加载到商品
-        state.skeletonLoading = false;
-        state.goodsInfo = res.data;
-        // 获取结算信息
-        getSettlementByIds(state.goodsId);
-      })
-      .catch(() => {
-        state.goodsInfo = null;
-        state.skeletonLoading = false;
-      });
+    try {
+      const { data } = await SpuApi.getSpuDetail(state.goodsId);
+      if (!data) {
+        showDetailError('商品详情加载失败，请重试', true);
+        return;
+      }
+      if (props.pointMode && !data.skus?.length) {
+        showDetailError('暂无可兑换规格');
+        return;
+      }
+      state.goodsInfo = data;
+      if (props.selectSku && data.stock > 0) state.showSelectSku = true;
+      state.skeletonLoading = false;
+    } catch (error) {
+      // 对应商品服务的 SPU_NOT_EXISTS 和 SPU_NOT_ENABLE。
+      if ([1008005000, 1008005003].includes(error?.response?.code)) {
+        showDetailError('商品不存在或已下架');
+      } else {
+        showDetailError('商品详情加载失败，请重试', true);
+      }
+      return;
+    }
+    getSettlementByIds(state.goodsId);
 
     // 2. 加载优惠劵信息
     getCoupon();
@@ -701,6 +768,7 @@
     display: flex;
     flex: 1;
     min-width: 0;
+    align-self: stretch;
     align-items: center;
     margin-right: 16rpx;
   }
@@ -717,8 +785,11 @@
     white-space: nowrap;
   }
 
-  .delivery-shipping {
+  .delivery-address-action {
+    display: flex;
     flex: 0 0 auto;
+    align-items: center;
+    min-height: 80rpx;
     color: var(--ui-BG-Main);
   }
 
@@ -880,11 +951,6 @@
       color: var(--ui-BG-Main);
     }
 
-    .add-btn[disabled] {
-      background: #eee;
-      color: $dark-9;
-    }
-
     .buy-btn {
       width: 214rpx;
       height: 72rpx;
@@ -894,6 +960,11 @@
       border-radius: 0 40rpx 40rpx 0;
       background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
       color: $white;
+    }
+
+    .buy-btn[disabled] {
+      background: #eee;
+      color: $dark-9;
     }
 
     .disabled-btn {

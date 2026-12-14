@@ -12,6 +12,14 @@ assert.equal(
 );
 
 const { getPointExchangeStatus, getRedeemedCount } = await import(helperPath);
+assert.deepEqual(
+  (await import('../sheep/helper/pointExchange.mjs')).getPointOffers(
+    { stock: 5, products: [{ skuId: 1, point: 0, stock: 5 }, { skuId: 2, point: 100, stock: 5 }] },
+    { stock: 5, skus: [{ id: 1, stock: 5 }, { id: 2, stock: 5 }] },
+  ),
+  [{ skuId: 2, point: 100, stock: 5, limitCount: 1 }],
+  'zero-point offers must not be exposed as redeemable products',
+);
 assert.equal(getRedeemedCount(100, 45), 55);
 assert.equal(
   getRedeemedCount(4, 8),

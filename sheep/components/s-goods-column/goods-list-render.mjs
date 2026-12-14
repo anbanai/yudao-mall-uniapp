@@ -23,3 +23,15 @@ export function appendUniqueGoods(target, items = []) {
   }
   return appended;
 }
+
+export function applyProductOffers(products, offers) {
+  for (const product of products) {
+    product.promos = offers
+      .filter((offer) => String(offer.spuId) === String(product.id) && [1, 3].includes(offer.type))
+      .map((offer) => {
+        const label = offer.type === 1 ? '秒杀' : '拼团';
+        const price = Number.isInteger(offer.price) ? ' ¥' + (offer.price / 100).toFixed(2) + '起' : '';
+        return { id: offer.type + '-' + offer.activityId, title: label + price };
+      });
+  }
+}

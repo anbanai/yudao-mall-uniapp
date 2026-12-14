@@ -10,20 +10,24 @@
         :key="merchant.key"
         class="merchant-group ss-p-x-20 ss-p-t-16"
       >
-        <view class="merchant-name ss-font-26 ss-m-b-10">{{ merchant.name }}</view>
-        <s-goods-item
-          v-for="item in merchant.items"
-          :key="item.skuId"
-          :img="item.picUrl"
-          :title="item.spuName"
-          :skuText="item.properties.map((property) => property.valueName).join(' ')"
-          :price="item.price"
-          :num="item.count"
-          marginBottom="10"
-        />
-        <view v-if="merchant.id != null" class="order-item ss-flex ss-col-center ss-row-between">
-          <text>给商家留言</text>
-          <uni-easyinput v-model="merchantRemarks[merchant.id]" maxlength="200" placeholder="选填" :inputBorder="false" />
+        <view class="merchant-name">
+          <text class="cicon-home-o" /> {{ merchant.name }}
+        </view>
+        <view v-for="(parcel, index) in merchant.parcels" :key="parcel.key">
+          <view v-if="addressState.deliveryType === 1 && parcel.senderCity" class="ss-font-24 ss-m-b-10">
+            包裹 {{ index + 1 }} · {{ parcel.senderCity }}发货
+            <text v-if="state.quoteValid && addressState.addressInfo?.id"> · 运费 ¥{{ fen2yuan(parcel.deliveryPrice) }}</text>
+          </view>
+          <s-goods-item
+            v-for="item in parcel.items"
+            :key="item.skuId"
+            :img="item.picUrl"
+            :title="item.spuName"
+            :skuText="item.properties.map((property) => property.valueName).join(' ')"
+            :price="item.price"
+            :num="item.count"
+            marginBottom="10"
+          />
         </view>
       </view>
       <template v-if="!merchantGroups.length">
@@ -38,12 +42,12 @@
           marginBottom="10"
         />
       </template>
-      <view v-if="merchantGroups.some((group) => group.id == null)" class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
-        <view class="item-title">订单备注</view>
+      <view class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
+        <view class="item-title">{{ merchantGroups.length > 1 ? '订单留言' : '给商家留言' }}</view>
         <view class="ss-flex ss-col-center">
           <uni-easyinput
-            maxlength="20"
-            placeholder="建议留言前先与商家沟通"
+            maxlength="200"
+            :placeholder="merchantGroups.length > 1 ? '给所有商家留言（选填）' : '选填'"
             v-model="state.orderPayload.remark"
             :inputBorder="false"
             :clearable="false"
@@ -59,7 +63,7 @@
           <view class="item-title">商品金额</view>
           <view class="ss-flex ss-col-center">
             <text class="item-value ss-m-r-24">
-              ￥{{ fen2yuan(state.orderInfo.price.totalPrice) }}
+              {{ state.quoteValid && state.orderInfo.price.totalPrice != null ? '￥' + fen2yuan(state.orderInfo.price.totalPrice) : '待计价' }}
             </text>
           </view>
         </view>
@@ -119,12 +123,14 @@
         >
           <view class="item-title">运费</view>
           <view class="ss-flex ss-col-center">
-            <text class="item-value ss-m-r-24" v-if="state.orderInfo.price.deliveryPrice > 0">
+            <text class="item-value ss-m-r-24" v-if="!state.quoteValid || state.orderInfo.price.deliveryPrice == null">待计价</text>
+            <text class="item-value ss-m-r-24" v-else-if="state.orderInfo.price.deliveryPrice > 0">
               +￥{{ fen2yuan(state.orderInfo.price.deliveryPrice) }}
             </text>
             <view class="item-value ss-m-r-24" v-else>免运费</view>
           </view>
         </view>
+        <view v-if="shippingNotice" class="shipping-notice">{{ shippingNotice }}</view>
         <!-- 门店自提时，需要填写姓名和手机号 -->
         <view
           class="order-item ss-flex ss-col-center ss-row-between"
@@ -163,22 +169,14 @@
         >
           <view class="item-title">优惠券</view>
           <view class="ss-flex ss-col-center" @tap="state.showCoupon = true">
-            <text class="item-value text-red" v-if="(state.orderPayload.couponIds || []).length > 0">
-              -￥{{ fen2yuan(state.orderInfo.price.couponPrice) }} · {{ state.orderPayload.couponIds.length }} 张生效
-            </text>
-            <text
-              class="item-value"
-              :class="
-                state.couponInfo.filter((coupon) => coupon.match).length > 0
-                  ? 'text-red'
-                  : 'text-disabled'
-              "
-              v-else
-            >
-              {{ selectedCouponText }}
+            <text class="item-value" :class="availableCount ? 'text-red' : 'text-disabled'">
+              {{ availableCount ? availableCount + ' 张可用' : '暂无可用优惠券' }}
             </text>
             <text class="_icon-forward item-icon" />
           </view>
+        </view>
+        <view v-if="usedCouponCount" class="coupon-used" @tap="state.showCoupon = true">
+          <text class="coupon-saving">已使用{{ usedCouponCount }}张优惠券</text>
         </view>
         <view v-for="(reason, couponId) in state.orderInfo.couponExclusionReasons || {}" :key="couponId" class="coupon-exclusion">
           {{ couponName(couponId) }}未生效：{{ reason }}
@@ -239,6 +237,9 @@
           <view class="total-num ss-font-30 text-red">
             {{ state.quoteValid ? `￥${fen2yuan(state.orderInfo.price.payPrice)}` : '待计价' }}
           </view>
+          <text v-if="usedCouponCount" class="coupon-saving">
+            已优惠￥{{ fen2yuanSimple(state.orderInfo.price.couponPrice) }}
+          </text>
         </view>
         <button
           class="ss-reset-button ui-BG-Main-Gradient ss-r-40 submit-btn ui-Shadow-Main"
@@ -254,7 +255,8 @@
 </template>
 
 <script setup>
-  import { groupOrderItems } from '@/sheep/helper/orderMerchant.mjs';
+  import { groupOrderItems, groupShippingOrigins } from '@/sheep/helper/orderMerchant.mjs';
+  import { getOrderShippingNotice } from '@/sheep/helper/orderShippingNotice.mjs';
   import SDiscountList from './components/s-discount-list.vue';
   import SCouponSelect from './components/s-coupon-select.vue';
   import { computed, reactive, ref, watch } from 'vue';
@@ -264,7 +266,7 @@
   import AddressApi from '@/sheep/api/member/address';
   import OrderApi from '@/sheep/api/trade/order';
   import TradeConfigApi from '@/sheep/api/trade/config';
-  import { fen2yuan } from '@/sheep/hooks/useGoods';
+  import { fen2yuan, fen2yuanSimple } from '@/sheep/hooks/useGoods';
   import { DeliveryTypeEnum } from '@/sheep/helper/const';
   import {
     createExclusiveRunner,
@@ -287,10 +289,13 @@
     settling: false,
     quoteValid: false,
     submitting: false,
+    deliveryShippingNotice: '',
   });
 
-  const merchantRemarks = reactive({});
-  const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items));
+  const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items).map((merchant) => ({
+    ...merchant,
+    parcels: groupShippingOrigins(merchant.items),
+  })));
 
   const addressState = ref({
     addressInfo: {}, // 选择的收货地址
@@ -301,13 +306,17 @@
     receiverMobile: '', // 收件人手机
   });
 
+  const shippingNotice = computed(() =>
+    getOrderShippingNotice(state.deliveryShippingNotice, addressState.value.deliveryType),
+  );
+
   const pointView = computed(() => getPointView(state.orderInfo, state.pointStatus));
-  const selectedCouponText = computed(() => {
-    const count = (state.orderPayload.couponIds || []).length;
-    if (count) return `${count} 张已生效`;
-    const available = state.couponInfo.filter((coupon) => coupon.match).length;
-    return available > 0 ? `${available} 张可用` : '暂无可用优惠券';
-  });
+  const availableCount = computed(() => state.couponInfo.filter((coupon) => coupon.match).length);
+  const usedCouponCount = computed(() =>
+    state.quoteValid && state.orderInfo.type === 0 && state.orderInfo.price.couponPrice > 0
+      ? state.orderPayload.couponIds?.length || 0
+      : 0,
+  );
 
   function couponName(id) {
     return state.couponInfo.find((coupon) => String(coupon.id) === String(id))?.name || '优惠券';
@@ -446,10 +455,7 @@
       items: state.orderPayload.items,
       couponId: state.orderPayload.couponId,
       couponIds: state.orderPayload.couponIds || [],
-      remark: state.orderPayload.remark,
-      merchantRemarks: Object.fromEntries(merchantGroups.value
-        .filter((group) => group.id != null && merchantRemarks[group.id]?.trim())
-        .map((group) => [group.id, merchantRemarks[group.id].trim()])),
+      remark: state.orderPayload.remark?.trim() || undefined,
       ...buildDeliveryPayload(),
       pointStatus: state.pointStatus && state.orderInfo.usePoint > 0,
       combinationActivityId: state.orderPayload.combinationActivityId,
@@ -528,6 +534,7 @@
     const { data, code } = await TradeConfigApi.getTradeConfig();
     if (code === 0) {
       addressState.value.isPickUp = data.deliveryPickUpEnabled;
+      state.deliveryShippingNotice = data.deliveryShippingNotice || '';
     }
 
     // 价格计算
@@ -562,6 +569,34 @@
 </script>
 
 <style lang="scss" scoped>
+  .shipping-notice {
+    margin: -10rpx 0 14rpx;
+    color: #cf2828;
+    font-size: 18rpx;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .coupon-used {
+    text-align: right;
+    margin-top: -12rpx;
+    padding-bottom: 48rpx;
+  }
+  .coupon-saving {
+    display: inline-block;
+    background: #ffe2e2;
+    color: #cd2424;
+    margin-left: 12rpx;
+    padding: 0 12rpx;
+    border-radius: 16rpx;
+    font-size: 18rpx;
+    line-height: 30rpx;
+  }
+  .coupon-used .coupon-saving {
+    padding: 0 30rpx;
+  }
+
   .coupon-exclusion {
     padding: 0 20rpx 12rpx;
     color: #a34a35;
@@ -602,6 +637,13 @@
     width: 36rpx;
     height: 36rpx;
     margin: 0 4rpx;
+  }
+
+  .merchant-name {
+    margin-bottom: 16rpx;
+    font-size: 32rpx;
+    line-height: 40rpx;
+    font-weight: 600;
   }
 
   .order-item.point-order-item {
@@ -657,7 +699,8 @@
   }
 
   .total-box-footer {
-    height: 90rpx;
+    min-height: 90rpx;
+    flex-wrap: wrap;
 
     .total-num {
       color: #333333;

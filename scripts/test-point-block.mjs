@@ -148,21 +148,16 @@ const listResponses = [
 ];
 const pageNumbers = [];
 const list = new Function('PointApi', 'ref', 'onReady', 'onReachBottom', listSetup +
-  ';return { loadMore, cards, status, cardCount };')({
+  ';return { loadMore, activities, status };')({
   async getPointActivityPage({ pageNo }) {
     pageNumbers.push(pageNo);
     return listResponses.shift();
   },
 }, (value) => ({ value }), () => {}, () => {});
-let shown = [];
-list.cards.value = { concatActivity(items) {
-  shown.push(...items);
-  return shown.length;
-} };
 await Promise.all([list.loadMore(), list.loadMore()]);
 assert.deepEqual(pageNumbers, [1, 2], 'empty filtered page does not hide the next page');
-assert.equal(list.cardCount.value, 1);
-assert.deepEqual(shown, [active]);
+assert.equal(list.activities.value.length, 1);
+assert.deepEqual(list.activities.value, [active]);
 await list.loadMore();
 assert.equal(list.status.value, 'error');
 await list.loadMore();

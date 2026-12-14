@@ -1,7 +1,11 @@
 import { ref } from 'vue';
 import dayjs from 'dayjs';
 import $url from '@/sheep/url';
-import { combinationStatusLabel, orderAfterSaleLabel } from '@/sheep/helper/orderStatus.mjs';
+import {
+  combinationStatusLabel,
+  commentableOrderItems,
+  orderAfterSaleLabel,
+} from '@/sheep/helper/orderStatus.mjs';
 import { getCardPrices } from '@/sheep/helper/productDetail.mjs';
 import { formatDate } from '@/sheep/helper/utils';
 
@@ -102,16 +106,29 @@ export function formatGoodsSwiper(urlList) {
  * @return {string} 颜色的 class 名称
  */
 export function formatOrderColor(order) {
+  const afterSaleStatus = orderAfterSaleLabel(order.status, order.items);
+  if (afterSaleStatus === '售后中') {
+    return 'warning-color';
+  }
+  if (afterSaleStatus === '已退款') {
+    return 'danger-color';
+  }
   if (order.status === 0) {
     return 'info-color';
   }
-  if (order.status === 10 || order.status === 20 || (order.status === 30 && !order.commentStatus)) {
+  if (order.status === 10 || order.status === 20 || hasPendingReview(order)) {
     return 'warning-color';
   }
-  if (order.status === 30 && order.commentStatus) {
+  if (order.status === 30) {
     return 'success-color';
   }
   return 'danger-color';
+}
+
+function hasPendingReview(order, items = order.items) {
+  return order.status === 30 && (items?.length
+    ? commentableOrderItems({ ...order, items }).length > 0
+    : !order.commentStatus);
 }
 
 /**
@@ -136,10 +153,10 @@ export function formatOrderStatus(order, items = order.items) {
   if (order.status === 20) {
     return '待收货';
   }
-  if (order.status === 30 && !order.commentStatus) {
+  if (hasPendingReview(order, items)) {
     return '待评价';
   }
-  if (order.status === 30 && order.commentStatus) {
+  if (order.status === 30) {
     return '已完成';
   }
   return '已关闭';
@@ -168,7 +185,7 @@ export function formatOrderStatusDescription(order) {
   if (order.status === 20) {
     return '商家已发货，请耐心等待';
   }
-  if (order.status === 30 && !order.commentStatus) {
+  if (hasPendingReview(order)) {
     return '已收货，快去评价一下吧';
   }
   if (order.status === 30 && order.commentStatus) {
@@ -192,7 +209,7 @@ export function handleOrderButtons(order) {
     // 确认收货
     order.buttons.push('confirm');
   }
-  if (order.logisticsId > 0) {
+  if (order.logisticsId > 0 || order.logisticsNo) {
     // 查看物流
     order.buttons.push('express');
   }
@@ -201,7 +218,7 @@ export function handleOrderButtons(order) {
     order.buttons.push('cancel');
     order.buttons.push('pay');
   }
-  if (order.status === 30 && !order.commentStatus) {
+  if (commentableOrderItems(order).length) {
     // 发起评价
     order.buttons.push('comment');
   }
