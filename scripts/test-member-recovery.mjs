@@ -121,7 +121,7 @@ test('完整会员卡和恢复入口一同迁入会员权益中心', () => {
   assert.match(benefitsPage, /<view class="member-card"/);
   const phoneButton = /open-type="getPhoneNumber"[^>]+@getphonenumber="recover"/;
   assert.match(benefitsPage, phoneButton);
-  assert.match(benefitsPage, /旧积分累加，等级取高/);
+  assert.match(benefitsPage, /积分(?:累加|按增量累加)，等级取高/);
   assert.match(benefitsPage, /recoveryState\.message/);
   assert.match(benefitsPage, /会员积分/);
   assert.match(benefitsPage, /upgradeText/);
@@ -142,7 +142,7 @@ function setupBenefits(user, getOverview, epoch = ref(1), recoverYouzanAssets = 
     .split('<script setup>')[1].split('</script>')[0].replace(/^\s*import .*$/gm, '');
   let showPage;
   const page = runInNewContext(setup + '\n;({ state, recoveryState, recover, upgradeText, levelExpireText })', {
-    computed, reactive, ref: (value) => ({ value }), watch, createRecovery, getMemberProgress,
+    computed, reactive, ref, watch, createRecovery, getMemberProgress,
     sheep: { $store: () => user },
     UserApi: { recoverYouzanAssets },
     BenefitApi: { getOverview },
@@ -267,7 +267,7 @@ test('等级名称位于右下方，整卡底图不再叠加独立徽章', () =>
   const benefitsPage = source('pages/user/benefits/index.vue');
   assert.match(benefitsPage, /\.member-rank\s*\{[^}]*bottom:\s*28rpx;[^}]*align-items:\s*center/s);
   assert.doesNotMatch(benefitsPage, /\.member-level\s*\{[^}]*position:\s*absolute/s);
-  assert.match(benefitsPage, /v-if="!state\.overview\?\.levelBackgroundUrl && state\.overview\?\.levelIcon"/);
+  assert.match(benefitsPage, /v-if="!card\.backgroundUrl && card\.icon"/);
   assert.match(benefitsPage, /\.member-level\s*\{[^}]*white-space:\s*nowrap/s);
 });
 
