@@ -12,7 +12,7 @@
       <view class="points">可用积分 {{ formal ? user.userInfo.point ?? 0 : '--' }}<view>{{ expanded ? '收起等级卡' : '查看等级卡' }}</view></view>
     </button>
     <view v-if="expanded" class="ss-m-t-24">
-      <view v-if="formal && progress.next?.consumptionThreshold != null">12个月内累计消费满 ¥{{ fen2yuan(progress.next.consumptionThreshold) }}，即可升级为{{ progress.next.name }}</view>
+      <view v-if="formal && progress.next?.consumptionThreshold != null">累计实付满 ¥{{ fen2yuan(progress.next.consumptionThreshold) }}，即可升级为{{ progress.next.name }}</view>
       <view v-else-if="formal && progress.isHighest">您已达到最高等级</view>
       <view v-if="formal">{{ progress.current ? '当前生效权益：' + discountText(progress.discount) : '当前暂无等级权益' }}</view>
       <view v-if="loading">等级信息加载中</view>
@@ -20,7 +20,7 @@
       <view v-else-if="!levels.length">会员等级规则即将公布</view>
       <view v-for="tier in progress.levels" :key="tier.level" class="ss-m-t-16">
         {{ tier.name }}
-        <text v-if="tier.consumptionThreshold != null"> · 12个月内消费门槛 ¥{{ fen2yuan(tier.consumptionThreshold) }}</text>
+        <text v-if="tier.consumptionThreshold != null"> · 等级消费门槛 ¥{{ fen2yuan(tier.consumptionThreshold) }}</text>
         · {{ discountText(tier.discountPercent) }}
         <text v-if="formal && tier.level === progress.current?.level">（当前等级）</text>
       </view>

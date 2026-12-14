@@ -87,10 +87,10 @@ test('空配置、单等级及当前等级未配置时保留会员卡和权益',
   assert.equal(page.selectedCard.value.isCurrent, true);
 });
 
-test('最高等级显示保级条件，缺失升级门槛不显示无效金额', async () => {
+test('最高等级显示配置的保级周期，不展示个人消费金额', async () => {
   const page = setup(overview({ level: 3, levelName: '金卡', consumptionThreshold: 100000 }));
   await page.showPage();
-  assert.match(page.upgradeText.value, /￥1000.*保留为金卡/);
+  assert.equal(page.upgradeText.value, '按周期内实付金额评定是否保级');
   page.setResponse(overview({ levels: [{ ...levels[0], consumptionThreshold: null }] }));
   await page.showPage();
   page.selectLevel(1);

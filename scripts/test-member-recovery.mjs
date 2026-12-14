@@ -240,7 +240,7 @@ test('会员卡显示当前等级有效期和下一级消费门槛', () => {
   assert.equal(page.levelExpireText.value, '有效期至2027-12-31');
   page.state.overview.levelExpireTime = 1827305615;
   assert.equal(page.levelExpireText.value, '有效期至2027-11-27');
-  assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥3000，即可升级为悦选会员');
+  assert.equal(page.upgradeText.value, '累计实付满 ¥3000，即可升级为悦选会员');
 });
 
 test('权益页跳过未设门槛的等级，金额相同时显示可达到的最高等级', () => {
@@ -249,7 +249,7 @@ test('权益页跳过未设门槛的等级，金额相同时显示可达到的�
   assert.equal(page.upgradeText.value, '');
   page.state.overview.levels.push({ level: 3, name: '金卡', consumptionThreshold: 0 },
     { level: 4, name: '白金卡', consumptionThreshold: 0 });
-  assert.equal(page.upgradeText.value, '12个月内累计消费满 ¥0，即可升级为白金卡');
+  assert.equal(page.upgradeText.value, '累计实付满 ¥0，即可升级为白金卡');
 });
 
 test('最高等级会员卡使用当前等级的保级消费门槛', () => {
@@ -258,7 +258,7 @@ test('最高等级会员卡使用当前等级的保级消费门槛', () => {
   page.state.overview = { level: 5, levelName: '尊选会员', consumptionThreshold: 5000000, levels: [] };
   assert.equal(page.upgradeText.value, '');
   page.state.overview.levels.push({ level: 5, name: '尊选会员' });
-  assert.equal(page.upgradeText.value, '12个月内累计消费满￥50000，即可保留为尊选会员');
+  assert.equal(page.upgradeText.value, '按周期内实付金额评定是否保级');
   page.state.overview.consumptionThreshold = 0;
   assert.equal(page.upgradeText.value, '您已达到最高等级');
 });
@@ -271,10 +271,10 @@ test('等级名称位于右下方，整卡底图不再叠加独立徽章', () =>
   assert.match(benefitsPage, /\.member-level\s*\{[^}]*white-space:\s*nowrap/s);
 });
 
-test('通用会员卡按12个月内消费门槛展示等级规则，不读取成长值', () => {
+test('通用会员卡按累计实付门槛升级并展示配置周期，不显示个人消费金额', () => {
   const memberCard = source('sheep/components/s-member-center/s-member-center.vue');
-  assert.match(memberCard, /12个月内累计消费满/);
-  assert.match(memberCard, /12个月内消费门槛/);
+  assert.match(memberCard, /累计实付满/);
+  assert.match(memberCard, /等级消费门槛/);
   assert.doesNotMatch(memberCard, /progress\.experience|tier\.experience|成长值/);
 });
 

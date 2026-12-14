@@ -207,15 +207,16 @@
     if (card.isUpgrade) {
       return card.consumptionThreshold == null
         ? '升级条件请咨询客服'
-        : `12个月内累计消费满 ¥${card.consumptionThreshold / 100}，即可升级为${card.name}`;
+        : `累计实付满 ¥${card.consumptionThreshold / 100}，即可升级为${card.name}`;
     }
     if (!card.isCurrent) return '该等级权益仅供预览';
     if (!overview.levels?.length) return '';
     const { next, isHighest } = getMemberProgress({ level: { level: overview.level ?? 0 } }, overview.levels);
-    if (next) return `12个月内累计消费满 ¥${next.consumptionThreshold / 100}，即可升级为${next.name}`;
+    if (next) return `累计实付满 ¥${next.consumptionThreshold / 100}，即可升级为${next.name}`;
     if (!isHighest) return '';
     if (overview.consumptionThreshold > 0 && overview.levelName) {
-      return `12个月内累计消费满￥${overview.consumptionThreshold / 100}，即可保留为${overview.levelName}`;
+      const periodDays = overview.levelReviewPeriodDays;
+      return periodDays ? `每${periodDays}天按周期内实付金额评定是否保级` : '按周期内实付金额评定是否保级';
     }
     return '您已达到最高等级';
   }
