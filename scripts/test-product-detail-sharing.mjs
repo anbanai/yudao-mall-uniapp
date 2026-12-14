@@ -20,13 +20,13 @@ assert.match(goodsPage, /<detail-share-button/);
 assert.match(goodsPage, /:onShareAppMessage="shareInfo"/);
 assert.match(shareButton, /@tap="showShareModal"/);
 assert.match(await read('sheep/components/s-share-modal/s-share-modal.vue'), /open-type="share"/);
-assert.match(shareButton, /type="redo-filled"/);
+assert.match(shareButton, /type="upload"/);
 assert.match(shareButton, />分享</);
 assert.match(tabbar, /cicon-home-o[\s\S]*首页/);
 assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
 assert.match(goodsPage, /getPreSaleLabel\(state\.goodsInfo\)/);
-assert.match(goodsPage, /@tap="onEditDeliveryAddress">\s*<text>添加\/编辑地址<\/text>/);
+assert.match(goodsPage, /aria-label="添加\/编辑地址"\s+@tap="onEditDeliveryAddress"[\s\S]*?type="compose"/);
 assert.doesNotMatch(goodsPage, /快递包邮/);
 assert.match(goodsPage, /createDeliveryAddressLoader/);
 assert.match(goodsPage, /detailAddress/);
@@ -38,13 +38,13 @@ assert.match(
   /class="detail-info-content delivery-content"[\s\S]*delivery-address[\s\S]*delivery-address-action/,
 );
 assert.match(goodsPage, /\.delivery-content\s*\{[^}]*align-items:\s*center/);
-assert.match(goodsPage, /\.delivery-address\s*\{[^}]*text-overflow:\s*ellipsis/);
+assert.match(goodsPage, /state\.deliveryAddress\.areaName[\s\S]*?state\.deliveryAddress\.detailAddress/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
 assert.match(goodsPage, /<text class="detail-info-label">服务<\/text>/);
 assert.match(goodsPage, /退货包运费/);
 assert.match(
   goodsPage,
-  /<detail-cell-sku[\s\S]*label="选择"[\s\S]*placeholder="产品规格"[\s\S]*@tap="state\.showSelectSku = true"/,
+  /<detail-cell-sku[\s\S]*label="规格"[\s\S]*placeholder="请选择产品规格"[\s\S]*@tap="state\.showSelectSku = true"[\s\S]*?配送/,
 );
 assert.match(
   orderConfirm,

@@ -1,7 +1,7 @@
 <!-- 商品详情的底部导航 -->
 <template>
   <su-fixed bottom placeholder bg="bg-white">
-    <view class="ui-tabbar-box">
+    <view class="ui-tabbar-box" :class="{ commerce: commerceNav }">
       <view class="ui-tabbar ss-flex ss-col-center ss-row-between">
         <template v-if="commerceNav">
           <view class="detail-tabbar-item ss-flex ss-flex-col ss-row-center ss-col-center" @tap="goHome">
@@ -18,7 +18,15 @@
           class="detail-tabbar-item ss-flex ss-flex-col ss-row-center ss-col-center"
           @tap="onFavorite"
         >
-          <block v-if="modelValue.favorite">
+          <block v-if="commerceNav">
+            <uni-icons
+              :type="modelValue.favorite ? 'heart-filled' : 'heart'"
+              :color="modelValue.favorite ? '#c32723' : '#3a3633'"
+              size="44rpx"
+            />
+            <view class="item-title">{{ modelValue.favorite ? '已收藏' : '收藏' }}</view>
+          </block>
+          <block v-else-if="modelValue.favorite">
             <image
               class="item-icon"
               :src="sheep.$url.static('/static/img/shop/goods/collect_1.gif')"
@@ -40,7 +48,9 @@
           class="detail-tabbar-item ss-flex ss-flex-col ss-row-center ss-col-center"
           @tap="onChat"
         >
+          <uni-icons v-if="commerceNav" type="headphones" size="44rpx" color="#3a3633" />
           <image
+            v-else
             class="item-icon"
             :src="sheep.$url.static('/static/img/shop/goods/message.png')"
             mode="aspectFit"
@@ -189,6 +199,21 @@
         font-weight: 500;
         line-height: 20rpx;
         margin-top: 12rpx;
+      }
+    }
+  }
+  .ui-tabbar-box.commerce {
+    box-shadow: 0 -1px 0 rgba(36, 30, 22, 0.08);
+    .ui-tabbar {
+      height: 120rpx;
+      color: #3a3633;
+      .detail-tabbar-item {
+        width: 80rpx;
+        .item-title {
+          font-size: 21rpx;
+          line-height: 26rpx;
+          margin-top: 6rpx;
+        }
       }
     }
   }

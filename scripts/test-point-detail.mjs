@@ -34,8 +34,8 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) {
   const scope = effectScope();
   const instance = scope.run(() => runInNewContext(setup +
-    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart, onChooseDeliveryAddress, onEditDeliveryAddress })', {
-    computed, reactive, ref, watch, defineProps: () => props, ...helpers, getPointOffers,
+    '\n;({ state, merchantName, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart, onChooseDeliveryAddress, onEditDeliveryAddress })', {
+    computed, reactive, ref, watch, getCurrentInstance: () => ({ proxy: {} }), defineProps: () => props, ...helpers, getPointOffers,
     isCurrentSession, sessionEpoch, createDeliveryAddressLoader,
     isEmpty: (value) => !value || !Object.keys(value).length,
     fen2yuanSimple: (price) => String(price / 100), fen2yuan: (price) => (price / 100).toFixed(2),
@@ -63,6 +63,15 @@ async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) 
   }));
   await tick();
   return { ...instance, unmount: () => scope.stop() };
+}
+{
+  const page = await mount({ spu: { ...product, merchantName: '寻茗客', supplierName: '旧名称' } });
+  assert.equal(page.merchantName.value, '寻茗客');
+  page.state.goodsInfo.merchantName = ' ';
+  assert.equal(page.merchantName.value, '旧名称');
+  page.state.goodsInfo.supplierName = '';
+  assert.equal(page.merchantName.value, '');
+  page.unmount();
 }
 for (const fixture of [{ campaign: null }, { campaign: { ...activity, products: null } }, { spu: null }]) {
   const page = await mount(fixture);

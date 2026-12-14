@@ -1,67 +1,67 @@
 <template>
-  <view class="delivery" :class="{ compact }">
-    <view class="delivery-row address-row">
-      <text class="label">配送地址</text>
-      <view class="value">
-        <view>{{ order.receiverAreaName }}</view>
-        <view
-          ><text v-if="!compact">· </text>{{ order.receiverDetailAddress }} {{ order.receiverName }}
-          {{ order.receiverMobile }}</view
-        >
+  <view class="delivery">
+    <text class="cicon-place-o delivery-icon" />
+    <view class="delivery-main">
+      <view class="recipient">
+        <text class="recipient-name">{{ order.receiverName }}</text>
+        <text class="recipient-phone">{{ order.receiverMobile }}</text>
+        <text class="method">{{ order.deliveryType === 2 ? '门店自提' : '快递发货' }}</text>
       </view>
-    </view>
-    <view class="delivery-row method-row">
-      <text class="label">配送方式</text>
-      <text class="value">{{ order.deliveryType === 2 ? '门店自提' : '快递发货' }}</text>
+      <view class="address">{{ order.receiverAreaName }} {{ order.receiverDetailAddress }}</view>
     </view>
   </view>
 </template>
 
 <script setup>
-  defineProps({ order: { type: Object, required: true }, compact: Boolean });
+  defineProps({ order: { type: Object, required: true } });
 </script>
 
 <style lang="scss" scoped>
   .delivery {
-    background: #fff;
-    padding: 0 32rpx;
-    font-size: 32rpx;
-    line-height: 46rpx;
-    font-weight: 400;
-  }
-  .delivery-row {
     display: flex;
-    justify-content: space-between;
-    gap: 12rpx;
+    gap: 10px;
+    padding: 16px 18px;
+    background: var(--ui-BG);
+    color: var(--ui-TC);
   }
-  .address-row {
-    padding: 20rpx 0;
+  .delivery-icon {
+    font-size: 20px;
+    color: var(--ui-BG-Main);
+    line-height: 22px;
   }
-  .method-row {
-    align-items: center;
-    min-height: 90rpx;
-  }
-  .label {
-    flex-shrink: 0;
-    color: #999;
-  }
-  .value {
-    text-align: right;
-    color: #222;
+  .delivery-main {
+    flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .compact {
-    padding: 0 26rpx;
-    font-size: 28rpx;
-    line-height: 42rpx;
+  .recipient {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    line-height: 22px;
   }
-  .compact .address-row {
-    padding: 32rpx 0;
-    gap: 34rpx;
+  .recipient-name {
+    font-size: 16px;
+    font-weight: 600;
   }
-  .compact .address-row .value {
-    flex: 1;
-    text-align: left;
+  .recipient-phone {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .method {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--ui-TC-1);
+    background: var(--ui-BG-1);
+    padding: 0 7px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .address {
+    color: var(--ui-TC-1);
+    font-size: 14px;
+    line-height: 21px;
+    margin-top: 5px;
   }
 </style>

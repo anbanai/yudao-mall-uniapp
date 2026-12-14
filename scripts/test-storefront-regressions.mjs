@@ -122,7 +122,7 @@ test('order detail does not repeat merchant headings for multi-merchant orders',
   const template = parse(detail).descriptor.template.content;
   assert.doesNotMatch(template, /class="merchant-section"/);
   assert.equal((template.match(/v-for="[^"]* in merchantGroups"/g) || []).length, 1);
-  assert.equal((template.match(/@tap="showFulfillment\(group\)"/g) || []).length, 2);
+  assert.equal((template.match(/@tap="showFulfillment\(group\)"/g) || []).length, 1);
 });
 
 async function orderDetailPage(overrides = {}) {
@@ -293,7 +293,7 @@ test('order details recover from a failed request and retain long-press copy', a
   assert.equal(page.state.orderInfo.id, 1);
   assert.equal(page.state.loadError, '');
   const detail = await read('pages/order/detail.vue');
-  assert.match(detail, /<text @longpress\.stop="onCopy">\{\{ state\.orderInfo\.no \}\}<\/text>/);
+  assert.match(detail, /<text\b[^>]*@longpress\.stop="onCopy"[^>]*>\{\{ state\.orderInfo\.no \}\}<\/text>/);
   assert.ok(detail.includes('openOrderLogistics(state.orderInfo.id, subOrder.id)'));
 });
 

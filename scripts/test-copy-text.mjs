@@ -201,8 +201,26 @@ assert.equal(orderCopyDialogs[0].content, orderNo, 'clipboard refusal must leave
 
 assert.match(listSource, /@longpress\.stop="sheep\.\$helper\.copyOrderNo\(order\.no\)"/);
 assert.match(listSource, /@tap\.stop="sheep\.\$helper\.copyOrderNo\(order\.no\)"/);
-assert.equal([...detailSource.matchAll(/<text\b[^>]*@longpress\.stop="onCopy"[^>]*>\{\{ state\.orderInfo\.no \}\}/g)].length, 2);
-assert.match(detailSource, /const onCopy = \(\) => \{\s*sheep\.\$helper\.copyOrderNo\(state\.orderInfo\.no\)/);
+assert.equal(detailSource.split('{{ state.orderInfo.no }}').length - 1, 1);
+assert.match(detailSource, /<text\b[^>]*@tap\.stop="onCopy"[^>]*>\{\{ state\.orderInfo\.no \}\}/);
+assert.match(detailSource, /<button\b[^>]*@tap\.stop="onCopy"[^>]*>\s*复制\s*<\/button>/);
+const onCopySource = detailSource.match(/const onCopy = \(\) => \{[\s\S]*?\n  \};/)[0];
+const orderInfo = { no: 'E20261214000123', id: 101 };
+const onCopy = new Function('sheep', 'state', `${onCopySource}\nreturn onCopy;`)(
+  { $helper: { copyText, copyOrderNo } },
+  { orderInfo },
+);
+const beforeCopy = clipboardCalls.length;
+onCopy();
+assert.equal(clipboardCalls.length, beforeCopy + 1);
+assert.equal(clipboardCalls.at(-1).data, orderInfo.no);
+assert.equal(toastCalls.at(-1), '复制成功!');
+clipboardCalls.at(-1).fail({ errMsg: 'setClipboardData:fail system denied' });
+assert.equal(toastCalls.at(-1), '复制失败，请重试');
+assert.equal(orderCopyDialogs.length, 1, 'detail should never open another dialog');
+orderInfo.no = '';
+onCopy();
+assert.equal(clipboardCalls.length, beforeCopy + 1);
 assert.match(
   detailSource,
   /<button\b[^>]*@tap\.stop="sheep\.\$helper\.copyText\(subOrder\.logisticsNo, '请长按物流单号选择复制'\)"[^>]*>\s*复制\s*<\/button>/,

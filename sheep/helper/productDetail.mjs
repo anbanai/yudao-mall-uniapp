@@ -74,6 +74,13 @@ export function getRedeemedCount(activity) {
   return Math.max(toCount(activity?.totalStock) - toCount(activity?.stock), 0);
 }
 
+export function getProductHeading(name = '') {
+  const match = name.trim().match(/^(\d+周年庆)\s*【([^】]+)】\s*(\S+)\s+(.+)$/);
+  if (!match) return { title: name };
+  const [, badge, product, variety, features] = match;
+  return { badge, title: product + ' · ' + variety, subtitle: features.replace(/\s+/g, ' · ') };
+}
+
 export function getPreSaleLabel(product) {
   if (product?.isPreSale !== true) return '';
   const deliveryDays = toCount(product.deliveryDays);
