@@ -1,11 +1,11 @@
 <!-- 商品评论的卡片 -->
 <template>
-  <view class="detail-comment-card bg-white">
+  <view class="detail-comment-card bg-white" :class="{ wide: fullWidth }">
     <view class="card-header ss-flex ss-col-center ss-row-between ss-p-b-30">
       <view class="ss-flex ss-col-center">
-        <view class="line"></view>
-        <view class="title ss-m-l-20 ss-m-r-10">评价</view>
-        <view class="des">({{ state.total }})</view>
+        <view v-if="!fullWidth" class="line"></view>
+        <view class="title ss-m-r-10" :class="{ 'ss-m-l-20': !fullWidth }">{{ fullWidth ? '商品评价' : '评价' }}</view>
+        <view v-if="!fullWidth || state.total" class="des">({{ state.total }})</view>
       </view>
       <view
         class="ss-flex ss-col-center"
@@ -15,6 +15,7 @@
         <button class="ss-reset-button more-btn">查看全部</button>
         <text class="cicon-forward" />
       </view>
+      <text v-else-if="fullWidth" class="des">暂无评价</text>
     </view>
     <!-- 评论列表 -->
     <view class="card-content">
@@ -22,7 +23,7 @@
         <comment-item :item="item" />
       </view>
       <s-empty
-        v-if="state.commentList.length === 0"
+        v-if="!fullWidth && state.commentList.length === 0"
         paddingTop="0"
         icon="/static/comment-empty.png"
         text="期待您的第一个评价"
@@ -38,6 +39,7 @@
   import commentItem from './comment-item.vue';
 
   const props = defineProps({
+    fullWidth: Boolean,
     refreshKey: { type: Number, default: 0 },
     goodsId: {
       type: [Number, String],
@@ -78,6 +80,10 @@
   .detail-comment-card {
     margin: 0 20rpx 20rpx 20rpx;
     padding: 20rpx 20rpx 0 20rpx;
+    &.wide {
+      margin: 0 0 16rpx;
+      padding: 30rpx 34rpx 0;
+    }
     .card-header {
       .line {
         width: 6rpx;

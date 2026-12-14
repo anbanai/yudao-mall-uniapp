@@ -1,6 +1,6 @@
 <template>
   <button class="ss-reset-button share-button" @tap="showShareModal">
-    <uni-icons type="redo-filled" size="36rpx" color="#292929" />
+    <uni-icons type="upload" size="36rpx" color="#544f4b" />
     <text>分享</text>
   </button>
 </template>
@@ -13,15 +13,12 @@
   .share-button {
     display: flex;
     flex: 0 0 auto;
-    flex-direction: column;
-    justify-content: flex-start;
+    gap: 6rpx;
     align-items: center;
-    min-width: 68rpx;
-    min-height: 68rpx;
-    line-height: 26rpx;
-    margin-left: 16rpx;
-    color: #333;
-    font-size: 21rpx;
+    min-height: 76rpx;
+    margin-left: 14rpx;
+    color: #544f4b;
+    font-size: 23rpx;
     white-space: nowrap;
   }
 </style>
