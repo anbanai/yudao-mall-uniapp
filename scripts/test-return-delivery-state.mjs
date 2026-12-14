@@ -7,7 +7,54 @@ import { computed, reactive } from 'vue';
 const source = readFileSync(new URL('../pages/order/aftersale/return-delivery.vue', import.meta.url), 'utf8');
 const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*?;$/gm, '');
 const setup = new Function('computed', 'reactive', 'uni', 'AfterSaleApi', 'sheep', 'onLoad', 'onUnload', 'AddressApi', 'dayjs', 'DeliveryApi', 'AreaApi',
-  script + '\nreturn { state, subRefund, closeAppointment, openAppointment, confirmAppointment, slots: typeof slots === "undefined" ? [] : slots, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected, openReturnRecipient: typeof openReturnRecipient === "function" ? openReturnRecipient : undefined, saveReturnRecipient: typeof saveReturnRecipient === "function" ? saveReturnRecipient : undefined };');
+  script + '\nreturn { state, showTraces, subRefund, closeAppointment, openAppointment, confirmAppointment, slots: typeof slots === "undefined" ? [] : slots, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected, openReturnRecipient: typeof openReturnRecipient === "function" ? openReturnRecipient : undefined, saveReturnRecipient: typeof saveReturnRecipient === "function" ? saveReturnRecipient : undefined };');
+
+function tracePage(query) {
+  const messages = [];
+  const page = setup(computed, reactive, { showModal: ({ content }) => messages.push(content) }, {
+    getReturnShipmentTraces: query,
+    getReturnShipment: async () => ({ code: 0, data: { waybillNo: 'SF001', status: 'PICKED_UP' } }),
+  }, { $helper: { toast: text => messages.push(text) } }, () => {}, () => {}, {}, dayjs);
+  page.state.shipment = { waybillNo: 'SF001', status: 'PICKUP_PENDING' };
+  return { page, messages };
+}
+
+test('one query for repeated taps refreshes the pickup status and formats trace times', async () => {
+  let calls = 0;
+  const { page, messages } = tracePage(async () => {
+    calls++;
+    const time = String(new Date(2026, 11, 14, 20, 39).getTime());
+    return { code: 0, data: [{ time, content: '已揽收', location: '杭州' }] };
+  });
+  await Promise.all([page.showTraces(), page.showTraces()]);
+  assert.equal(calls, 1);
+  assert.equal(page.state.shipment.status, 'PICKED_UP');
+  assert.deepEqual(messages, ['2026-12-14 20:39 已揽收 杭州']);
+});
+
+test('only a valid empty response displays the official tracking hint', async () => {
+  const responses = [{ code: 0, data: [] }, { code: 501 }, null];
+  const { page, messages } = tracePage(async () => responses.shift());
+  for (let i = 0; i < 3; i++) await page.showTraces();
+  assert.match(messages[0], /暂未同步.*顺丰官方/);
+  assert.match(messages[1], /查询失败/);
+  assert.match(messages[2], /查询失败/);
+  assert.equal(page.state.shipment.status, 'PICKUP_PENDING');
+});
+
+test('no request without a waybill and no stale result after switching waybills', async () => {
+  let calls = 0;
+  const { page, messages } = tracePage(async () => {
+    calls++;
+    return { code: 0, data: [] };
+  });
+  const pending = page.showTraces();
+  page.state.shipment = null;
+  await pending;
+  await page.showTraces();
+  assert.equal(calls, 1);
+  assert.deepEqual(messages, []);
+});
 
 test('loads the approved reason, quantity and refund amount from the after-sale claim', async () => {
   let onPageLoad;

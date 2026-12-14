@@ -28,7 +28,7 @@
           >运单号：{{ state.shipment.waybillNo }}</view
         >
         <view v-if="state.shipment.appointmentTime" class="shipment-row"
-          >预约时间：{{ dayjs(state.shipment.appointmentTime).format('YYYY-MM-DD HH:mm') }}</view
+          >预约时间：{{ formatShipmentTime(state.shipment.appointmentTime) }}</view
         >
         <view class="shipment-row"
           >费用承担：{{ feePayerText(state.shipment.feePayer)
@@ -36,7 +36,9 @@
             >（￥{{ fen2yuan(state.shipment.actualFee) }}）</text
           ></view
         >
-        <view class="trace-link" @tap="showTraces">查看物流轨迹</view>
+        <view v-if="state.shipment.waybillNo" class="trace-link" @tap="showTraces">
+          {{ state.queryingTraces ? '查询中…' : '查看物流轨迹' }}
+        </view>
         <button v-if="canCancelShipment" class="cancel-btn ss-reset-button" @tap="cancelShipment"
           >取消取件</button
         >
@@ -248,6 +250,7 @@
     shipment: null,
     shipmentLoaded: false,
     shipmentReadFailed: false,
+    queryingTraces: false,
     waitingForReturn: false,
     weight: '1',
     contactName: '',
@@ -691,26 +694,41 @@
     }
   }
 
+  function formatShipmentTime(value) {
+    if (!value) return '';
+    const time = dayjs(/^\d{13}$/.test(String(value)) ? Number(value) : value);
+    return time.isValid() ? time.format('YYYY-MM-DD HH:mm') : '';
+  }
+
   async function showTraces() {
-    const { code, data } = await AfterSaleApi.getReturnShipmentTraces(state.id);
-    if (code !== 0) return;
-    const traces = data || [];
-    if (!traces.length) {
-      sheep.$helper.toast('暂无物流轨迹');
-      return;
+    const waybill = state.shipment?.waybillNo;
+    if (!waybill || state.queryingTraces) return;
+    state.queryingTraces = true;
+    try {
+      const response = await AfterSaleApi.getReturnShipmentTraces(state.id);
+      if (state.shipment?.waybillNo !== waybill) return;
+      if (response?.code !== 0 || !Array.isArray(response.data)) {
+        sheep.$helper.toast('物流轨迹查询失败，请稍后重试');
+        return;
+      }
+      const traces = response.data;
+      if (traces.length) await refreshShipment();
+      if (state.shipment?.waybillNo !== waybill) return;
+      const content = traces.map((item) => [
+        formatShipmentTime(item.occurredTime || item.operateTime || item.time),
+        item.description || item.content,
+        item.location,
+      ].filter(Boolean).join(' ')).join('\n');
+      uni.showModal({
+        title: '物流轨迹',
+        content: content || '暂未同步到物流轨迹，请稍后再试，或凭运单号在顺丰官方渠道查询。',
+        showCancel: false,
+      });
+    } catch {
+      sheep.$helper.toast('物流轨迹查询失败，请稍后重试');
+    } finally {
+      state.queryingTraces = false;
     }
-    uni.showModal({
-      title: '物流轨迹',
-      content: traces
-        .map(
-          (item) =>
-            `${item.occurredTime || item.operateTime || item.time || ''} ${
-              item.description || item.content || ''
-            }`,
-        )
-        .join('\n'),
-      showCancel: false,
-    });
   }
 
   // 获得快递物流列表
