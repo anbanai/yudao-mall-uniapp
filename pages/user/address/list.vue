@@ -1,9 +1,8 @@
 <!-- 收件地址列表 -->
 <template>
-  <s-layout :bgStyle="{ color: '#FFF' }" title="收货地址">
+  <s-layout title="收货地址">
     <view v-if="state.list.length">
       <s-address-item
-        hasBorderBottom
         v-for="item in state.list"
         :key="item.id"
         :item="item"
@@ -11,19 +10,19 @@
       />
     </view>
 
-    <su-fixed bottom placeholder>
-      <view class="footer-box ss-flex ss-row-between ss-p-20">
+    <su-fixed bottom placeholder bg="bg-white">
+      <view class="footer-box ss-flex">
         <!-- 微信小程序和微信H5 -->
         <button
           v-if="['WechatMiniProgram', 'WechatOfficialAccount'].includes(sheep.$platform.name)"
           @tap="importWechatAddress"
-          class="border ss-reset-button sync-wxaddress ss-m-20 ss-flex ss-row-center ss-col-center"
+          class="ss-reset-button sync-wxaddress ss-flex ss-row-center ss-col-center"
         >
           <text class="cicon-weixin ss-p-r-10" style="color: #09bb07; font-size: 40rpx"></text>
           导入微信地址
         </button>
         <button
-          class="add-btn ss-reset-button ui-Shadow-Main"
+          class="add-btn ss-reset-button"
           @tap="sheep.$router.go('/pages/user/address/edit')"
         >
           新增收货地址
@@ -121,27 +120,26 @@
 
 <style lang="scss" scoped>
   .footer-box {
-    .add-btn {
+    padding: 10px 16px;
+    gap: 12px;
+    border-top: 1px solid var(--ui-BG-2);
+    background: var(--ui-BG);
+
+    .add-btn, .sync-wxaddress {
       flex: 1;
-      background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-      border-radius: 80rpx;
-      font-size: 30rpx;
+      height: 44px;
+      border-radius: 24px;
+      font-size: 15px;
       font-weight: 500;
-      line-height: 80rpx;
-      color: $white;
-      position: relative;
-      z-index: 1;
+    }
+
+    .add-btn {
+      background: var(--ui-BG-Main);
+      color: var(--ui-BG-Main-TC);
     }
 
     .sync-wxaddress {
-      flex: 1;
-      line-height: 80rpx;
-      background: $white;
-      border-radius: 80rpx;
-      font-size: 30rpx;
-      font-weight: 500;
-      color: $dark-6;
-      margin-right: 18rpx;
+      border: 1px solid var(--ui-BG-3);
     }
   }
 </style>

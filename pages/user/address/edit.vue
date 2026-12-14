@@ -11,13 +11,13 @@
       border
       :labelStyle="{ fontWeight: 'bold' }"
     >
-      <view class="bg-white form-box ss-p-x-30">
+      <view class="bg-white form-box">
         <uni-forms-item name="name" label="收货人" class="form-item">
           <uni-easyinput
             v-model="state.model.name"
             placeholder="请填写收货人姓名"
             :inputBorder="false"
-            placeholderStyle="color:#BBBBBB;font-size:30rpx;font-weight:400;line-height:normal"
+            placeholderStyle="color:#999;font-size:14px;font-weight:400;line-height:normal"
           />
         </uni-forms-item>
 
@@ -27,7 +27,7 @@
             type="text"
             placeholder="请输入手机号或固定电话"
             :inputBorder="false"
-            placeholderStyle="color:#BBBBBB;font-size:30rpx;font-weight:400;line-height:normal"
+            placeholderStyle="color:#999;font-size:14px;font-weight:400;line-height:normal"
           >
           </uni-easyinput>
         </uni-forms-item>
@@ -37,7 +37,7 @@
             disabled
             :inputBorder="false"
             :styles="{ disableColor: '#fff', color: '#333' }"
-            placeholderStyle="color:#BBBBBB;font-size:30rpx;font-weight:400;line-height:normal"
+            placeholderStyle="color:#999;font-size:14px;font-weight:400;line-height:normal"
             placeholder="请选择省市区"
           >
             <template v-slot:right>
@@ -56,25 +56,23 @@
             :inputBorder="false"
             type="textarea"
             v-model="state.model.detailAddress"
-            placeholderStyle="color:#BBBBBB;font-size:30rpx;font-weight:400;line-height:normal"
+            placeholderStyle="color:#999;font-size:14px;font-weight:400;line-height:normal"
             placeholder="请输入详细地址"
             clearable
           />
         </uni-forms-item>
       </view>
-      <view class="ss-m-y-20 bg-white ss-p-x-30 ss-flex ss-row-between ss-col-center default-box">
+      <view class="bg-white ss-flex ss-row-between ss-col-center default-box">
         <view class="default-box-title"> 设为默认地址 </view>
         <su-switch style="transform: scale(0.8)" v-model="state.model.defaultStatus" />
       </view>
     </uni-forms>
-    <su-fixed bottom :opacity="false" bg="" placeholder :noFixed="false" :index="10">
-      <view class="footer-box ss-flex-col ss-row-between ss-p-20">
-        <view class="ss-m-b-20">
-          <button class="ss-reset-button save-btn ui-Shadow-Main" @tap="onSave">保存</button>
-        </view>
+    <su-fixed bottom :opacity="false" bg="bg-white" placeholder :noFixed="false" :index="10">
+      <view class="footer-box">
         <button v-if="state.model.id" class="ss-reset-button cancel-btn" @tap="onDelete">
           删除
         </button>
+        <button class="ss-reset-button save-btn" @tap="onSave">保存</button>
       </view>
     </su-fixed>
 
@@ -279,27 +277,28 @@
 <style lang="scss" scoped>
   :deep() {
     .uni-forms-item__label .label-text {
-      font-size: 28rpx !important;
+      font-size: 14px !important;
       color: #333333 !important;
       line-height: normal !important;
     }
 
     .uni-easyinput__content-input {
-      font-size: 28rpx !important;
+      font-size: 14px !important;
       color: #333333 !important;
       line-height: normal !important;
       padding-left: 0 !important;
     }
 
     .uni-easyinput__content-textarea {
-      font-size: 28rpx !important;
+      font-size: 14px !important;
       color: #333333 !important;
-      line-height: normal !important;
       margin-top: 8rpx !important;
+      height: 110px;
+      line-height: 22px !important;
     }
 
     .uni-icons {
-      font-size: 40rpx !important;
+      font-size: 18px !important;
     }
 
     .is-textarea-icon {
@@ -311,32 +310,40 @@
     }
   }
 
-  .default-box {
-    width: 100%;
-    box-sizing: border-box;
-    height: 100rpx;
+  .form-box, .default-box {
+    margin-top: 10px;
+    padding: 0 18px;
+  }
 
-    .default-box-title {
-      font-size: 28rpx;
-      color: #333333;
-      line-height: normal;
-    }
+  .default-box {
+    min-height: 56px;
+    font-size: 14px;
   }
 
   .footer-box {
+    display: flex;
+    gap: 12px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--ui-BG-2);
+    background: var(--ui-BG);
+
+    .save-btn, .cancel-btn {
+      height: 44px;
+      border-radius: 24px;
+      font-size: 15px;
+    }
+
     .save-btn {
-      width: 710rpx;
-      height: 80rpx;
-      border-radius: 40rpx;
-      background: linear-gradient(90deg, var(--ui-BG-Main), var(--ui-BG-Main-gradient));
-      color: $white;
+      flex: 1;
+      font-weight: 600;
+      background: var(--ui-BG-Main);
+      color: var(--ui-BG-Main-TC);
     }
 
     .cancel-btn {
-      width: 710rpx;
-      height: 80rpx;
-      border-radius: 40rpx;
-      background: var(--ui-BG);
+      width: 30%;
+      border: 1px solid var(--ui-BG-3);
+      color: var(--ui-TC-1);
     }
   }
 </style>

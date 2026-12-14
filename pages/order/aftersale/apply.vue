@@ -16,11 +16,12 @@
       <!-- 售后类型 -->
       <view class="refund-item">
         <view class="item-title ss-m-b-20">售后类型</view>
-        <view class="ss-flex-col">
+        <view class="refund-options">
           <view
             v-for="(item, index) in state.wayList"
             :key="index"
-            class="ss-flex ss-col-center ss-p-y-10"
+            class="refund-option ss-flex ss-col-center"
+            :class="{ selected: formData.way === item.value }"
             :data-way="item.value"
             @tap="onRefundTypeTap"
           >
@@ -37,7 +38,7 @@
       <view class="refund-item ss-flex ss-col-center ss-row-between">
         <text class="item-title">退款金额</text>
         <view class="ss-flex refund-cause ss-col-center">
-          <text class="ss-m-r-20">￥{{ fen2yuan(state.item.payPrice) }}</text>
+          <text class="refund-amount">¥{{ fen2yuan(state.item.payPrice) }}</text>
         </view>
       </view>
       <!-- 申请原因 -->
@@ -45,8 +46,8 @@
         <text class="item-title">申请原因</text>
         <view class="ss-flex refund-cause ss-col-center">
           <text class="ss-m-r-20" v-if="formData.applyReason">{{ formData.applyReason }}</text>
-          <text class="ss-m-r-20" v-else>请选择申请原因~</text>
-          <text class="cicon-forward" style="height: 28rpx"></text>
+          <text class="ss-m-r-20 placeholder" v-else>请选择申请原因~</text>
+          <text class="cicon-forward"></text>
         </view>
       </view>
 
@@ -72,10 +73,13 @@
               scene="product"
               fileExtname="jpg,jpeg,png,bmp,webp"
               :maxSize="20"
-              :imageStyles="{ width: '168rpx', height: '168rpx' }"
+              :imageStyles="{ width: '100px', height: '100px', border: { radius: 6, color: '#d9dce0' } }"
               @busy="state.uploading = $event"
             >
-              <text>添加凭证照片</text>
+              <view class="upload-entry">
+                <view class="camera-icon" />
+                <text>添加凭证照片</text>
+              </view>
             </s-uploader>
           </view>
         </view>
@@ -83,11 +87,13 @@
     </uni-forms>
 
     <!-- 底部按钮 -->
-    <su-fixed bottom placeholder>
+    <su-fixed bottom placeholder bg="bg-white">
       <view class="foot-wrap">
         <view class="foot_box ss-flex ss-col-center ss-row-between ss-p-x-30">
-          <button class="ss-reset-button contcat-btn" @tap="onContactKefu"> 联系客服 </button>
-          <button class="ss-reset-button ui-BG-Main-Gradient sub-btn" :disabled="state.uploading || state.submitting" @tap="submit">提交</button>
+          <button class="ss-reset-button contcat-btn" @tap="onContactKefu">
+            <uni-icons type="headphones" size="18" color="var(--ui-TC)" /> 联系客服
+          </button>
+          <button class="ss-reset-button sub-btn" :disabled="state.uploading || state.submitting" @tap="submit">提交</button>
         </view>
       </view>
     </su-fixed>
@@ -276,17 +282,53 @@
 
 <style lang="scss" scoped>
   .item-title {
-    font-size: 30rpx;
-    font-weight: bold;
-    color: rgba(51, 51, 51, 1);
-    // margin-bottom: 20rpx;
+    flex-shrink: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ui-TC);
+  }
+
+  .refund-options {
+    display: flex;
+    gap: 12px;
+  }
+
+  .refund-option {
+    flex: 1;
+    padding: 10px 8px;
+    font-size: 14px;
+    border-radius: 6px;
+    border: 1px solid var(--ui-BG-3);
+
+    &.selected {
+      color: var(--ui-BG-Main);
+      border-color: var(--ui-BG-Main-opacity-4);
+      background: var(--ui-BG-Main-tag);
+    }
+  }
+
+  .refund-amount {
+    color: var(--ui-BG-Main);
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .refund-cause {
+    margin-left: 16px;
+    font-size: 14px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .placeholder, .cicon-forward {
+    color: var(--ui-TC-2);
   }
 
   // 售后项目
   .refund-item {
     background-color: #fff;
     border-bottom: 1rpx solid #f5f5f5;
-    padding: 30rpx;
+    padding: 16px;
 
     &:last-child {
       border: none;
@@ -294,15 +336,14 @@
 
     // 留言
     .describe-box {
-      width: 690rpx;
-      background: rgba(249, 250, 251, 1);
-      padding: 30rpx;
+      background: #f7f8f9;
+      padding: 14px;
       box-sizing: border-box;
-      border-radius: 20rpx;
+      border-radius: 8px;
 
       .describe-content {
-        height: 200rpx;
-        font-size: 24rpx;
+        min-height: 90px;
+        font-size: 14px;
         font-weight: 400;
         color: #333;
       }
@@ -318,35 +359,83 @@
 
   .goods-box {
     background: #fff;
-    padding: 20rpx;
-    margin-bottom: 20rpx;
+    padding: 6px;
+    margin: 10px 0;
+  }
+
+  .upload-entry {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--ui-BG);
+    color: var(--ui-TC-2);
+    width: 100%;
+    height: 100%;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .camera-icon {
+    position: relative;
+    width: 22px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+
+    &::before, &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 8px;
+      border: 2px solid currentColor;
+    }
+    &::before {
+      top: -5px;
+      height: 3px;
+      border-bottom: 0;
+      border-radius: 3px 3px 0 0;
+      background: var(--ui-BG);
+    }
+    &::after {
+      top: 2px;
+      height: 8px;
+      border-radius: 50%;
+    }
   }
 
   .foot-wrap {
-    height: 100rpx;
-    width: 100%;
+    padding: 10px 0;
+    background: var(--ui-BG);
+    border-top: 1px solid var(--ui-BG-2);
   }
 
   .foot_box {
-    height: 100rpx;
+    min-height: 44px;
+    gap: 12px;
     background-color: #fff;
 
+    .sub-btn, .contcat-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: 24px;
+      font-size: 15px;
+    }
     .sub-btn {
-      width: 336rpx;
-      line-height: 74rpx;
-      border-radius: 38rpx;
-      color: rgba(#fff, 0.9);
-      font-size: 28rpx;
+      background: var(--ui-BG-Main);
+      color: var(--ui-BG-Main-TC);
+      font-weight: 600;
+
+      &[disabled] {
+        opacity: 0.6;
+      }
     }
 
     .contcat-btn {
-      width: 336rpx;
-      line-height: 74rpx;
-      background: rgba(238, 238, 238, 1);
-      border-radius: 38rpx;
-      font-size: 28rpx;
-      font-weight: 400;
-      color: rgba(51, 51, 51, 1);
+      border: 1px solid var(--ui-BG-3);
+      gap: 6px;
     }
   }
 

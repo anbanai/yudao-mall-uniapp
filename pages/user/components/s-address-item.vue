@@ -5,29 +5,20 @@
     :class="[{ 'border-bottom': props.hasBorderBottom }]"
   >
     <view class="item-left" v-if="!isEmpty(props.item)">
-      <view class="area-text ss-flex ss-col-center">
-        <uni-tag
-          class="ss-m-r-10"
-          size="small"
-          custom-style="background-color: var(--ui-BG-Main); border-color: var(--ui-BG-Main); color: #fff;"
-          v-if="props.item.defaultStatus"
-          text="默认"
-        />
-        {{ props.item.areaName }}
+      <view class="person-text">
+        <text class="name">{{ props.item.name }}</text>
+        <text>{{ props.item.mobile }}</text>
+        <text v-if="props.item.defaultStatus" class="default-tag">默认</text>
       </view>
-      <view class="address-text">
-        {{ props.item.detailAddress }}
-      </view>
-      <view class="person-text"> {{ props.item.name }} {{ props.item.mobile }} </view>
+      <view class="area-text">{{ props.item.areaName }}</view>
+      <view class="address-text">{{ props.item.detailAddress }}</view>
     </view>
     <view v-else>
       <view class="address-text ss-m-b-10">请选择收货地址</view>
     </view>
     <slot>
-      <button class="ss-reset-button edit-btn" @tap.stop="onEdit">
-        <view class="edit-icon ss-flex ss-row-center ss-col-center">
-          <image :src="sheep.$url.static('/static/img/shop/user/address/edit.png')" />
-        </view>
+      <button class="ss-reset-button edit-btn" aria-label="编辑地址" @tap.stop="onEdit">
+        <uni-icons type="compose" size="21" color="var(--ui-TC-1)" />
       </button>
     </slot>
   </view>
@@ -66,45 +57,60 @@
 
 <style lang="scss" scoped>
   .address-item {
-    padding: 24rpx 30rpx;
+    margin: 10px 12px;
+    padding: 16px 8px 16px 16px;
+    background: var(--ui-BG);
+    border-radius: 8px;
+    gap: 8px;
+  }
 
-    .item-left {
-      width: 600rpx;
-    }
+  .item-left {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 22px;
+  }
 
-    .area-text {
-      font-size: 26rpx;
-      font-weight: 400;
-      color: $dark-9;
-    }
+  .person-text {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
 
-    .address-text {
-      font-size: 32rpx;
-      font-weight: 500;
-      color: #333333;
-      line-height: 48rpx;
-    }
+  .name {
+    font-size: 16px;
+    font-weight: 600;
+  }
 
-    .person-text {
-      font-size: 28rpx;
-      font-weight: 400;
-      color: $dark-9;
-    }
+  .default-tag {
+    color: var(--ui-BG-Main);
+    background: var(--ui-BG-Main-tag);
+    border-radius: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 20px;
+  }
+
+  .area-text {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--ui-TC-2);
   }
 
   .edit-btn {
-    width: 44rpx;
-    height: 44rpx;
-    background: $gray-f;
-    border-radius: 50%;
+    width: 44px;
+    height: 44px;
 
-    .edit-icon {
-      width: 24rpx;
-      height: 24rpx;
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      height: 22px;
+      border-left: 1px solid var(--ui-BG-3);
     }
-  }
-  image {
-    width: 100%;
-    height: 100%;
   }
 </style>

@@ -6,6 +6,9 @@
         :key="state.tabsKey"
         :list="tabMaps"
         :scrollable="false"
+        :itemStyle="{ padding: '0 3px', height: '44px' }"
+        :activeStyle="{ color: 'var(--ui-BG-Main)', fontWeight: 600, fontSize: '13px' }"
+        :inactiveStyle="{ color: 'var(--ui-TC-1)', fontSize: '13px' }"
         @change="onTabsChange"
         :current="state.currentTab"
       />
@@ -13,17 +16,17 @@
     <s-empty v-if="state.pagination.total === 0" icon="/static/order-empty.png" text="暂无订单" />
     <view v-if="state.pagination.total > 0">
       <view
-        class="bg-white order-list-card-box ss-r-10 ss-m-t-14 ss-m-20"
+        class="order-list-card-box"
         v-for="order in state.pagination.list"
         :key="order.id"
         @tap="onOrderDetail(order.id)"
       >
-        <view class="order-card-header ss-flex ss-col-center ss-row-between ss-p-x-20">
-          <view>
+        <view class="order-card-header ss-flex ss-col-center ss-row-between">
+          <view class="order-meta">
             <view v-if="order.merchantLabel" class="order-merchant">
               <text class="cicon-home-o" /> {{ order.merchantLabel }}
             </view>
-            <view class="order-no ss-flex ss-col-center" @tap.stop>
+            <view class="order-no" @tap.stop>
               <text>订单号：</text>
               <text @longpress.stop="sheep.$helper.copyOrderNo(order.no)">{{ order.no }}</text>
               <button class="ss-reset-button copy-label" @tap.stop="sheep.$helper.copyOrderNo(order.no)">复制</button>
@@ -33,43 +36,35 @@
             {{ formatOrderStatus(order) }}{{ combinationStatusLabel(order) && combinationStatusLabel(order) !== formatOrderStatus(order) ? " · " + combinationStatusLabel(order) : "" }}
           </view>
         </view>
-        <view class="list-product border-bottom" v-for="(item, index) in order.items" :key="item.id">
+        <view class="list-product" v-for="(item, index) in order.items" :key="item.id">
           <image class="list-picture" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
           <view class="list-info">
+            <view class="ss-line-2 list-title">{{ item.spuName }}</view>
+            <view class="list-sku">{{ item.properties?.length ? item.properties.map((property) => property.valueName).join(' ') : '' }}</view>
             <view class="list-line">
-              <text class="ss-line-2 list-title">{{ item.spuName }}</text>
-              <text>￥{{ fen2yuan(item.price) }}</text>
-            </view>
-            <view class="list-line list-sku">
-              <text>{{ item.properties?.length ? '【' + item.properties.map((property) => property.valueName).join(' ') + '】' : '' }}</text>
-              <text>x{{ item.count }}</text>
-            </view>
-            <view class="list-line list-service">
+              <text class="unit-price">¥{{ fen2yuan(item.price) }}</text>
+              <text class="product-count">×{{ item.count }}</text>
+              <text class="return-label">7天无理由退货</text>
               <text v-if="order.singleItem && order.preSaleDays > 0" class="presale">
                 预售 · 付款后{{ order.preSaleDays }}天内发货
               </text>
               <text v-if="item.afterSaleStatus === 10">售后中</text>
               <text v-else-if="item.afterSaleStatus === 20">已退款</text>
-            </view>
-            <view class="list-line">
-              <text class="return-label">7天无理由退货</text>
               <text v-if="index === 0 && secondsLeft[order.id] != null" class="payment-countdown">
                 {{ paymentCountdownText(secondsLeft[order.id], true) }}
               </text>
             </view>
           </view>
         </view>
-        <view v-if="!order.singleItem && order.preSaleDays > 0" class="ss-p-x-20">
+        <view v-if="!order.singleItem && order.preSaleDays > 0" class="order-presale">
           <text class="presale">预售 · 付款后{{ order.preSaleDays }}天内发货</text>
         </view>
         <view v-for="(parcel, index) in order.subOrders" :key="parcel.id">
           <view v-if="order.deliveryType === 1 && (order.parcelCount ?? order.subOrders.length) > 1" class="parcel-tracking-card">
             <view class="parcel-info">
-              <view class="parcel-info-heading">
-                <text class="parcel-number">包裹 {{ parcel.parcelIndex ?? index + 1 }}</text>
-                <text class="parcel-status">{{ parcelStatus(order, parcel) }}</text>
-              </view>
+              <text class="parcel-number">包裹 {{ parcel.parcelIndex ?? index + 1 }}</text>
               <text v-if="parcel.senderCity" class="parcel-origin">{{ parcel.senderCity }}发货</text>
+              <text class="parcel-status">{{ parcelStatus(order, parcel) }}</text>
             </view>
             <button v-if="parcel.logisticsNo" class="ss-reset-button parcel-logistics-button"
               @tap.stop="openOrderLogistics(order.id, parcel.id)">
@@ -77,24 +72,24 @@
             </button>
           </view>
         </view>
-        <view v-if="order.userRemark" class="order-remark ss-p-x-20 ss-m-t-10">
+        <view v-if="order.userRemark" class="order-remark ss-m-t-10">
           <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
         </view>
-        <view class="pay-box ss-m-t-14 ss-flex ss-col-center ss-row-between ss-p-x-20">
+        <view class="pay-box ss-flex ss-col-center ss-row-between">
           <text class="order-quantity">整单共 {{ order.productCount }} 件商品</text>
           <text v-if="order.status === 0" class="amount-due">
-            应付金额：￥{{ fen2yuan(order.payPrice) }}
+            应付金额 <text class="total-price">¥{{ fen2yuan(order.payPrice) }}</text>
           </text>
           <text v-else-if="order.payStatus ?? (order.status !== 40)" class="amount-paid">
-            实付金额：￥{{ fen2yuan(order.payPrice) }}
+            实付金额 <text class="total-price">¥{{ fen2yuan(order.payPrice) }}</text>
           </text>
         </view>
         <view
-          class="order-card-footer ss-flex ss-col-center ss-p-x-20"
+          class="order-card-footer ss-flex ss-col-center"
           :class="order.buttons.length > 3 ? 'ss-row-between' : 'ss-row-right'"
         >
           <view class="order-actions">
-            <button v-if="order.canApply" class="tool-btn apply-btn ss-reset-button"
+            <button v-if="order.canApply" class="tool-btn ss-reset-button"
               @tap.stop="applyAfterSale(order)">申请售后</button>
             <button v-if="order.canReorder" class="tool-btn ss-reset-button"
               @tap.stop="buyAgain(order)">再来一单</button>
@@ -107,14 +102,14 @@
             </button>
             <button
               v-if="order.status !== 0 || !order.buttons.length"
-              class="tool-btn ss-reset-button"
+              class="tool-btn detail-btn ss-reset-button"
               @tap.stop="onOrderDetail(order.id)"
             >
               查看详情
             </button>
             <button
               v-if="order.buttons.includes('confirm')"
-              class="tool-btn ss-reset-button"
+              class="tool-btn primary-btn ss-reset-button"
               @tap.stop="onConfirm(order)"
             >
               确认收货
@@ -149,7 +144,7 @@
             </button>
             <button
               v-if="order.buttons.includes('pay') && secondsLeft[order.id] !== 0"
-              class="tool-btn ss-reset-button ui-BG-Main-Gradient"
+              class="tool-btn ss-reset-button primary-btn"
               @tap.stop="onPay(order)"
             >
               继续支付
@@ -484,61 +479,179 @@
     font-weight: 500;
   }
 
-  .order-merchant, .list-title {
-    font-weight: 600;
+  .order-list-card-box {
+    padding: 14px;
+    margin: 10px 12px;
+    border-radius: 8px;
+    background: var(--ui-BG);
+    font-size: 13px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
-  .order-merchant {
-    font-size: 24rpx;
-    margin-bottom: 6rpx;
+
+  .order-card-header {
+    align-items: flex-start;
+    gap: 8px;
   }
-  .list-product {
-    display: flex;
-    padding: 8rpx 20rpx 18rpx;
-    gap: 24rpx;
-  }
-  .list-picture {
-    width: 162rpx;
-    height: 162rpx;
-    border-radius: 10rpx;
-  }
-  .list-info {
+
+  .order-meta, .list-info {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    font-size: 26rpx;
   }
-  .list-line {
+
+  .order-merchant {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .order-no, .list-line, .order-actions, .parcel-info, .parcel-tracking-card {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 6rpx;
+    gap: 6px;
   }
-  .list-title {
-    flex: 1;
-    min-width: 0;
+
+  .order-no {
+    gap: 0;
+    color: var(--ui-TC-2);
+    font-size: 12px;
   }
-  .list-sku, .list-service {
-    color: #999;
-    font-size: 23rpx;
+
+  .copy-label {
+    margin-left: 6px;
+    padding: 0 6px;
+    background: var(--ui-BG-1);
+    color: var(--ui-TC-1);
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 22px;
   }
-  .return-label {
-    color: #ff9300;
-    font-size: 22rpx;
+
+  .order-state {
+    max-width: 38%;
+    text-align: right;
+    font-size: 14px;
+    font-weight: 600;
   }
-  .presale {
-    color: #dc0015;
-    font-size: 17rpx;
-    background: #fff1f1;
-    padding: 3rpx 8rpx;
-  }
-  .order-actions {
+
+  .list-product {
     display: flex;
-    width: 100%;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .list-picture {
+    width: 82px;
+    height: 82px;
+    border-radius: 8px;
+    background: var(--ui-BG-1);
+  }
+
+  .list-info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .list-title {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .list-sku, .product-count {
+    color: var(--ui-TC-2);
+    font-size: 12px;
+  }
+
+  .list-sku {
+    margin: 3px 0 5px;
+    line-height: 17px;
+  }
+
+  .list-line {
+    margin-top: auto;
+    color: var(--ui-BG-Main);
+    font-size: 12px;
+  }
+
+  .unit-price {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ui-TC);
+  }
+
+  .return-label, .presale {
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 18px;
+  }
+
+  .return-label {
+    margin-left: auto;
+    background: #f0f7f3;
+    color: #357456;
+  }
+
+  .presale {
+    background: #fff5e8;
+    color: #995413;
+  }
+
+  .order-presale {
+    margin-top: 10px;
+  }
+
+  .parcel-tracking-card {
+    justify-content: space-between;
+    padding: 8px 10px;
+    margin-top: 6px;
+    border-radius: 6px;
+    background: #f7f8f9;
+    font-size: 12px;
+  }
+
+  .parcel-info {
+    gap: 10px;
+  }
+
+  .parcel-number {
+    font-weight: 600;
+  }
+
+  .parcel-origin, .order-quantity {
+    color: var(--ui-TC-2);
+  }
+
+  .parcel-status {
+    color: var(--ui-TC-1);
+  }
+
+  .parcel-logistics-button {
+    color: var(--ui-BG-Main);
+    line-height: 26px;
+    font-size: 12px;
+  }
+
+  .pay-box {
     flex-wrap: wrap;
-    gap: 10rpx;
+    gap: 6px;
+    margin-top: 14px;
+    border-top: 1px solid var(--ui-BG-2);
+    padding-top: 12px;
+  }
+
+  .total-price {
+    color: var(--ui-BG-Main);
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .order-actions {
+    width: 100%;
+    gap: 8px;
+    padding-top: 12px;
     justify-content: flex-end;
   }
 
@@ -548,39 +661,23 @@
     margin: 0 4rpx;
   }
 
-  .tool-btn {
-    width: 158rpx;
-    height: 60rpx;
-    background: #f6f6f6;
-    font-size: 26rpx;
-    border-radius: 30rpx;
-    margin-right: 0;
-
-    &:last-of-type {
-      margin-right: 0;
-    }
+  .tool-btn, .delete-btn {
+    padding: 0 14px;
+    height: 34px;
+    border: 1px solid var(--ui-BG-3);
+    border-radius: 18px;
+    font-size: 13px;
   }
 
-  .delete-btn {
-    width: 160rpx;
-    height: 56rpx;
-    color: #ff3000;
-    background: #fee;
-    border-radius: 28rpx;
-    font-size: 26rpx;
-    margin-right: 10rpx;
-    line-height: normal;
-
-    &:last-of-type {
-      margin-right: 0;
-    }
+  .detail-btn {
+    color: var(--ui-BG-Main);
+    border-color: var(--ui-BG-Main-opacity-4);
   }
 
-  .apply-btn {
-    box-sizing: border-box;
-    border: 1rpx solid #ff3000;
-    background: white;
-    color: #ff3000;
+  .primary-btn {
+    color: var(--ui-BG-Main-TC);
+    background: var(--ui-BG-Main);
+    border-color: var(--ui-BG-Main);
   }
 
   .swiper-box {
@@ -593,111 +690,7 @@
   }
 
   .order-list-card-box {
-    .payment-countdown {
-      color: #e60000;
-      font-size: 22rpx;
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-    }
-
-    .parcel-tracking-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin: 10rpx 20rpx 0;
-      padding: 16rpx 18rpx;
-      border-radius: 12rpx;
-      background: #fff8f1;
-
-      .parcel-info-heading {
-        display: flex;
-        align-items: center;
-      }
-
-      .parcel-number {
-        color: #333;
-        font-size: 24rpx;
-        font-weight: 600;
-      }
-
-      .parcel-status {
-        margin-left: 12rpx;
-        padding: 2rpx 10rpx;
-        border-radius: 16rpx;
-        background: #fff0df;
-        color: #e87922;
-        font-size: 20rpx;
-      }
-
-      .parcel-origin {
-        display: block;
-        margin-top: 6rpx;
-        color: #999;
-        font-size: 22rpx;
-      }
-
-      .parcel-logistics-button {
-        display: flex;
-        align-items: center;
-        height: 56rpx;
-        margin: 0;
-        padding: 0 14rpx;
-        border: 1rpx solid #f0bd91;
-        border-radius: 30rpx;
-        background: #fff;
-        color: #d96d1e;
-        font-size: 22rpx;
-
-        .cicon-forward {
-          margin-left: 4rpx;
-          font-size: 18rpx;
-        }
-      }
-    }
-
-    .order-card-header {
-      padding-top: 20rpx;
-      padding-bottom: 12rpx;
-      align-items: flex-start;
-
-      .order-no {
-        font-size: 24rpx;
-        font-weight: 500;
-      }
-
-      .copy-label {
-        margin-left: 12rpx;
-        color: #666;
-        font-size: 22rpx;
-      }
-
-      .order-state {
-        flex-shrink: 0;
-      }
-    }
-
-    .pay-box {
-      .order-quantity {
-        font-size: 24rpx;
-        color: #666;
-      }
-
-      .amount-due {
-        font-size: 24rpx;
-        color: #333;
-      }
-
-      .amount-paid {
-        font-size: 28rpx;
-        font-weight: 700;
-        color: #c42437;
-      }
-    }
-
     .order-card-footer {
-      padding-top: 22rpx;
-      padding-bottom: 20rpx;
-
       .more-item-box {
         padding: 20rpx;
 
@@ -729,15 +722,15 @@
   }
 
   .warning-color {
-    color: #faad14;
+    color: var(--ui-BG-Main);
   }
 
   .danger-color {
-    color: #ff3000;
+    color: var(--ui-TC-2);
   }
 
   .success-color {
-    color: #52c41a;
+    color: #267455;
   }
 
   .info-color {

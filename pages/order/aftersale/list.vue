@@ -6,6 +6,9 @@
       <su-tabs
         :list="tabMaps"
         :scrollable="false"
+        :itemStyle="{ padding: '0 3px', height: '44px' }"
+        :activeStyle="{ color: 'var(--ui-BG-Main)', fontWeight: 600, fontSize: '13px' }"
+        :inactiveStyle="{ color: 'var(--ui-TC-1)', fontSize: '13px' }"
         @change="onTabsChange"
         :current="state.currentTab"
       />
@@ -14,39 +17,36 @@
     <!-- 列表 -->
     <view v-if="state.pagination.total > 0">
       <view
-        class="list-box ss-m-y-20"
+        class="list-box"
         v-for="order in state.pagination.list"
         :key="order.id"
         @tap="sheep.$router.go('/pages/order/aftersale/detail', { id: order.id })"
       >
         <view class="order-head ss-flex ss-col-center ss-row-between">
           <text class="no">服务单号：{{ order.no }}</text>
-          <text class="state">{{ formatAfterSaleStatus(order) }}</text>
+          <text class="state" :class="'status-' + order.status">{{ formatAfterSaleStatus(order) }}</text>
         </view>
         <s-goods-item
           :img="order.picUrl"
           :title="order.spuName"
           :skuText="order.properties.map((property) => property.valueName).join(' ')"
           :price="order.refundPrice"
+          priceColor="var(--ui-BG-Main)"
         />
-        <view class="apply-box ss-flex ss-col-center ss-row-between border-bottom ss-p-x-20">
+        <view class="apply-box ss-flex ss-col-center ss-row-between">
           <view class="ss-flex ss-col-center">
             <view class="title ss-m-r-20">{{ order.way === 10 ? '仅退款' : '退款退货' }}</view>
             <view class="value">{{ formatAfterSaleStatusDescription(order) }}</view>
           </view>
           <text class="_icon-forward"></text>
         </view>
-        <view class="tool-btn-box ss-flex ss-col-center ss-row-right ss-p-r-20">
-          <view>
-            <button
-              class="ss-reset-button tool-btn"
-              @tap.stop="onApply(order.id)"
-              v-if="order?.buttons.includes('cancel')"
-            >
-              取消申请
-            </button>
-          </view>
-        </view>
+        <button
+          class="ss-reset-button tool-btn"
+          @tap.stop="onApply(order.id)"
+          v-if="order?.buttons.includes('cancel')"
+        >
+          取消申请
+        </button>
       </view>
     </view>
     <uni-load-more
@@ -185,37 +185,63 @@
 
 <style lang="scss" scoped>
   .list-box {
-    background-color: #fff;
+    margin: 10px 12px;
+    padding: 14px 4px;
+    border-radius: 8px;
+    background: var(--ui-BG);
+    overflow-wrap: anywhere;
 
     .order-head {
-      padding: 0 25rpx;
-      height: 77rpx;
+      margin: 0 10px 4px;
+      gap: 8px;
+      color: var(--ui-TC-2);
+      font-size: 12px;
+      line-height: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .state {
+      flex-shrink: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ui-BG-Main);
+    }
+
+    .status-50 {
+      color: #267455;
+    }
+
+    .status-61, .status-62, .status-63 {
+      color: var(--ui-TC-2);
     }
 
     .apply-box {
-      height: 82rpx;
+      margin: 4px 10px 0;
+      padding: 10px;
+      border-radius: 6px;
+      background: #f7f8f9;
+      color: var(--ui-TC-2);
+      line-height: 20px;
+      font-size: 13px;
 
       .title {
-        font-size: 24rpx;
+        flex-shrink: 0;
+        font-weight: 500;
+        color: var(--ui-TC);
       }
 
       .value {
-        font-size: 22rpx;
-        color: $dark-6;
+        font-size: 12px;
       }
     }
 
-    .tool-btn-box {
-      height: 100rpx;
-
-      .tool-btn {
-        width: 160rpx;
-        height: 60rpx;
-        background: #f6f6f6;
-        border-radius: 30rpx;
-        font-size: 26rpx;
-        font-weight: 400;
-      }
+    .tool-btn {
+      width: 86px;
+      height: 34px;
+      margin: 12px 10px 0 auto;
+      border: 1px solid var(--ui-BG-3);
+      border-radius: 18px;
+      font-size: 13px;
     }
   }
 </style>

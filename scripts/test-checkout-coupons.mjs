@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parse } from '@vue/compiler-sfc';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { groupOrderItems } from '../sheep/helper/orderMerchant.mjs';
+import { groupOrderItems, groupShippingOrigins } from '../sheep/helper/orderMerchant.mjs';
 import * as points from '../sheep/helper/orderPoints.mjs';
 
 const file = new URL('../pages/order/confirm.vue', import.meta.url);
@@ -25,6 +25,7 @@ let loadPage;
 const context = {
   ...points,
   groupOrderItems,
+  groupShippingOrigins,
   computed,
   nextTick,
   reactive,
@@ -39,8 +40,23 @@ const context = {
 const page = new Function(
   ...Object.keys(context),
   `${script}
-  return { state, addressState, getOrderInfo, onSelectCoupon, onConfirm, submitOrder, pointView, usedCouponCount };`,
+  return { state, addressState, getOrderInfo, onSelectCoupon, onConfirm, submitOrder, pointView, usedCouponCount, merchantGroups };`,
 )(...Object.values(context));
+
+// 同一商家同一发货地合包，跨商家续号，重新计价后从 1 开始。
+page.state.orderInfo.items = [
+  { merchantId: 1, shippingOriginId: 10, senderCity: '乐山' },
+  { merchantId: 2, shippingOriginId: 20, senderCity: '成都' },
+  { merchantId: 1, shippingOriginId: 10, senderCity: '乐山' },
+  { merchantId: 1, shippingOriginId: 11, senderCity: '眉山' },
+  { merchantId: 3, shippingOriginId: 30, senderCity: '杭州' },
+];
+const parcelNumbers = () => page.merchantGroups.value.map(({ parcels }) =>
+  parcels.map((parcel) => parcel.parcelIndex),
+);
+assert.deepEqual(parcelNumbers(), [[1, 2], [3], [4]]);
+page.state.orderInfo.items = page.state.orderInfo.items.filter((item) => item.shippingOriginId !== 11);
+assert.deepEqual(parcelNumbers(), [[1], [2], [3]]);
 
 const quote = {
   type: 0,
@@ -176,6 +192,14 @@ resolve({ code: 500 });
 await initialization;
 assert.equal(page.addressState.value.deliveryType, 1, 'keep the successful express delivery quote');
 assert.equal(settlements.length, requestsAfterAddressChange);
+
+// 快递计价失败时，即使后台开启了自提，也应保留收货地址供用户重试。
+response = { code: 500 };
+await loadPage({ data: JSON.stringify({ items: quote.items, addressInfo: { id: 88 } }) });
+assert.equal(page.addressState.value.deliveryType, 1);
+assert.equal(settlements.length, requestsAfterAddressChange + 1);
+assert.equal(settlements.at(-1).addressId, 88);
+assert.equal(page.state.quoteValid, false);
 
 const pickerFile = new URL('../pages/order/components/s-coupon-select.vue', import.meta.url);
 const pickerScript = parse(

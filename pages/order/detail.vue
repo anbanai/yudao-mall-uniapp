@@ -9,10 +9,7 @@
       <view class="order-banner">
         <view
           class="status-summary"
-          :style="{
-            '--nav-height': sheep.$platform.navbar + 'px',
-            '--order-bg': sheep.$url.css('/static/img/shop/order/order_bg.png'),
-          }"
+          :style="{ '--nav-height': sheep.$platform.navbar + 'px' }"
         >
           <view class="status-info">
             <view class="status-line">
@@ -64,16 +61,12 @@
           <view class="product-body" @tap="onGoodsDetail(item.spuId)">
             <image class="product-image" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
             <view class="product-main">
-              <view class="product-line">
-                <text class="product-title">{{ item.spuName }}</text>
-                <text class="unit-price">¥{{ fen2yuan(item.price) }}</text>
-              </view>
-              <view class="product-line product-spec">
-                <text>{{ itemProperties(item) }}</text>
-                <text class="product-count">×{{ item.count }}</text>
-              </view>
+              <view class="product-title">{{ item.spuName }}</view>
+              <view class="product-spec">{{ itemProperties(item) }}</view>
               <view class="product-terms">
-                <text>7天无理由退货</text>
+                <text class="unit-price">¥{{ fen2yuan(item.price) }}</text>
+                <text class="product-count">×{{ item.count }}</text>
+                <text class="return-label">7天无理由退货</text>
                 <text v-if="singlePresale">{{ singlePresale }}</text>
               </view>
             </view>
@@ -100,13 +93,13 @@
                 class="ss-reset-button action-button"
                 @tap="openOrderLogistics(state.orderInfo.id, group.subOrder?.id ?? null)"
               >查看物流</button>
-              <button class="ss-reset-button action-button ui-BG-Main-Gradient" @tap="onAddToCart(item)">
+              <button class="ss-reset-button action-button buy-button" @tap="onAddToCart(item)">
                 加入购物车
               </button>
             </template>
             <button
               v-else-if="state.orderInfo.type === 0 && [0, 10, 20].includes(state.orderInfo.status)"
-              class="ss-reset-button action-button ui-BG-Main-Gradient"
+              class="ss-reset-button action-button buy-button"
               @tap="onBuyAgain(item)"
             >再来一单</button>
           </view>
@@ -673,6 +666,25 @@
 <style lang="scss" scoped>
   @import './order-summary.scss';
 
+  .status-summary {
+    padding: calc(var(--nav-height) + 12px) 22px 30px 18px;
+    background: linear-gradient(112deg, var(--ui-BG-Main) 12%, var(--ui-BG-Main-2));
+  }
+  .status-icon {
+    opacity: 0.65;
+    font-size: 44px;
+  }
+  .status-description {
+    font-size: 13px;
+  }
+  .number-row {
+    border-radius: 8px 8px 0 0;
+  }
+  .order-section {
+    padding: 14px 16px;
+    margin-top: 10px;
+  }
+
   .detail-loading {
     padding: 50px 18px;
     color: var(--ui-TC-2);
@@ -681,7 +693,6 @@
   .merchant-heading,
   .merchant-logistics-row,
   .product-body,
-  .product-line,
   .info-row,
   .footer-box {
     display: flex;
@@ -703,7 +714,7 @@
     font-size: 13px;
   }
   .merchant-logistics-row {
-    margin-top: 8px;
+    margin-top: 5px;
     color: var(--ui-TC-2);
     font-size: 13px;
     flex-wrap: wrap;
@@ -721,41 +732,58 @@
     margin-top: 14px;
     border-top: 1px solid var(--ui-BG-2);
   }
-  .product-body, .product-line {
+  .product-body {
     align-items: flex-start;
+    gap: 12px;
   }
   .product-image {
     flex: none;
-    width: 76px;
-    height: 76px;
+    width: 82px;
+    height: 82px;
     border-radius: 8px;
     background: var(--ui-BG-1);
   }
   .product-main {
     flex: 1;
     min-width: 0;
+    min-height: 82px;
+    display: flex;
+    flex-direction: column;
   }
-  .product-line {
-    justify-content: space-between;
+  .product-title {
     font-weight: 500;
-    font-size: 15px;
+    line-height: 20px;
   }
-  .unit-price, .product-count {
-    flex-shrink: 0;
+  .unit-price {
+    color: var(--ui-TC);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .product-count, .product-spec {
+    color: var(--ui-TC-2);
+    font-size: 12px;
   }
   .product-spec {
-    margin-top: 3px;
-    color: var(--ui-TC-2);
-    font-size: 13px;
-    font-weight: 400;
+    margin: 3px 0 5px;
+    line-height: 17px;
   }
   .product-terms {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 4px 8px;
-    color: #ff9300;
+    gap: 6px;
+    color: #995413;
     font-size: 12px;
-    margin-top: 8px;
+    margin-top: auto;
+  }
+  .return-label {
+    margin-left: auto;
+    background: #f0f7f3;
+    color: #357456;
+    font-size: 11px;
+    line-height: 18px;
+    padding: 0 5px;
+    border-radius: 4px;
   }
   .product-actions {
     display: flex;
@@ -771,11 +799,17 @@
     padding: 0 16px;
   }
   .action-button {
-    margin-top: 14px;
-    padding: 0 13px;
+    margin-top: 12px;
+    padding: 0 14px;
+    border: 1px solid var(--ui-BG-3);
+    background: var(--ui-BG);
     min-width: 76px;
     font-size: 13px;
     line-height: 32px;
+  }
+  .buy-button {
+    border-color: var(--ui-BG-Main-opacity-4);
+    color: var(--ui-BG-Main);
   }
   .info-row {
     justify-content: space-between;

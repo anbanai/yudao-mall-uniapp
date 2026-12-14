@@ -4,18 +4,18 @@
     <AddressSelection v-model="addressState" />
 
     <!-- 商品信息 -->
-    <view class="order-card-box ss-m-b-14">
+    <view class="order-card-box">
       <view
         v-for="merchant in merchantGroups"
         :key="merchant.key"
-        class="merchant-group ss-p-x-20 ss-p-t-16"
+        class="merchant-group"
       >
         <view class="merchant-name">
           <text class="cicon-home-o" /> {{ merchant.name }}
         </view>
-        <view v-for="(parcel, index) in merchant.parcels" :key="parcel.key">
-          <view v-if="addressState.deliveryType === 1 && parcel.senderCity" class="ss-font-24 ss-m-b-10">
-            包裹 {{ index + 1 }} · {{ parcel.senderCity }}发货
+        <view v-for="parcel in merchant.parcels" :key="parcel.key">
+          <view v-if="addressState.deliveryType === 1 && parcel.senderCity" class="parcel-note">
+            包裹 {{ parcel.parcelIndex }} · {{ parcel.senderCity }}发货
             <text v-if="state.quoteValid && addressState.addressInfo?.id"> · 运费 ¥{{ fen2yuan(parcel.deliveryPrice) }}</text>
           </view>
           <s-goods-item
@@ -26,7 +26,7 @@
             :skuText="item.properties.map((property) => property.valueName).join(' ')"
             :price="item.price"
             :num="item.count"
-            marginBottom="10"
+            marginBottom="0"
           />
         </view>
       </view>
@@ -39,10 +39,10 @@
           :skuText="item.properties.map((property) => property.valueName).join(' ')"
           :price="item.price"
           :num="item.count"
-          marginBottom="10"
+          marginBottom="0"
         />
       </template>
-      <view class="order-item ss-flex ss-col-center ss-row-between ss-p-x-20 bg-white ss-r-10">
+      <view class="order-item remark-row ss-flex ss-col-center ss-row-between">
         <view class="item-title">{{ merchantGroups.length > 1 ? '订单留言' : '给商家留言' }}</view>
         <view class="ss-flex ss-col-center">
           <uni-easyinput
@@ -57,12 +57,12 @@
     </view>
 
     <!-- 价格信息 -->
-    <view class="bg-white total-card-box ss-p-20 ss-m-b-14 ss-r-10">
+    <view class="total-card-box">
       <view class="total-box-content border-bottom">
         <view class="order-item ss-flex ss-col-center ss-row-between">
           <view class="item-title">商品金额</view>
           <view class="ss-flex ss-col-center">
-            <text class="item-value ss-m-r-24">
+            <text class="item-value">
               {{ state.quoteValid && state.orderInfo.price.totalPrice != null ? '￥' + fen2yuan(state.orderInfo.price.totalPrice) : '待计价' }}
             </text>
           </view>
@@ -77,7 +77,7 @@
               :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
               class="score-img"
             />
-            <text class="item-value ss-m-r-24">
+            <text class="item-value">
               {{ state.orderInfo.usePoint }}
             </text>
           </view>
@@ -92,7 +92,7 @@
               :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
               class="score-img"
             />
-            <text class="item-value ss-m-r-24">
+            <text class="item-value">
               {{ Math.max((state.orderInfo.totalPoint || 0) - (state.orderInfo.usePoint || 0), 0) }}
             </text>
           </view>
@@ -123,11 +123,11 @@
         >
           <view class="item-title">运费</view>
           <view class="ss-flex ss-col-center">
-            <text class="item-value ss-m-r-24" v-if="!state.quoteValid || state.orderInfo.price.deliveryPrice == null">待计价</text>
-            <text class="item-value ss-m-r-24" v-else-if="state.orderInfo.price.deliveryPrice > 0">
+            <text class="item-value" v-if="!state.quoteValid || state.orderInfo.price.deliveryPrice == null">待计价</text>
+            <text class="item-value" v-else-if="state.orderInfo.price.deliveryPrice > 0">
               +￥{{ fen2yuan(state.orderInfo.price.deliveryPrice) }}
             </text>
-            <view class="item-value ss-m-r-24" v-else>免运费</view>
+            <view class="item-value" v-else>免运费</view>
           </view>
         </view>
         <view v-if="shippingNotice" class="shipping-notice">{{ shippingNotice }}</view>
@@ -205,8 +205,8 @@
           </view>
         </view>
       </view>
-      <view class="total-box-footer ss-font-28 ss-flex ss-row-right ss-col-center ss-m-r-28">
-        <view class="total-num ss-m-r-20">
+      <view class="total-box-footer ss-font-28 ss-flex ss-row-right ss-col-center">
+        <view class="item-count">
           共{{ state.orderInfo.items.reduce((acc, item) => acc + item.count, 0) }}件
         </view>
         <view>合计：</view>
@@ -232,7 +232,7 @@
 
     <!-- 底部 -->
     <su-fixed bottom :opacity="false" bg="bg-white" placeholder :noFixed="false" :index="200">
-      <view class="footer-box border-top ss-flex ss-row-between ss-p-x-20 ss-col-center">
+      <view class="footer-box border-top ss-flex ss-row-between ss-col-center">
         <view class="total-box-footer ss-flex ss-col-center">
           <view class="total-num ss-font-30 text-red">
             {{ state.quoteValid ? `￥${fen2yuan(state.orderInfo.price.payPrice)}` : '待计价' }}
@@ -242,7 +242,7 @@
           </text>
         </view>
         <button
-          class="ss-reset-button ui-BG-Main-Gradient ss-r-40 submit-btn ui-Shadow-Main"
+          class="ss-reset-button submit-btn"
           :disabled="state.submitting || state.settling"
           :loading="state.submitting"
           @tap="onConfirm"
@@ -292,15 +292,20 @@
     deliveryShippingNotice: '',
   });
 
-  const merchantGroups = computed(() => groupOrderItems(state.orderInfo.items).map((merchant) => ({
-    ...merchant,
-    parcels: groupShippingOrigins(merchant.items),
-  })));
+  const merchantGroups = computed(() => {
+    let parcelIndex = 0;
+    return groupOrderItems(state.orderInfo.items).map((merchant) => ({
+      ...merchant,
+      parcels: groupShippingOrigins(merchant.items).map((parcel) => ({
+        ...parcel,
+        parcelIndex: ++parcelIndex,
+      })),
+    }));
+  });
 
   const addressState = ref({
     addressInfo: {}, // 选择的收货地址
-    deliveryType: DeliveryTypeEnum.EXPRESS.type, // 默认展示快递配送，用户可切换到门店自提
-    isPickUp: false, // 门店自提是否开启
+    deliveryType: DeliveryTypeEnum.EXPRESS.type,
     pickUpInfo: {}, // 选择的自提门店信息
     receiverName: '', // 收件人名称
     receiverMobile: '', // 收件人手机
@@ -533,26 +538,11 @@
     // 获取交易配置
     const { data, code } = await TradeConfigApi.getTradeConfig();
     if (code === 0) {
-      addressState.value.isPickUp = data.deliveryPickUpEnabled;
       state.deliveryShippingNotice = data.deliveryShippingNotice || '';
     }
 
-    // 价格计算
-    // 情况一：先自动选择“快递物流”
     addressState.value.deliveryType = DeliveryTypeEnum.EXPRESS.type;
-    const express = await getOrderInfo();
-    if (express.ok || express.stale) {
-      return;
-    }
-    // 情况二：失败，再自动选择“门店自提”
-    if (addressState.value.isPickUp) {
-      addressState.value.deliveryType = DeliveryTypeEnum.PICK_UP.type;
-      const pickup = await getOrderInfo();
-      if (pickup.ok || pickup.stale) {
-        return;
-      }
-    }
-    // 两种方式都无法计价时保留最后尝试的方式，让用户仍能看到并调整配送信息。
+    await getOrderInfo();
   });
 
   // 使用 watch 监听地址和配送方式的变化
@@ -570,9 +560,12 @@
 
 <style lang="scss" scoped>
   .shipping-notice {
-    margin: -10rpx 0 14rpx;
-    color: #cf2828;
-    font-size: 18rpx;
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #fff7ec;
+    color: #885323;
+    font-size: 12px;
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;
@@ -581,7 +574,7 @@
   .coupon-used {
     text-align: right;
     margin-top: -12rpx;
-    padding-bottom: 48rpx;
+    padding-bottom: 10px;
   }
   .coupon-saving {
     display: inline-block;
@@ -590,8 +583,8 @@
     margin-left: 12rpx;
     padding: 0 12rpx;
     border-radius: 16rpx;
-    font-size: 18rpx;
-    line-height: 30rpx;
+    font-size: 12px;
+    line-height: 20px;
   }
   .coupon-used .coupon-saving {
     padding: 0 30rpx;
@@ -639,22 +632,44 @@
     margin: 0 4rpx;
   }
 
+  .order-card-box, .total-card-box {
+    margin-bottom: 10px;
+    padding: 0 16px;
+    background: var(--ui-BG);
+  }
+
+  .merchant-group {
+    padding: 14px 0 4px;
+    margin: 0 -10px;
+  }
+
+  .merchant-group + .merchant-group, .remark-row {
+    border-top: 1px solid var(--ui-BG-2);
+  }
+
+  .parcel-note {
+    margin: 0 10px 2px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ui-TC-2);
+  }
+
   .merchant-name {
-    margin-bottom: 16rpx;
-    font-size: 32rpx;
-    line-height: 40rpx;
+    margin: 0 10px 5px;
+    font-size: 16px;
+    line-height: 24px;
     font-weight: 600;
   }
 
   .order-item.point-order-item {
-    min-height: 104rpx;
+    min-height: 44px;
     height: auto;
     padding: 12rpx 0;
     box-sizing: border-box;
 
     .point-control {
       min-width: 0;
-      max-width: 520rpx;
+      max-width: 74%;
     }
 
     .point-detail {
@@ -666,21 +681,23 @@
   }
 
   .order-item {
-    height: 80rpx;
+    min-height: 44px;
 
     .item-title {
-      font-size: 28rpx;
-      font-weight: 400;
+      font-size: 14px;
+      flex-shrink: 0;
+      color: var(--ui-TC-1);
     }
 
     .item-value {
-      font-size: 28rpx;
+      font-size: 14px;
       font-weight: 500;
       font-family: OPPOSANS;
     }
 
     .text-disabled {
-      color: #bbbbbb;
+      color: #868686;
+      font-weight: 400;
     }
 
     .item-icon {
@@ -698,24 +715,46 @@
     }
   }
 
+  .total-card-box {
+    padding-top: 6px;
+  }
+
   .total-box-footer {
-    min-height: 90rpx;
+    min-height: 54px;
     flex-wrap: wrap;
+    font-size: 14px;
+
+    .item-count {
+      color: var(--ui-TC-2);
+      margin-right: 10px;
+      font-size: 13px;
+    }
 
     .total-num {
-      color: #333333;
-      font-family: OPPOSANS;
+      color: var(--ui-BG-Main) !important;
+      font-weight: 600;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
     }
   }
 
   .footer-box {
-    height: 100rpx;
+    padding: 5px 16px;
+    gap: 10px;
+
+    .total-num {
+      font-size: 22px;
+    }
 
     .submit-btn {
-      width: 240rpx;
-      height: 70rpx;
-      font-size: 28rpx;
-      font-weight: 500;
+      flex-shrink: 0;
+      width: 42%;
+      height: 44px;
+      border-radius: 24px;
+      font-size: 15px;
+      font-weight: 600;
+      background: var(--ui-BG-Main);
+      color: var(--ui-BG-Main-TC);
 
       .goto-pay-text {
         line-height: 28rpx;

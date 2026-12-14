@@ -1,46 +1,33 @@
 <!-- 下单界面，收货地址 or 自提门店的选择组件 -->
 <template>
-  <view class="allAddress" :style="state.isPickUp ? '' : 'padding-top:10rpx;'">
-    <view class="nav" v-if="state.isPickUp">
-      <button class="item ss-reset-button" :class="{ on: state.deliveryType === 1 }"
-        @tap="switchDeliveryType(1)">快递配送</button>
-      <button class="item ss-reset-button" :class="{ on: state.deliveryType === 2 }"
-        @tap="switchDeliveryType(2)">到店自提</button>
-    </view>
+  <view class="allAddress">
     <!-- 情况一：收货地址的选择 -->
     <view
-      class="address flex flex-wrap flex-center ss-row-between"
+      class="address"
       @tap="onSelectAddress"
       v-if="state.deliveryType === 1"
-      :style="state.isPickUp ? '' : 'border-top-left-radius: 14rpx;border-top-right-radius: 14rpx;'"
     >
+      <text class="cicon-place-o address-icon" />
       <view class="addressCon" v-if="state.addressInfo.name">
         <view class="name"
           >{{ state.addressInfo.name }}
           <text class="phone">{{ state.addressInfo.mobile }}</text>
+          <text class="default" v-if="state.addressInfo.defaultStatus">默认</text>
         </view>
-        <view class="flex flex-wrap">
-          <text class="default font-color" v-if="state.addressInfo.defaultStatus">[默认]</text>
-          <text class="line2">
-            {{ state.addressInfo.areaName }} {{ state.addressInfo.detailAddress }}
-          </text>
-        </view>
+        <view>{{ state.addressInfo.areaName }} {{ state.addressInfo.detailAddress }}</view>
       </view>
       <view class="addressCon" v-else>
         <view class="setaddress">设置收货地址</view>
       </view>
-      <view class="iconfont">
-        <view class="ss-rest-button">
-          <text class="_icon-forward" />
-        </view>
-      </view>
+      <text class="cicon-forward" />
     </view>
     <!-- 情况二：门店的选择 -->
     <view
-      class="address flex flex-wrap flex-center ss-row-between"
+      class="address"
       v-if="state.deliveryType === 2"
       @tap="onSelectAddress"
     >
+      <uni-icons type="shop" size="22" color="var(--ui-BG-Main)" />
       <view class="addressCon" v-if="state.pickUpInfo.name">
         <view class="name"
           >{{ state.pickUpInfo.name }}
@@ -53,14 +40,7 @@
       <view class="addressCon" v-else>
         <view class="setaddress">选择自提门店</view>
       </view>
-      <view class="iconfont">
-        <view class="ss-rest-button">
-          <text class="_icon-forward" />
-        </view>
-      </view>
-    </view>
-    <view class="line">
-      <image :src="sheep.$url.static('/static/img/shop/line.png')" />
+      <text class="cicon-forward" />
     </view>
   </view>
 </template>
@@ -122,112 +102,66 @@
     }
   }
 
-  // 收货方式切换
-  const switchDeliveryType = (type) => {
-    state.value.deliveryType = type;
-  };
 </script>
 
 <style scoped lang="scss">
-  .allAddress .font-color {
-    color: #e93323 !important;
-  }
-  .line2 {
-    width: 504rpx;
-  }
-  .textR {
-    text-align: right;
-  }
-
-  .line {
-    width: 100%;
-    height: 3rpx;
-  }
-
-  .line image {
-    width: 100%;
-    height: 100%;
-    display: block;
+  .allAddress {
+    background: var(--ui-BG);
+    margin-bottom: 10px;
   }
 
   .address {
-    padding: 28rpx;
-    background-color: #fff;
-    box-sizing: border-box;
-  }
-
-  .address .addressCon {
-    width: 596rpx;
-    font-size: 26rpx;
-    color: #666;
-  }
-
-  .address .addressCon .name {
-    font-size: 30rpx;
-    color: #282828;
-    font-weight: bold;
-    margin-bottom: 10rpx;
-  }
-
-  .address .addressCon .name .phone {
-    margin-left: 50rpx;
-  }
-
-  .address .addressCon .default {
-    margin-right: 12rpx;
-  }
-
-  .address .addressCon .setaddress {
-    color: #333;
-    font-size: 28rpx;
-  }
-
-  .address .iconfont {
-    font-size: 35rpx;
-    color: #707070;
-  }
-
-  .allAddress {
-    width: 100%;
-    background: linear-gradient(to bottom, #e93323 0%, #f5f5f5 100%);
-    // background-image: linear-gradient(to bottom, #e93323 0%, #f5f5f5 100%);
-    // background-image: -webkit-linear-gradient(to bottom, #e93323 0%, #f5f5f5 100%);
-    // background-image: -moz-linear-gradient(to bottom, #e93323 0%, #f5f5f5 100%);
-    //padding: 100rpx 30rpx 0 30rpx;
-    padding-top: 10rpx;
-    padding-bottom: 10rpx;
-  }
-
-  .allAddress .nav {
     display: flex;
-    width: 690rpx;
-    margin: 0 auto;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 16px;
+    font-size: 14px;
+    color: var(--ui-TC-1);
+    line-height: 22px;
   }
 
-  .allAddress .nav .item {
+  .address-icon {
+    font-size: 22px;
+    color: var(--ui-BG-Main);
+  }
+
+  .addressCon {
     flex: 1;
-    height: 76rpx;
-    line-height: 76rpx;
-    border-radius: 14rpx 14rpx 0 0;
-    background: #f7c1bd;
-    color: #57201b;
-    font-size: 28rpx;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
-  .allAddress .nav .on {
-    background: #fff;
-    color: #b22e23;
+  .name, .setaddress {
+    color: var(--ui-TC);
+    font-size: 16px;
     font-weight: 600;
   }
 
-  .allAddress .address {
-    width: 690rpx;
-    max-height: 180rpx;
-    margin: 0 auto;
+  .name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-bottom: 6px;
   }
 
-  .allAddress .line {
-    width: 100%;
-    margin: 0 auto;
+  .phone {
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  .default {
+    color: var(--ui-BG-Main);
+    background: var(--ui-BG-Main-tag);
+    border-radius: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 20px;
+    font-weight: 400;
+  }
+
+  .cicon-forward {
+    font-size: 14px;
+    color: var(--ui-TC-3);
   }
 </style>
