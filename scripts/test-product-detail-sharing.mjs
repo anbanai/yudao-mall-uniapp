@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { compile, createSSRApp } from 'vue';
+import { renderToString } from 'vue/server-renderer';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [goodsPage, tabbar, goodsPoster, detailCellSku] = await Promise.all([
@@ -27,6 +29,14 @@ assert.match(tabbar, /cicon-cart-o[\s\S]*购物车/);
 assert.match(goodsPage, /<text class="detail-info-label">配送<\/text>/);
 assert.match(goodsPage, /getPreSaleLabel\(state\.goodsInfo\)/);
 assert.match(goodsPage, /aria-label="添加\/编辑地址"\s+@tap="onEditDeliveryAddress"[\s\S]*?type="compose"/);
+const addressAction = goodsPage.match(/<view\s+class="delivery-address-action"[\s\S]*?<\/view>/)[0];
+for (const [deliveryAddress, label] of [[null, '添加地址'], [{ id: 21 }, '编辑地址']]) {
+  const html = await renderToString(createSSRApp({
+    setup: () => ({ state: { deliveryAddress }, onEditDeliveryAddress() {} }),
+    render: compile(addressAction, { isCustomElement: () => true }),
+  }));
+  assert.match(html.replace(/<[^>]*>/g, ''), new RegExp(label), '地址操作必须有可见文字');
+}
 assert.doesNotMatch(goodsPage, /快递包邮/);
 assert.match(goodsPage, /createDeliveryAddressLoader/);
 assert.match(goodsPage, /detailAddress/);

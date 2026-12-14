@@ -159,7 +159,8 @@
                   aria-label="添加/编辑地址"
                   @tap="onEditDeliveryAddress"
                 >
-                  <uni-icons type="compose" size="38rpx" color="#625e5a" />
+                  <uni-icons type="compose" size="30rpx" color="#b32624" />
+                  <text>{{ state.deliveryAddress ? '编辑地址' : '添加地址' }}</text>
                 </view>
               </view>
             </view>
@@ -796,8 +797,13 @@
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    width: 80rpx;
+    flex-shrink: 0;
+    gap: 6rpx;
+    margin-left: 16rpx;
     min-height: 80rpx;
+    font-size: 24rpx;
+    color: #b32624;
+    white-space: nowrap;
   }
 
   .detail-info-arrow {

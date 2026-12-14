@@ -88,7 +88,7 @@
 	/* #ifndef APP-NVUE */
 	@import './uniicons.css';
 	/* #ifdef MP-WEIXIN */
-	// Subset: arrows, calendar, clear/close, eye, plus, search, sound, and star icons.
+	// Subset includes form controls and product detail actions, merchant, and service icons.
 	@font-face {
 		font-family: uniicons;
 		src: url('./uniicons-mp.ttf') format('truetype');
