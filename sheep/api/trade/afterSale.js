@@ -98,10 +98,11 @@ const AfterSaleApi = {
     });
   },
   // 查询上门取件轨迹
-  getReturnShipmentTraces: (id) => {
+  getReturnShipmentTraces: (id, shipmentId) => {
     return request({
       url: `/trade/after-sale/${id}/return-shipment/traces`,
       method: 'GET',
+      params: shipmentId ? { shipmentId } : undefined,
     });
   },
 };

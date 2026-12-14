@@ -56,6 +56,19 @@ test('no request without a waybill and no stale result after switching waybills'
   assert.deepEqual(messages, []);
 });
 
+test('a cancelled booking loads its own traces without refreshing the current booking', async () => {
+  const queries = [];
+  const { page, messages } = tracePage(async (...args) => {
+    queries.push(args);
+    return { code: 0, data: [{ description: '历史取件轨迹' }] };
+  });
+  page.state.id = 8;
+  await page.showTraces({ id: 7, waybillNo: 'SF007' });
+  assert.deepEqual(queries, [[8, 7]]);
+  assert.deepEqual(messages, ['历史取件轨迹']);
+  assert.equal(page.state.shipment.status, 'PICKUP_PENDING');
+});
+
 test('loads the approved reason, quantity and refund amount from the after-sale claim', async () => {
   let onPageLoad;
   const claim = { id: 8, way: 20, status: 20, applyReason: '商品破损', count: 2, refundPrice: 12800 };
@@ -77,6 +90,16 @@ function recipientPage() {
   Object.assign(page.state, { id: 8, waitingForReturn: true, shipmentLoaded: true, returnRecipient: recipient });
   return { page, recipient, requests };
 }
+
+test('prefills the configured return address when the order sender differs', async () => {
+  const { page, recipient, requests } = recipientPage();
+  page.state.afterSale.pickupRecipient = { ...recipient, detailAddress: '原发货地址' };
+  await page.loadPickup();
+  page.openReturnRecipient();
+  assert.equal(page.state.recipientDraft.detailAddress, recipient.detailAddress);
+  await page.createShipment();
+  assert.equal(requests[0].returnRecipient, undefined);
+});
 
 test('only pickup submission uses the edited recipient, leaving the original untouched', async () => {
   const { page, recipient, requests } = recipientPage();
@@ -224,6 +247,17 @@ test('recovers an existing booking after an incomplete create response', async (
   await page.createShipment();
   assert.deepEqual(page.state.shipment, shipment);
   assert.ok(!messages.includes('预约成功'));
+});
+
+test('a replay of a cancelled booking reloads the current booking and its history', async () => {
+  const history = [{ id: 7, waybillNo: 'SF007' }];
+  const current = { status: 'PICKUP_PENDING', waybillNo: 'SF008', cancelledShipments: history };
+  const { page, messages } = bookingPage({ code: 0, data: { status: 'CANCELLED' } }, current);
+  await page.loadPickup();
+  await page.createShipment();
+  assert.deepEqual(page.state.shipment, current);
+  assert.deepEqual(page.state.cancelledShipments, history);
+  assert.ok(!messages.includes('已取消'));
 });
 
 test('keeps a booking in progress when the server returns CREATING on replay', async () => {

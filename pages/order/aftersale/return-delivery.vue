@@ -18,7 +18,7 @@
       <view v-if="state.shipmentReadFailed" class="return-card error-card" @tap="refreshShipment"
         >取件状态读取失败，点击重新查询</view
       >
-      <view v-if="state.shipment?.status" class="return-card">
+      <view v-if="state.shipment?.status && state.shipment.status !== 'CANCELLED'" class="return-card">
         <view class="card-title"
           >上门取件<text class="shipment-status">{{
             statusText(state.shipment.status)
@@ -36,12 +36,44 @@
             >（￥{{ fen2yuan(state.shipment.actualFee) }}）</text
           ></view
         >
-        <view v-if="state.shipment.waybillNo" class="trace-link" @tap="showTraces">
+        <view v-if="state.shipment.waybillNo" class="trace-link" @tap="showTraces()">
           {{ state.queryingTraces ? '查询中…' : '查看物流轨迹' }}
         </view>
         <button v-if="canCancelShipment" class="cancel-btn ss-reset-button" @tap="cancelShipment"
           >取消取件</button
         >
+      </view>
+
+      <view v-if="state.cancelledShipments.length" class="return-card cancelled-pickups">
+        <button
+          class="cancelled-toggle ss-reset-button"
+          role="button"
+          :aria-expanded="state.showCancelledShipments"
+          @tap="state.showCancelledShipments = !state.showCancelledShipments"
+        >
+          <text class="cancelled-title">取件取消记录</text>
+          <view class="cancelled-summary">
+            <text>{{ state.cancelledShipments.length }} 笔</text>
+            <text class="cicon-forward cancelled-arrow" :class="{ expanded: state.showCancelledShipments }" />
+          </view>
+        </button>
+        <view v-if="state.showCancelledShipments" class="cancelled-list">
+          <view v-for="item in state.cancelledShipments" :key="item.id" class="cancelled-pickup">
+            <view class="cancelled-heading">
+              <text class="cancelled-waybill">{{ item.waybillNo || '上门取件' }}</text>
+              <text class="cancelled-status">已取消</text>
+            </view>
+            <view v-if="item.appointmentTime" class="cancelled-time">
+              预约时间　{{ formatShipmentTime(item.appointmentTime) }}
+            </view>
+            <view v-if="item.cancelledTime" class="cancelled-time">
+              取消时间　{{ formatShipmentTime(item.cancelledTime) }}
+            </view>
+            <view v-if="item.waybillNo" class="cancelled-trace" @tap="showTraces(item)">
+              查看物流轨迹<text class="cicon-forward" />
+            </view>
+          </view>
+        </view>
       </view>
 
       <view v-if="canArrangeReturn" class="return-card delivery-card">
@@ -64,26 +96,43 @@
               <text class="cicon-forward" />
             </view>
           </view>
-          <view class="address-row" @tap="chooseAddress">
-            <view class="address-label">寄件地址<view class="edit-link">选择 / 新增</view></view>
+          <view class="address-row" hover-class="address-row-pressed" @tap="chooseAddress">
+            <view class="address-heading">
+              <text class="address-label">寄件地址</text>
+              <view class="address-action" aria-label="重新选择寄件地址">
+                <text class="cicon-forward" />
+              </view>
+            </view>
             <view v-if="state.pickupAddress" class="address-content">
               <view class="address-main">{{ state.pickupAddress.detailAddress || state.pickupAddress.addressText }}</view>
-              <view class="address-contact">{{ state.pickupAddress.areaName }}</view>
-              <view class="address-contact">{{ state.contactName }}　{{ state.contactMobile }}</view>
+              <view v-if="state.pickupAddress.areaName" class="address-contact">{{ state.pickupAddress.areaName }}</view>
+              <view class="address-contact address-person">
+                <text>{{ state.contactName }}</text>
+                <text>{{ state.contactMobile }}</text>
+              </view>
             </view>
-            <view v-else class="address-content">请选择寄件地址</view>
-            <text class="cicon-forward" />
+            <view v-else class="address-contact">请选择寄件地址</view>
           </view>
         </template>
-        <view class="address-row" @tap="openReturnRecipient">
-          <view class="address-label">
-            {{ state.showManual ? '商家收货地址' : '商家地址' }}
-            <view v-if="!state.showManual" class="edit-link"><uni-icons type="compose" size="14" color="#dc1736" /> 修改</view>
+        <view class="address-row" :hover-class="state.showManual ? 'none' : 'address-row-pressed'" @tap="openReturnRecipient">
+          <view class="address-heading">
+            <text class="address-label">{{ state.showManual ? '商家收货地址' : '商家地址' }}</text>
+            <template v-if="!state.showManual">
+              <text class="address-note">仅本次退货有效</text>
+              <view class="address-action address-action-edit" aria-label="编辑商家地址">
+                <uni-icons type="compose" size="15" color="#c42437" />
+              </view>
+            </template>
           </view>
           <view v-if="merchant" class="address-content">
             <view class="address-main">{{ merchant.detailAddress || merchant.address }}</view>
-            <view class="address-contact">{{ merchant.provinceName }}{{ merchant.cityName }}{{ merchant.districtName }}</view>
-            <view class="address-contact">{{ merchant.name }}　{{ merchant.phone }}</view>
+            <view v-if="merchant.provinceName || merchant.cityName || merchant.districtName" class="address-contact">
+              {{ [merchant.provinceName, merchant.cityName, merchant.districtName].filter(Boolean).join(' ') }}
+            </view>
+            <view class="address-contact address-person">
+              <text>{{ merchant.name }}</text>
+              <text>{{ merchant.phone }}</text>
+            </view>
           </view>
           <view v-else class="address-contact">{{ state.showManual ? '请联系客服确认收货地址' : '请填写商家地址' }}</view>
         </view>
@@ -171,7 +220,7 @@
         <view class="sheet-title"
           >编辑商家地址<text class="sheet-close" @tap="state.showRecipient = false">×</text></view
         >
-        <view class="sheet-subtitle">默认使用原订单发货人信息</view>
+        <view class="sheet-subtitle">默认使用商家配置的退货地址，修改仅本次退货有效</view>
         <view class="form-row"
           ><text>收件人</text
           ><input v-model="state.recipientDraft.name" maxlength="64" placeholder="请输入收件人"
@@ -248,6 +297,8 @@
     preview: null,
     returnRecipient: null,
     shipment: null,
+    cancelledShipments: [],
+    showCancelledShipments: false,
     shipmentLoaded: false,
     shipmentReadFailed: false,
     queryingTraces: false,
@@ -290,7 +341,7 @@
   });
 
   const merchant = computed(() => state.showManual ? state.returnRecipient :
-    state.pickupRecipient || state.afterSale.pickupRecipient || state.returnRecipient);
+    state.pickupRecipient || state.returnRecipient);
   const slots = Array.from({ length: 11 }, (_, i) => String(i + 9).padStart(2, '0') + ':00');
   const beijingDate = (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
   const slotStart = (date, time) => Date.parse(date + 'T' + time + ':00+08:00');
@@ -566,6 +617,8 @@
       if (shipmentRes.code === 0) {
         const previous = state.shipment?.status;
         state.shipment = shipmentRes.data;
+        state.cancelledShipments = state.shipment?.cancelledShipments ??
+          (state.shipment?.status === 'CANCELLED' ? [state.shipment] : []);
         if (['CANCELLED', 'CREATE_FAILED'].includes(state.shipment?.status)) {
           state.pickupRecipient = null;
           state.requestNo = '';
@@ -651,6 +704,10 @@
         await refreshShipment();
         return;
       }
+      if (data.status === 'CANCELLED') {
+        await refreshShipment();
+        return;
+      }
       state.shipment = data;
       if (state.shipment.status === 'CREATE_FAILED') {
         state.showManual = true;
@@ -700,20 +757,20 @@
     return time.isValid() ? time.format('YYYY-MM-DD HH:mm') : '';
   }
 
-  async function showTraces() {
-    const waybill = state.shipment?.waybillNo;
+  async function showTraces(cancelledShipment) {
+    const waybill = cancelledShipment?.waybillNo || state.shipment?.waybillNo;
     if (!waybill || state.queryingTraces) return;
     state.queryingTraces = true;
     try {
-      const response = await AfterSaleApi.getReturnShipmentTraces(state.id);
-      if (state.shipment?.waybillNo !== waybill) return;
+      const response = await AfterSaleApi.getReturnShipmentTraces(state.id, cancelledShipment?.id);
+      if (!cancelledShipment && state.shipment?.waybillNo !== waybill) return;
       if (response?.code !== 0 || !Array.isArray(response.data)) {
         sheep.$helper.toast('物流轨迹查询失败，请稍后重试');
         return;
       }
       const traces = response.data;
-      if (traces.length) await refreshShipment();
-      if (state.shipment?.waybillNo !== waybill) return;
+      if (!cancelledShipment && traces.length) await refreshShipment();
+      if (!cancelledShipment && state.shipment?.waybillNo !== waybill) return;
       const content = traces.map((item) => [
         formatShipmentTime(item.occurredTime || item.operateTime || item.time),
         item.description || item.content,
@@ -806,7 +863,6 @@
   }
   .shipment-status,
   .appointment-value,
-  .edit-link,
   .trace-link {
     color: var(--ui-BG-Main);
   }
@@ -823,6 +879,85 @@
   .trace-link {
     font-size: 26rpx;
     margin-top: 12rpx;
+  }
+  .cancelled-pickups {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .cancelled-toggle {
+    justify-content: space-between;
+    width: 100%;
+    min-height: 88rpx;
+    line-height: 1.4;
+  }
+  .cancelled-title {
+    color: #616169;
+    font-size: 28rpx;
+    font-weight: 500;
+  }
+  .cancelled-summary {
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+    color: #75757d;
+    font-size: 24rpx;
+  }
+  .cancelled-summary .cancelled-arrow {
+    color: #75757d;
+    font-size: 22rpx;
+    transform: rotate(90deg);
+  }
+  .cancelled-summary .cancelled-arrow.expanded {
+    transform: rotate(-90deg);
+  }
+  .cancelled-list {
+    padding-bottom: 16rpx;
+    border-top: 1rpx solid #eee;
+  }
+  .cancelled-pickup {
+    padding-top: 20rpx;
+  }
+  .cancelled-pickup + .cancelled-pickup {
+    margin-top: 16rpx;
+    border-top: 1rpx solid #eee;
+  }
+  .cancelled-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+  }
+  .cancelled-waybill {
+    color: #414148;
+    font-size: 26rpx;
+    font-weight: 500;
+    word-break: break-all;
+  }
+  .cancelled-status {
+    flex-shrink: 0;
+    padding: 4rpx 14rpx;
+    border-radius: 20rpx;
+    background: #f3f3f5;
+    color: #67676f;
+    font-size: 22rpx;
+  }
+  .cancelled-time {
+    margin-top: 6rpx;
+    color: #75757d;
+    font-size: 24rpx;
+    line-height: 34rpx;
+  }
+  .cancelled-trace {
+    display: flex;
+    align-items: center;
+    gap: 4rpx;
+    width: fit-content;
+    min-height: 52rpx;
+    color: #616169;
+    font-size: 24rpx;
+  }
+  .cancelled-trace .cicon-forward {
+    font-size: 20rpx;
   }
   .cancel-btn {
     margin: 20rpx 0 0;
@@ -901,21 +1036,63 @@
     flex-shrink: 0;
   }
   .address-row {
-    display: flex;
-    align-items: center;
-    gap: 20rpx;
     border-bottom: 1rpx solid #f0f0f0;
     padding: 24rpx 0;
   }
+  .address-row-pressed {
+    background: #fafafa;
+  }
+  .address-heading {
+    display: flex;
+    align-items: center;
+    gap: 14rpx;
+    min-height: 44rpx;
+  }
   .address-label {
-    color: #666;
-    font-size: 28rpx;
+    color: #5f5f67;
+    font-size: 26rpx;
+    font-weight: 500;
     flex-shrink: 0;
   }
+  .address-note {
+    color: #75757d;
+    font-size: 22rpx;
+  }
+  .address-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44rpx;
+    height: 44rpx;
+    margin-left: auto;
+    border-radius: 50%;
+    background: #f3f3f5;
+  }
+  .address-action .cicon-forward {
+    color: #686871;
+    font-size: 22rpx;
+  }
+  .address-action-edit {
+    background: var(--ui-BG-Main-tag);
+  }
   .address-content {
-    text-align: right;
-    flex: 1;
-    min-width: 0;
+    margin-top: 8rpx;
+  }
+  .address-content .address-main {
+    color: #202028;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .address-row .address-contact {
+    margin-top: 4rpx;
+    color: #75757d;
+    word-break: break-word;
+  }
+  .address-person {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16rpx;
   }
   .address-main {
     color: #333;
@@ -928,10 +1105,6 @@
     font-size: 24rpx;
     line-height: 1.6;
     margin-top: 8rpx;
-  }
-  .edit-link {
-    margin-top: 12rpx;
-    font-size: 24rpx;
   }
   .fee-row {
     display: flex;
