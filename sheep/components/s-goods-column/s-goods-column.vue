@@ -327,11 +327,11 @@
             <slot name="cart" />
           </view>
         </template>
-        <template v-else>
-          <view class="ss-flex ss-col-bottom">
+        <view v-else class="ss-flex ss-m-t-16">
+          <view class="ss-flex ss-flex-1 ss-flex-wrap ss-col-bottom">
             <view
               v-if="goodsFields.price?.show"
-              class="md-goods-price ss-m-t-16 font-OPPOSANS ss-m-r-10"
+              class="md-goods-price font-OPPOSANS ss-m-r-10"
               :style="[{ color: goodsFields.price.color }]"
             >
               <!-- 活动价格 -->
@@ -382,21 +382,20 @@
               v-if="
                 shouldShowMarketPrice(data, goodsFields)
               "
-              class="goods-origin-price ss-m-t-16 font-OPPOSANS ss-flex"
+              class="goods-origin-price font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
             >
               <text class="price-unit ss-font-20">{{ priceUnit }}</text>
               <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
             </view>
           </view>
-        </template>
-      </view>
-
-      <slot name="cart" v-if="variant !== 'point'">
-        <view class="cart-box ss-flex ss-col-center ss-row-center">
-          <image class="cart-icon" src="/static/img/shop/tabbar/category2.png" mode="" />
+          <slot name="cart">
+            <view class="cart-box ss-flex ss-col-center ss-row-center">
+              <image class="cart-icon" src="/static/img/shop/tabbar/category2.png" mode="" />
+            </view>
+          </slot>
         </view>
-      </slot>
+      </view>
     </view>
 
     <!-- lg卡片：横向型，一行放一个，图片左内容右边  -->
@@ -1173,14 +1172,11 @@
     }
 
     .cart-box {
+      flex-shrink: 0;
       width: 54rpx;
       height: 54rpx;
       background: linear-gradient(90deg, #fe8900, #ff5e00);
       border-radius: 50%;
-      position: absolute;
-      bottom: 50rpx;
-      right: 20rpx;
-      z-index: 2;
 
       .cart-icon {
         width: 30rpx;
