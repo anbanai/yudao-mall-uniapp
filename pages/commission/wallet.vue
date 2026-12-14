@@ -17,6 +17,7 @@
             state.showMoney ? fen2yuan(state.summary.withdrawPrice || 0) : '*****'
           }}</view>
           <view class="ss-flex">
+            <!-- 提现功能暂时关闭；恢复时取消下面代码的注释，并在 pages.json 注册对应路由。
             <view class="ss-m-r-20">
               <button
                 class="ss-reset-button withdraw-btn"
@@ -25,7 +26,8 @@
                 提现
               </button>
             </view>
-            <button class="ss-reset-button balance-btn ss-m-l-20" @tap="state.showModal = true">
+            -->
+            <button class="ss-reset-button balance-btn" @tap="state.showModal = true">
               转余额
             </button>
           </view>
@@ -437,6 +439,7 @@
         color: $white;
       }
 
+      // 提现功能暂时关闭；恢复入口时一并启用此样式。
       .withdraw-btn {
         width: 120rpx;
         height: 60rpx;

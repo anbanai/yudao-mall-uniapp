@@ -473,18 +473,7 @@
 						"title": "佣金排行榜",
 						"group": "分销商城"
 					}
-				}, {
-                "path": "withdraw",
-                "style": {
-                  "navigationBarTitleText": "申请提现"
-                },
-                "meta": {
-                  "auth": true,
-                  "sync": true,
-                  "title": "申请提现",
-                  "group": "分销商城"
-                }
-              }
+				}
 			]
 		},
 		{

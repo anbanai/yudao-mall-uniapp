@@ -1,0 +1,14 @@
+// 暂时关闭提现申请页；此文件不会被 pages.json / 构建流程读取。
+// 恢复时将以下页面配置添加回 pages.json 的分销商城分包。
+{
+  "path": "withdraw",
+  "style": {
+    "navigationBarTitleText": "申请提现"
+  },
+  "meta": {
+    "auth": true,
+    "sync": true,
+    "title": "申请提现",
+    "group": "分销商城"
+  }
+}
