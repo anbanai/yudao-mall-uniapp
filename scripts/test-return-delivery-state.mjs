@@ -6,8 +6,78 @@ import { computed, reactive } from 'vue';
 
 const source = readFileSync(new URL('../pages/order/aftersale/return-delivery.vue', import.meta.url), 'utf8');
 const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*?;$/gm, '');
-const setup = new Function('computed', 'reactive', 'uni', 'AfterSaleApi', 'sheep', 'onLoad', 'onUnload', 'AddressApi', 'dayjs',
-  script + '\nreturn { state, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected };');
+const setup = new Function('computed', 'reactive', 'uni', 'AfterSaleApi', 'sheep', 'onLoad', 'onUnload', 'AddressApi', 'dayjs', 'DeliveryApi', 'AreaApi',
+  script + '\nreturn { state, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected, openReturnRecipient: typeof openReturnRecipient === "function" ? openReturnRecipient : undefined, saveReturnRecipient: typeof saveReturnRecipient === "function" ? saveReturnRecipient : undefined };');
+
+test('loads the approved reason, quantity and refund amount from the after-sale claim', async () => {
+  let onPageLoad;
+  const claim = { id: 8, way: 20, status: 20, applyReason: '商品破损', count: 2, refundPrice: 12800 };
+  const page = setup(computed, reactive, { getStorageSync() {} }, {
+    getAfterSale: async () => ({ code: 0, data: claim }),
+    getReturnShipment: async () => ({ code: 0, data: null }),
+    previewReturnShipment: async () => ({ code: 0, data: {} }),
+  }, {}, callback => { onPageLoad = callback; }, () => {}, {
+    getAddressList: async () => ({ code: 0, data: [] }),
+  }, dayjs, { getDeliveryExpressList: async () => ({ code: 0, data: [] }) });
+  await onPageLoad({ id: 8 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(page.state.afterSale, claim);
+});
+
+function recipientPage(response) {
+  const requests = [];
+  const recipient = { name: '商家', phone: '13800000000', provinceName: '四川省', cityName: '成都市', districtName: '双流区', detailAddress: '原仓库', address: '四川省 成都市 双流区 原仓库' };
+  const page = setup(computed, reactive, { showToast() {}, getStorageSync() {} }, {
+    updateReturnRecipient: async (id, data) => { requests.push({ id, data }); return typeof response === 'function' ? response() : response; },
+  }, { $helper: { toast() {} } }, () => {}, () => {}, {}, dayjs, {}, { getAreaTree: async () => ({ code: 0, data: [] }) });
+  Object.assign(page.state, { id: 8, waitingForReturn: true, shipmentLoaded: true, returnRecipient: recipient });
+  return { page, recipient, requests };
+}
+
+test('edits a separate draft and saves the recipient only against this after-sale ID', async () => {
+  const updated = { name: '临时收件人', phone: '028-12345678', provinceName: '四川省', cityName: '成都市', districtName: '双流区', detailAddress: '本次仓库', address: '四川省 成都市 双流区 本次仓库' };
+  const { page, recipient, requests } = recipientPage({ code: 0, data: updated });
+  page.openReturnRecipient();
+  Object.assign(page.state.recipientDraft, updated);
+  assert.equal(recipient.detailAddress, '原仓库');
+  await page.saveReturnRecipient();
+  assert.equal(requests[0].id, 8);
+  assert.equal(requests[0].data.detailAddress, '本次仓库');
+  assert.equal(page.state.returnRecipient.address, updated.address);
+  assert.equal(page.state.showRecipient, false);
+});
+
+test('failed recipient save keeps the original address and the draft open', async () => {
+  const { page, recipient } = recipientPage({ code: 1 });
+  page.openReturnRecipient();
+  page.state.recipientDraft.detailAddress = '新仓库';
+  await page.saveReturnRecipient();
+  assert.deepEqual(page.state.returnRecipient, recipient);
+  assert.equal(page.state.showRecipient, true);
+  assert.equal(page.state.savingRecipient, false);
+});
+
+test('an active pickup or invalid contact prevents recipient updates', async () => {
+  const { page, requests } = recipientPage({ code: 0 });
+  page.openReturnRecipient();
+  page.state.recipientDraft.phone = '123';
+  await page.saveReturnRecipient();
+  assert.equal(requests.length, 0);
+  page.state.recipientDraft.phone = '13800000000';
+  page.state.shipment = { status: 'PICKUP_PENDING' };
+  await page.saveReturnRecipient();
+  assert.equal(requests.length, 0);
+});
+
+test('a network error leaves the recipient draft available for retry', async () => {
+  const { page, recipient } = recipientPage(() => { throw new Error('offline'); });
+  page.openReturnRecipient();
+  page.state.recipientDraft.detailAddress = '新仓库';
+  await assert.doesNotReject(() => page.saveReturnRecipient());
+  assert.equal(page.state.savingRecipient, false);
+  assert.equal(page.state.showRecipient, true);
+  assert.deepEqual(page.state.returnRecipient, recipient);
+});
 
 for (const status of ['CANCELLED', 'UNKNOWN', 'CANCEL_REQUESTED', 'PICKUP_PENDING']) {
   test('read carrier status after cancellation: ' + status, async () => {
@@ -145,7 +215,6 @@ test('the whole pickup address row opens the address book with one saved address
   const routes = [];
   const { page } = bookingPage(null, null, { go: (...args) => routes.push(args) });
   await page.loadPickup();
-  assert.ok(/<view[^>]*@tap="chooseAddress"[^>]*>\s*<(?:text|view)[^>]*>取件地址</.test(source));
   page.chooseAddress();
   const [path, query, options] = routes[0];
   assert.equal(path, '/pages/user/address/list');

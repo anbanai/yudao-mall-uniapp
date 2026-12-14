@@ -46,6 +46,7 @@
   import AddressApi from '@/sheep/api/member/address';
 
   const page = getCurrentInstance().proxy;
+  let selectionChannel;
   const state = reactive({
     list: [], // 地址列表
     loading: true,
@@ -55,7 +56,7 @@
   // 选择收货地址
   const onSelect = (addressInfo) => {
     if (state.openType === 'selectByChannel') {
-      page.getOpenerEventChannel().emit('SELECT_ADDRESS', { addressInfo });
+      selectionChannel.emit('SELECT_ADDRESS', { addressInfo });
     } else if (state.openType === 'select') {
       uni.$emit('SELECT_ADDRESS', { addressInfo });
     } else {
@@ -100,6 +101,9 @@
   onLoad((option) => {
     if (option.type) {
       state.openType = option.type;
+    }
+    if (state.openType === 'selectByChannel') {
+      selectionChannel = page.getOpenerEventChannel();
     }
   });
 
