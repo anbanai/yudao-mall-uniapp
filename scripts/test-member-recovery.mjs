@@ -322,11 +322,21 @@ test('原地换号立即清空旧概览，并忽略旧账号未完成的请求',
   assert.equal(state.error, false);
 });
 
-test('商品详情显示商家名称，兼容旧数据的 supplierName', () => {
+test('商品详情带店铺图标显示商家，兼容旧名称，无名称时隐藏整行', async () => {
   const page = source('pages/goods/components/product-detail.vue');
-  assert.match(page, /v-if="supplierName"[^>]*>商家：{{ supplierName }}/);
-  assert.doesNotMatch(page, /供应商/);
-  assert.match(page, /const supplierName = computed\(\s*\(\) => state\.goodsInfo\?\.merchantName \|\| state\.goodsInfo\?\.supplierName \|\| ''/);
+  const line = page.match(/<view v-if="supplierName"[\s\S]*?<\/view>/)[0];
+  const render = compile(line, { isCustomElement: () => true });
+  const expression = page.match(/const supplierName = (computed\([\s\S]*?\));/)[1];
+  for (const [goodsInfo, name] of [
+    [{ merchantName: '寻茗客', supplierName: '旧店名' }, '寻茗客'],
+    [{ supplierName: '旧店名' }, '旧店名'],
+    [{}, ''],
+  ]) {
+    const supplierName = runInNewContext(expression, { state: { goodsInfo }, computed });
+    const html = await renderToString(createSSRApp({ setup: () => ({ supplierName }), render }));
+    assert.equal(html.includes('type="shop"'), Boolean(name));
+    assert.equal(html.replace(/<[^>]*>|\s/g, ''), name ? '商家' + name : '');
+  }
 });
 
 test('只恢复等级时显示等级名，收到回执后不能再提交', async () => {

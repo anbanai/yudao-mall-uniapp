@@ -124,7 +124,11 @@
               <detail-share-button />
             </view>
             <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}%</view>
-            <view v-if="supplierName" class="supplier-line">商家：{{ supplierName }}</view>
+            <view v-if="supplierName" class="supplier-line">
+              <uni-icons type="shop" size="16" color="#88613b" />
+              <text class="supplier-label">商家</text>
+              <text class="supplier-name">{{ supplierName }}</text>
+            </view>
           </view>
 
           <view class="detail-info-card detail-card ss-flex-col">
@@ -831,6 +835,7 @@
     }
 
     .price-range {
+      color: #e60012;
       font-size: 40rpx;
       line-height: 46rpx;
     }
@@ -925,10 +930,24 @@
     }
 
     .supplier-line {
-      margin-top: 8rpx;
-      color: #444;
-      font-size: 20rpx;
-      line-height: 34rpx;
+      display: flex;
+      align-items: flex-start;
+      margin-top: 16rpx;
+      line-height: 20px;
+    }
+
+    .supplier-label {
+      flex-shrink: 0;
+      margin: 0 8px 0 4px;
+      color: #88613b;
+      font-size: 13px;
+    }
+
+    .supplier-name {
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
     }
 
     .goods-rating {

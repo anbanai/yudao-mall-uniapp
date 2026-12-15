@@ -59,6 +59,22 @@ for (const [status, items, label] of [
   assert.equal(orderStatus.orderAfterSaleLabel(status, items), label);
 }
 
+const listPage = await readFile(resolve(projectRoot, 'pages/order/list.vue'), 'utf8');
+const priceLine = listPage.match(/<view class="list-line">[\s\S]*?<\/view>/)[0];
+const renderLine = compile(priceLine, { isCustomElement: () => true });
+for (const [item, label] of [[applying, '售后中'], [refunded, '已退款']]) {
+  const html = await renderToString(createSSRApp({
+    setup: () => ({
+      order: { id: 1, singleItem: true, preSaleDays: 7 }, item: { ...item, price: 4800, count: 1 },
+      index: 0, secondsLeft: {}, fen2yuan: (price) => price / 100,
+    }),
+    render: renderLine,
+  }));
+  assert.ok(html.includes(label));
+  assert.match(html, /预售 · 付款后7天内发货/);
+  assert.doesNotMatch(html, /无理由退[货款]/, '我的订单不应逐件展示退货服务标签');
+}
+
 const pendingShipment = orderMenu.ORDER_MENU.find((item) => item.title === '待发货');
 assert.deepEqual(pendingShipment, {
   title: '待发货',

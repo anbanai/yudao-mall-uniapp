@@ -44,7 +44,6 @@
             <view class="list-line">
               <text class="unit-price">¥{{ fen2yuan(item.price) }}</text>
               <text class="product-count">×{{ item.count }}</text>
-              <text class="return-label">7天无理由退货</text>
               <text v-if="order.singleItem && order.preSaleDays > 0" class="presale">
                 预售 · 付款后{{ order.preSaleDays }}天内发货
               </text>
@@ -561,20 +560,15 @@
     color: var(--ui-TC);
   }
 
-  .return-label, .presale {
+  .product-count {
+    margin-right: auto;
+  }
+
+  .presale {
     padding: 0 5px;
     border-radius: 4px;
     font-size: 11px;
     line-height: 18px;
-  }
-
-  .return-label {
-    margin-left: auto;
-    background: #f0f7f3;
-    color: #357456;
-  }
-
-  .presale {
     background: #fff5e8;
     color: #995413;
   }
