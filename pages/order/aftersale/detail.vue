@@ -55,6 +55,45 @@
           <view class="item-content">{{ state.info.applyDescription }}</view>
         </view>
       </view>
+
+      <view v-if="pickupStatus" class="return-shipment-card">
+        <view class="return-shipment-header">
+          <view class="return-shipment-title">
+            <view class="return-shipment-icon"><text class="cicon-location-on-o" /></view>
+            <text>上门取件</text>
+          </view>
+          <text class="return-shipment-status">
+            {{ state.returnShipment.status === 'PICKUP_PENDING' ? '待取件' : pickupStatus }}
+          </text>
+        </view>
+        <view class="return-shipment-content">
+          <view v-if="state.returnShipment.waybillNo" class="return-shipment-row">
+            <text class="return-shipment-label">运单号</text>
+            <text class="return-shipment-value">{{ state.returnShipment.waybillNo }}</text>
+          </view>
+          <view v-if="state.returnShipment.appointmentTime" class="return-shipment-row">
+            <text class="return-shipment-label">预约时间</text>
+            <text class="return-shipment-value">
+              {{ sheep.$helper.timeFormat(state.returnShipment.appointmentTime, 'yyyy-mm-dd hh:MM') }}
+            </text>
+          </view>
+          <view v-if="state.returnShipment.returnAddress" class="return-shipment-row">
+            <text class="return-shipment-label">退货地址</text>
+            <text class="return-shipment-value">
+              {{ state.returnShipment.warehouseName ? `${state.returnShipment.warehouseName}，` : '' }}{{ state.returnShipment.returnAddress }}
+            </text>
+          </view>
+          <view class="return-shipment-row">
+            <text class="return-shipment-label">费用承担</text>
+            <text class="return-shipment-value">
+              {{ state.returnShipment.feePayerName || feePayerText(state.returnShipment.feePayer) }}
+            </text>
+          </view>
+        </view>
+        <button class="ss-reset-button return-shipment-link" @tap="openReturnShipment">
+          <text>查看取件详情和物流轨迹</text><text class="cicon-forward" />
+        </button>
+      </view>
     </view>
 
     <!-- 操作区 -->
@@ -165,11 +204,26 @@
         IN_TRANSIT: '运输中',
         DELIVERED: '已签收',
         CREATE_FAILED: '创建失败',
+        CANCEL_REQUESTED: '取消中',
         CANCELLED: '已取消',
         EXCEPTION: '异常',
       }[status] ||
       status ||
       '未知'
+    );
+  }
+
+  function feePayerText(value) {
+    return (
+      {
+        MERCHANT: '商家承担',
+        BUYER_PAY_ON_DELIVERY: '用户到付',
+        BUYER_DEDUCT_REFUND: '从退款扣除',
+        USER_PAY: '用户到付',
+        REFUND_DEDUCT: '从退款扣除',
+      }[value] ||
+      value ||
+      '以实际结算为准'
     );
   }
 
@@ -268,6 +322,98 @@
   .item-title { color: #797985; margin-right: 32rpx; flex-shrink: 0; }
   .item-content { flex: 1; text-align: right; word-break: break-all; }
   .copy-btn { font-size: 24rpx; color: #777783; line-height: 60rpx; margin: 0; }
+
+  .return-shipment-card {
+    margin: 16rpx 20rpx 0;
+    padding: 24rpx 28rpx 0;
+    border: 1rpx solid #f4e2de;
+    border-radius: 20rpx;
+    background: #fff;
+  }
+
+  .return-shipment-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20rpx;
+    padding-bottom: 22rpx;
+    border-bottom: 1rpx solid #f8e8e3;
+  }
+
+  .return-shipment-title {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    flex-shrink: 0;
+    color: #292932;
+    font-size: 30rpx;
+    font-weight: 600;
+  }
+
+  .return-shipment-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44rpx;
+    height: 44rpx;
+    border-radius: 14rpx;
+    background: #fff0eb;
+    color: #c12e35;
+    font-size: 26rpx;
+  }
+
+  .return-shipment-status {
+    max-width: 58%;
+    padding: 6rpx 14rpx;
+    border-radius: 999rpx;
+    background: #fff0eb;
+    color: #c12e35;
+    font-size: 24rpx;
+    line-height: 32rpx;
+    text-align: right;
+  }
+
+  .return-shipment-content {
+    padding: 14rpx 0 6rpx;
+  }
+
+  .return-shipment-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 24rpx;
+    padding: 10rpx 0;
+    font-size: 26rpx;
+    line-height: 38rpx;
+  }
+
+  .return-shipment-label {
+    flex: 0 0 112rpx;
+    color: #797985;
+  }
+
+  .return-shipment-value {
+    flex: 1;
+    min-width: 0;
+    color: #3d3b45;
+    text-align: right;
+    word-break: break-all;
+  }
+
+  .return-shipment-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 80rpx;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    border-top: 1rpx solid #f8e8e3;
+    color: #c12e35;
+    font-size: 26rpx;
+    font-weight: 500;
+  }
 
   .foot_box {
     display: flex;
