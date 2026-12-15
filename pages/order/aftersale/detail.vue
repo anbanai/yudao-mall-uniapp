@@ -55,28 +55,6 @@
           <view class="item-content">{{ state.info.applyDescription }}</view>
         </view>
       </view>
-
-      <view v-if="state.returnShipment" class="return-shipment-box ss-m-x-20">
-        <view class="return-shipment-title ss-flex ss-row-between">
-          <text>上门取件</text>
-          <text class="return-shipment-status">{{
-            returnShipmentStatus(state.returnShipment.status)
-          }}</text>
-        </view>
-        <view v-if="state.returnShipment.waybillNo" class="return-shipment-row"
-          >运单号：{{ state.returnShipment.waybillNo }}</view
-        >
-        <view v-if="state.returnShipment.appointmentTime" class="return-shipment-row"
-          >预约时间：{{ sheep.$helper.timeFormat(state.returnShipment.appointmentTime, 'yyyy-mm-dd hh:MM') }}</view
-        >
-        <view v-if="pickupStatus && state.returnShipment.returnAddress" class="return-shipment-row"
-          >退货地址：{{ state.returnShipment.warehouseName ? `${state.returnShipment.warehouseName}，` : '' }}{{ state.returnShipment.returnAddress }}</view
-        >
-        <view class="return-shipment-row"
-          >费用承担：{{ feePayerText(state.returnShipment.feePayer) }}</view
-        >
-        <view class="return-shipment-link" @tap="openReturnShipment">查看取件详情和物流轨迹</view>
-      </view>
     </view>
 
     <!-- 操作区 -->
@@ -195,20 +173,6 @@
     );
   }
 
-  function feePayerText(value) {
-    return (
-      {
-        MERCHANT: '商家承担',
-        BUYER_PAY_ON_DELIVERY: '用户到付',
-        BUYER_DEDUCT_REFUND: '从退款扣除',
-        USER_PAY: '用户到付',
-        REFUND_DEDUCT: '从退款扣除',
-      }[value] ||
-      value ||
-      '以实际结算为准'
-    );
-  }
-
   function openReturnShipment() {
     sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.id });
   }
@@ -304,31 +268,6 @@
   .item-title { color: #797985; margin-right: 32rpx; flex-shrink: 0; }
   .item-content { flex: 1; text-align: right; word-break: break-all; }
   .copy-btn { font-size: 24rpx; color: #777783; line-height: 60rpx; margin: 0; }
-
-  .return-shipment-box {
-    margin-top: 20rpx;
-    padding: 24rpx;
-    background: #fff;
-    border-radius: 12rpx;
-  }
-
-  .return-shipment-title {
-    font-size: 30rpx;
-    color: #333;
-    font-weight: 500;
-  }
-
-  .return-shipment-status,
-  .return-shipment-link {
-    color: var(--ui-BG-Main);
-  }
-
-  .return-shipment-row,
-  .return-shipment-link {
-    font-size: 26rpx;
-    line-height: 44rpx;
-    margin-top: 8rpx;
-  }
 
   .foot_box {
     display: flex;
