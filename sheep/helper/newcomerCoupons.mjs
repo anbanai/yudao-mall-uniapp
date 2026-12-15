@@ -15,9 +15,9 @@ export function canShowVisitorEntry(api, getCode, epoch, refreshKey) {
   return lookup.promise;
 }
 
-export async function getVisibleNewcomerCoupons(ids, { api, hasToken, weixin, getCode, current, epoch, refreshKey }) {
-  if (!ids.length || (!hasToken && !weixin)) return [];
-  const query = (id, isToken) => api.getNewcomerCoupon(id, { isToken, noRefresh: true });
+export async function getVisibleNewcomerCoupons(ids, { api, hasToken, weixin, getCode, current, epoch, refreshKey, newcomerZone }) {
+  if (!ids.length) return [];
+  const query = (id, isToken) => api.getNewcomerCoupon(id, { isToken, noRefresh: true, newcomerZone });
   const results = await Promise.all(ids.map(async (id) => {
     const response = await query(id, hasToken);
     if (response?.code === 401 && hasToken && weixin && current()) return query(id, false);
@@ -25,10 +25,13 @@ export async function getVisibleNewcomerCoupons(ids, { api, hasToken, weixin, ge
   }));
   if (!current()) return [];
   const coupons = results.filter((result) => result?.code === 0 && result.data).map((result) => result.data);
-  const needsIdentity = coupons.some((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED');
+  const needsIdentity = coupons.some((coupon) =>
+    coupon.reasonCode === 'LOGIN_REQUIRED' && coupon.newcomerOnly !== false);
   const visitorVisible = weixin && needsIdentity && await canShowVisitorEntry(api, getCode, epoch, refreshKey);
   if (!current()) return [];
   return coupons
-    .filter((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED' ? visitorVisible : coupon.showEntry === true)
-    .map((coupon) => coupon.reasonCode === 'ALREADY_TAKEN' ? { ...coupon, claimed: true } : coupon);
+    .filter((coupon) => coupon.reasonCode === 'LOGIN_REQUIRED' && coupon.newcomerOnly !== false
+      ? visitorVisible : coupon.showEntry === true)
+    .map((coupon) => ['ALREADY_TAKEN', 'TAKE_LIMIT_REACHED'].includes(coupon.reasonCode)
+      ? { ...coupon, claimed: true } : coupon);
 }

@@ -45,8 +45,12 @@
         @load="loadedImages.add(artwork(item.templateId))"
         @error="failedImages.add(artwork(item.templateId))"
       />
+      <text
+        v-if="loadedImages.has(artwork(item.templateId)) && item.reasonCode === 'REGISTER_AUTO_ISSUE'"
+        class="registration-coupon-note"
+      >注册即送，无需领取</text>
       <button
-        v-if="loadedImages.has(artwork(item.templateId))"
+        v-else-if="loadedImages.has(artwork(item.templateId))"
         class="newcomer-button"
         :style="btnStyles"
         :disabled="claimingId === item.templateId"
@@ -64,6 +68,7 @@
   import { tenantReady } from '@/sheep/store/app';
   import { sessionEpoch, isCurrentSession } from '@/sheep/helper/sessionEpoch.mjs';
   import { getVisibleNewcomerCoupons } from '@/sheep/helper/newcomerCoupons.mjs';
+  import { applyOrdinaryCouponClaimResult } from '@/sheep/helper/couponClaim.mjs';
   import { reactive, ref, watch, computed, onUnmounted } from 'vue';
   import { couponArtwork } from './artwork.mjs';
 
@@ -147,6 +152,7 @@
   }
 
   function onNewcomerAction(item) {
+    if (item.reasonCode === 'REGISTER_AUTO_ISSUE') return;
     if (item.claimed) {
       goToCouponUse(item);
       return;
@@ -155,7 +161,9 @@
       uni.showToast({ title: item.reason || '暂不可领取', icon: 'none' });
       return;
     }
-    return claimNewcomer(item);
+    return item.newcomerOnly === false
+      ? onGetCoupon(item.templateId, item)
+      : claimNewcomer(item);
   }
 
   async function claimNewcomer(item) {
@@ -187,14 +195,12 @@
   // 立即领取优惠券
   async function onGetCoupon(id, item) {
     await sheep.$router.requireFormalAuth(async () => {
-      const { code, msg } = await CouponApi.takeCoupon(id);
+      const { code, msg, data: canTakeAgain } = await CouponApi.takeCoupon(id);
       if (code !== 0) {
         uni.showToast({ title: msg || '领取失败', icon: 'none' });
         return;
       }
-      item.claimed = true;
-      item.canTake = false;
-      item.reasonCode = 'TAKE_LIMIT_REACHED';
+      applyOrdinaryCouponClaimResult(item, canTakeAgain === true);
       await refreshAfterClaim();
     });
   }
@@ -238,6 +244,7 @@
         current,
         epoch,
         refreshKey: props.refreshKey,
+        newcomerZone: props.newcomerOnly,
       });
       if (current()) {
         newcomerTemplates.value = visible.filter((item) =>
@@ -269,6 +276,14 @@
   }
   .artwork-pending {
     visibility: hidden;
+  }
+  .registration-coupon-note {
+    display: block;
+    padding: 8px 12px;
+    color: #5c4023;
+    background: #fff6e5;
+    font-size: 13px;
+    text-align: center;
   }
   .newcomer-button {
     position: absolute;

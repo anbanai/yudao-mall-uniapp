@@ -28,8 +28,7 @@ assert.match(homeCoupons, /'去使用'/);
 assert.match(homeCoupons, /item\.useUrl[\s\S]*?\/pages\/coupon\/list[\s\S]*?templateId: item\.templateId \|\| item\.id/);
 assert.match(homeCoupons, /isClaimedCoupon/);
 assert.match(homeCoupons, /item\.claimed === true/);
-assert.match(homeCoupons, /item\.canTake = false/);
-assert.match(homeCoupons, /item\.reasonCode = 'TAKE_LIMIT_REACHED'/);
+assert.match(homeCoupons, /applyOrdinaryCouponClaimResult\(item, canTakeAgain === true\)/);
 const ordinaryCouponAction = homeCoupons.slice(
   homeCoupons.indexOf('function onCouponAction('),
   homeCoupons.indexOf('function onNewcomerAction('),

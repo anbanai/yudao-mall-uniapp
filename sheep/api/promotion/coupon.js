@@ -39,11 +39,11 @@ const CouponApi = {
     });
   },
   // 首页新人券资格（公开查询）
-  getNewcomerCoupon: (id, { isToken = true, noRefresh = false } = {}) => {
+  getNewcomerCoupon: (id, { isToken = true, noRefresh = false, newcomerZone = false } = {}) => {
     return request({
       url: '/promotion/coupon-template/newcomer',
       method: 'GET',
-      params: { id },
+      params: { id, newcomerZone },
       custom: { showLoading: false, showError: false, isToken, noRefresh },
     });
   },
