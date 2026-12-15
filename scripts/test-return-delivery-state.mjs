@@ -69,6 +69,25 @@ test('a cancelled booking loads its own traces without refreshing the current bo
   assert.equal(page.state.shipment.status, 'PICKUP_PENDING');
 });
 
+test('does not request pickup preview when an existing pickup shipment is present', async () => {
+  let onPageLoad;
+  let previewCalls = 0;
+  const page = setup(computed, reactive, { getStorageSync() {} }, {
+    getAfterSale: async () => ({ code: 0, data: { id: 8, way: 20, status: 30 } }),
+    getReturnShipment: async () => ({ code: 0, data: { status: 'DELIVERED', waybillNo: 'SF001' } }),
+    previewReturnShipment: async () => { previewCalls++; return { code: 0, data: {} }; },
+  }, { $helper: { toast() {} } }, callback => { onPageLoad = callback; }, () => {}, {
+    getAddressList: async () => ({ code: 0, data: [] }),
+  }, dayjs, { getDeliveryExpressList: async () => ({ code: 0, data: [] }) });
+
+  await onPageLoad({ id: 8 });
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(page.state.shipment.status, 'DELIVERED');
+  assert.equal(page.state.waitingForReturn, false);
+  assert.equal(previewCalls, 0);
+});
+
 test('loads the approved reason, quantity and refund amount from the after-sale claim', async () => {
   let onPageLoad;
   const claim = { id: 8, way: 20, status: 20, applyReason: '商品破损', count: 2, refundPrice: 12800 };

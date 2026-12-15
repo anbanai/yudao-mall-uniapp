@@ -816,9 +816,13 @@
     state.requestNo = uni.getStorageSync(`return-shipment-request-${state.id}`) || '';
     // 获得快递物流列表
     getExpressList();
-    loadClaim();
-    refreshShipment();
-    loadPickup();
+    // Load the existing claim and pickup first. Preview is only needed when the buyer
+    // can still arrange a pickup and no active pickup shipment already exists.
+    void (async () => {
+      await loadClaim();
+      await refreshShipment();
+      if (canArrangeReturn.value) await loadPickup();
+    })();
   });
 
   function onAddressSelected(event = {}) {
