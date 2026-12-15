@@ -80,11 +80,40 @@ test('空配置、单等级及当前等级未配置时保留会员卡和权益',
     assert.equal(page.selectedCard.value.isCurrent, true);
     assert.equal(page.visibleBenefits.value[0].code, '当前权益');
     assert.equal(page.memberCards.value.length, entries.some((item) => item.level !== 2) ? 2 : 1);
+    const html = await renderSwiper(page);
+    assert.match(html, /银卡[\s\S]*?当前等级/);
+    assert.equal(html.match(/当前等级/g)?.length, 1);
   }
-  const page = setup(overview({ level: 0, levelName: '普通会员' }));
+});
+
+test('未定级时只展示后台配置的等级，保留后台配置的普通会员', async () => {
+  const page = setup();
   await page.showPage();
-  assert.equal(page.selectedCard.value.level, 0);
-  assert.equal(page.selectedCard.value.isCurrent, true);
+  page.setResponse(overview({ level: 0, levelName: '普通会员', benefits: [] }));
+  await page.showPage();
+  assert.deepEqual(page.memberCards.value.map((card) => card.level), [1, 2, 3]);
+  assert.equal(page.selectedLevelIndex.value, 0);
+  assert.equal(page.selectedCard.value.name, '普通会员');
+  assert.equal(page.selectedCard.value.isCurrent, false);
+  assert.equal(page.visibleBenefits.value[0].code, '积分');
+  assert.doesNotMatch(await renderSwiper(page), /当前等级|升级预览/);
+});
+
+test('未定级时不补普通会员，清空等级配置后隐藏轮播并关闭旧权益弹窗', async () => {
+  const unranked = { level: 0, levelName: '普通会员', benefits: [] };
+  const page = setup({ ...unranked, levels: [levels[0], levels[2]] });
+  await page.showPage();
+  assert.deepEqual(page.memberCards.value.map((card) => card.name), ['银卡', '金卡']);
+  page.selectLevel(1);
+  page.openBenefitPopup({ popupEnabled: true, popupImageUrl: '/popup.png' });
+  page.setResponse({ ...unranked, levels: [] });
+  await page.showPage();
+  assert.deepEqual(page.memberCards.value, []);
+  assert.equal(page.selectedLevelIndex.value, 0);
+  assert.equal(page.popupBenefit.value, null);
+  assert.deepEqual(page.visibleBenefits.value, []);
+  assert.equal(page.upgradeText.value, '');
+  assert.doesNotMatch(await renderSwiper(page), /<swiper\b|普通会员/);
 });
 
 test('最高等级显示配置的保级周期，不展示个人消费金额', async () => {
@@ -125,23 +154,27 @@ test('无效切换不能越界，会员卡未加载时可安全渲染', () => {
   assert.deepEqual(page.visibleBenefits.value, []);
 });
 
-test('模板使用非循环手动滑动，预览卡不宣称已拥有权益或真实有效期', async () => {
-  assert.match(source, /<swiper\b[\s\S]*?:current="selectedLevelIndex"[\s\S]*?:circular="false"[\s\S]*?:autoplay="false"[\s\S]*?@change="onLevelChange"/);
+function renderSwiper(page) {
   const template = descriptor.template.content.match(/<swiper\b[\s\S]*?<\/swiper>/)[0];
   const render = compile(template, { isCustomElement: () => true });
-  const page = setup();
-  await page.showPage();
-  const html = await renderToString(createSSRApp({ setup: () => ({
+  return renderToString(createSSRApp({ setup: () => ({
     ...page, displayAvatar: '', displayName: '会员', assetUrl: (path) => path,
     cardUpgradeText: () => '',
   }), render }));
+}
+
+test('模板使用非循环手动滑动，预览卡不宣称已拥有权益或真实有效期', async () => {
+  assert.match(source, /<swiper\b[\s\S]*?:current="selectedLevelIndex"[\s\S]*?:circular="false"[\s\S]*?:autoplay="false"[\s\S]*?@change="onLevelChange"/);
+  const page = setup();
+  await page.showPage();
+  const html = await renderSwiper(page);
   const cards = html.split('<swiper-item').slice(1);
   assert.equal(cards.length, 3);
   assert.match(cards[1], /您已拥有/);
   assert.match(cards[1], /有效期至2027-12-14/);
   assert.match(cards[1], /当前等级/);
   assert.match(cards[2], /升级可享/);
-  assert.match(cards[2], /升级预览/);
+  assert.doesNotMatch(cards[2], /升级预览|level-status/);
   assert.doesNotMatch(cards[2], /您已拥有|有效期至/);
   assert.match(source, /左右滑动，查看各等级权益/);
   assert.match(source, /@tap="selectLevel\(index\)"/);

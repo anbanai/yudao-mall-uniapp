@@ -3,6 +3,7 @@
     <view class="page">
       <view class="member-shell" :key="memberSession">
         <swiper
+          v-if="memberCards.length"
           class="member-swiper"
           :current="selectedLevelIndex"
           :circular="false"
@@ -35,7 +36,7 @@
               <view class="member-rank">
                 <image v-if="!card.backgroundUrl && card.icon" class="level-badge" :src="assetUrl(card.icon)" mode="aspectFit" />
                 <text v-if="card.name" class="member-level">{{ card.name }}</text>
-                <text v-if="state.overview" class="level-status">{{ card.isCurrent ? '当前等级' : card.isUpgrade ? '升级预览' : '权益预览' }}</text>
+                <text v-if="!card.isUpgrade" class="level-status">{{ card.isCurrent ? '当前等级' : '权益预览' }}</text>
               </view>
             </view>
           </swiper-item>
@@ -162,8 +163,11 @@
     };
     const levels = [...(overview?.levels || [])];
     const currentIndex = levels.findIndex((item) => item.level === current.level);
-    if (currentIndex < 0) levels.push(current);
-    else levels[currentIndex] = { ...levels[currentIndex], ...current };
+    // 未定级时接口返回 0，不额外生成默认会员卡。
+    if (current.level > 0) {
+      if (currentIndex < 0) levels.push(current);
+      else levels[currentIndex] = { ...levels[currentIndex], ...current };
+    }
     return levels.sort((left, right) => left.level - right.level).map((card) => ({
       ...card,
       isCurrent: card.level === current.level,
@@ -171,7 +175,7 @@
       benefitCount: (card.benefits || []).filter((item) => item.active).length,
     }));
   });
-  const selectedCard = computed(() => memberCards.value[selectedLevelIndex.value] || memberCards.value[0]);
+  const selectedCard = computed(() => memberCards.value[selectedLevelIndex.value] || memberCards.value[0] || {});
   const visibleBenefits = computed(() => selectedCard.value.benefits || []);
   const displayName = computed(() => state.overview?.nickname || user.userInfo?.nickname || '会员');
   const displayAvatar = computed(() => state.overview?.avatar || user.userInfo?.avatar || '');
@@ -203,7 +207,7 @@
   const upgradeText = computed(() => cardUpgradeText(selectedCard.value));
   function cardUpgradeText(card) {
     const overview = state.overview;
-    if (!overview) return '';
+    if (!overview || card.level == null) return '';
     if (card.isUpgrade) {
       return card.consumptionThreshold == null
         ? '升级条件请咨询客服'
@@ -281,7 +285,8 @@
       if (!isCurrent()) return;
       if (result?.code !== 0) throw new Error('权益加载失败');
       state.overview = result.data || { benefits: [], levels: [] };
-      selectLevel(memberCards.value.findIndex((card) => card.isCurrent));
+      selectedLevelIndex.value = Math.max(0, memberCards.value.findIndex((card) => card.isCurrent));
+      popupBenefit.value = null;
       // #ifdef MP-WEIXIN
       if (!preserveRecoveryReceipt && state.overview.youzanAssetsRecovered === false && recoveryState.action === 'done') {
         Object.assign(recoveryState, { action: '', message: '', resultOpen: false, resultTitle: '', rows: [] });
