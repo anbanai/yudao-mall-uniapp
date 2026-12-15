@@ -108,7 +108,7 @@
   import dayjs from 'dayjs';
   import sheep from '@/sheep';
   import SignInApi from '@/sheep/api/member/signin';
-  import { buildCalendar, signDate } from './sign-calendar.mjs';
+  import { buildCalendar, formatSignDate, signDate } from './sign-calendar.mjs';
   import { createSignActions } from './sign-actions.mjs';
 
   const navbarHeight = sheep.$platform.navbar;
@@ -133,6 +133,8 @@
   const period = computed(() =>
     rule.value
       ? [rule.value.periodStart, rule.value.periodEnd]
+          .map(formatSignDate)
+          .filter(Boolean)
           .map((date) => date.replace(/-/g, '.'))
           .join(' - ')
       : '',

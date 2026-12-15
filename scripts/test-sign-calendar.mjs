@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildCalendar, signDate } from '../pages/app/sign-calendar.mjs';
+import { buildCalendar, formatSignDate, signDate } from '../pages/app/sign-calendar.mjs';
 import { createSignActions } from '../pages/app/sign-actions.mjs';
 
 test('the sign-in date rolls over at midnight GMT+8, independent of device time zone', () => {
@@ -92,4 +92,27 @@ test('cross-month periods distinguish unavailable dates from unsigned days', () 
   assert.equal(march[6].outside, false);
   assert.equal(march[7].outside, true);
   assert.equal(march.length, 36);
+});
+
+test('Jackson LocalDate arrays are normalized for period labels and calendar comparisons', () => {
+  assert.equal(formatSignDate([2026, 12, 15]), '2026-12-15');
+  assert.equal(formatSignDate('2026-12-15'), '2026-12-15');
+  assert.equal(formatSignDate([2024, 2, 30]), '');
+
+  const days = buildCalendar('2024-02', {
+    rule: { periodStart: [2024, 2, 28], periodEnd: [2024, 3, 2] },
+    signedDates: [
+      [2024, 2, 29],
+      [2024, 3, 1],
+    ],
+  });
+  assert.equal(days.find((day) => day.key === '2024-02-27').outside, true);
+  assert.equal(days.find((day) => day.key === '2024-02-28').outside, false);
+  assert.equal(days.find((day) => day.key === '2024-02-29').signed, true);
+  assert.doesNotThrow(() =>
+    buildCalendar('2024-02', {
+      rule: { periodStart: [2024, 2, 1], periodEnd: [2024, 2, 29] },
+      signedDates: null,
+    }),
+  );
 });
