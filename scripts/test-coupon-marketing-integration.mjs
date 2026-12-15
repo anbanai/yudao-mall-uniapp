@@ -73,27 +73,166 @@ assert.deepEqual(links, [
   ['/pages/coupon/list', { templateId: 32, type: 'unused' }],
   ['/pages/goods/list'],
 ]);
-const resolvePromotionCode = new Function('options',
-  detail.slice(detail.indexOf('const scannedCode ='), detail.indexOf('if (state.promotionCode) {', detail.indexOf('const scannedCode =')))
-    .replace('state.promotionCode =', 'return'));
+const { parseCouponDetailEntry } = await import('../sheep/helper/couponDetail.mjs');
 const code = '0123456789abcdef'.repeat(2);
-assert.equal(resolvePromotionCode({ scene: code }), code);
-assert.equal(resolvePromotionCode({ promotionCode: code }), code);
-assert.equal(resolvePromotionCode({ scene: '123' }), '');
-const boot = detail.slice(detail.indexOf('  onLoad(async (options)'), detail.indexOf('  // 上拉加载更多'));
-let finishTenant;
-const tenant = new Promise((resolve) => { finishTenant = resolve; });
-const scanned = {};
-let lookups = 0;
-const runPage = new Function('onLoad', 'state', 'ensureTenantReady', 'CouponApi', 'getCouponContent',
-  'return ' + boot.trim());
-const loading = runPage((handler) => handler({ scene: code }), scanned, () => tenant,
-  { resolveCouponPromotion: async () => { lookups++; return { code: 0, data: { templateId: 7 } }; } }, () => {});
-assert.equal(lookups, 0);
-finishTenant(true);
-await loading;
-assert.equal(scanned.id, 7);
-assert.equal(lookups, 1);
+assert.deepEqual(parseCouponDetailEntry({ scene: code }), { id: 0, couponId: 0, promotionCode: code });
+assert.equal(parseCouponDetailEntry({ scene: encodeURIComponent(code) }).promotionCode, code);
+assert.deepEqual(parseCouponDetailEntry({ id: '12', couponId: '8.5', promotionCode: 'broken' }), {
+  id: 12, couponId: 0, promotionCode: '',
+});
+assert.equal(parseCouponDetailEntry({ id: '1e100' }).id, 0);
+
+const loadCouponDetailSource = detail.slice(
+  detail.indexOf('  async function loadCouponDetail(options = {}) {'),
+  detail.indexOf('  function retryLoad()'),
+);
+const makeDetailState = () => ({
+  status: 'ready', error: '', coupon: { id: 99 }, promotion: { templateId: 88 }, newcomer: { canTake: true },
+  pagination: { list: [1], total: 10, pageNo: 4 }, tabMaps: [1], id: 99, couponId: 77, promotionCode: 'old-code',
+  exchangeProduct: { id: 3 }, categoryId: 5, currentTab: 2, loadStatus: 'more',
+});
+const createLoadCouponDetail = (state, couponApi, getCouponContent, ensureTenantReady = async () => true) => new Function(
+  'state', 'parseCouponDetailEntry', 'ensureTenantReady', 'CouponApi', 'getCouponContent',
+  `${loadCouponDetailSource}; return loadCouponDetail;`,
+)(state, parseCouponDetailEntry, ensureTenantReady, couponApi, getCouponContent);
+let resolveReads = 0;
+let couponTemplateDetailReads = 0;
+const unknownState = makeDetailState();
+const loadUnknownPromotion = createLoadCouponDetail(unknownState, {
+  resolveCouponPromotion: async () => { resolveReads++; return { code: 0, data: null }; },
+}, async () => { couponTemplateDetailReads++; return true; });
+assert.equal(await loadUnknownPromotion({ scene: code }), false);
+assert.equal(unknownState.status, 'error');
+assert.equal(unknownState.error, '暂时无法加载该推广链接');
+assert.equal(resolveReads, 1);
+assert.equal(couponTemplateDetailReads, 0, '未知推广码不能继续请求优惠券模板');
+assert.deepEqual(unknownState.pagination.list, []);
+assert.equal(unknownState.pagination.total, 0);
+assert.equal(unknownState.pagination.pageNo, 1);
+assert.equal(unknownState.exchangeProduct, null);
+assert.equal(unknownState.categoryId, 0);
+assert.equal(unknownState.currentTab, 0);
+assert.equal(unknownState.loadStatus, '');
+
+let finishTenantGate;
+const tenantGate = new Promise((resolve) => { finishTenantGate = resolve; });
+let validPromotionReads = 0;
+let validTemplateReads = 0;
+const validPromotionState = makeDetailState();
+const loadValidPromotion = createLoadCouponDetail(validPromotionState, {
+  resolveCouponPromotion: async () => {
+    validPromotionReads++;
+    return { code: 0, data: { templateId: 7 } };
+  },
+}, async () => {
+  validTemplateReads++;
+  validPromotionState.coupon = { id: 7 };
+  return true;
+}, () => tenantGate);
+const pendingPromotionLoad = loadValidPromotion({ scene: code });
+await Promise.resolve();
+assert.equal(validPromotionReads, 0, '租户解析完成前不能查询推广码');
+finishTenantGate(true);
+assert.equal(await pendingPromotionLoad, true);
+assert.equal(validPromotionReads, 1);
+assert.equal(validTemplateReads, 1);
+assert.equal(validPromotionState.id, 7);
+assert.equal(validPromotionState.status, 'ready');
+
+const emptyState = makeDetailState();
+const loadEmptyEntry = createLoadCouponDetail(emptyState, {
+  resolveCouponPromotion: async () => assert.fail('空参数不能请求推广码解析'),
+}, async () => { couponTemplateDetailReads++; return true; });
+assert.equal(await loadEmptyEntry({ id: 'invalid', couponId: '0' }), false);
+assert.equal(emptyState.status, 'error');
+assert.match(emptyState.error, /缺少有效参数/);
+assert.equal(couponTemplateDetailReads, 0, '空参数不能请求 couponId=0 或优惠券模板');
+assert.match(detail, /v-if="state\.status === 'ready'"/);
+assert.match(detail, /state\.status === 'loading'[\s\S]*?优惠券暂时无法加载/);
+
+const getCouponContentSource = detail.slice(
+  detail.indexOf('  async function getCouponContent() {'),
+  detail.indexOf('  async function loadCouponDetail(options = {}) {'),
+);
+const createGetCouponContent = (state, couponApi) => new Function(
+  'state', 'CouponApi', 'SpuApi', 'getGoodsListById', 'getCategoryList',
+  `${getCouponContentSource}; return getCouponContent;`,
+)(state, couponApi, {}, async () => {}, async () => {});
+const invalidCouponState = { id: 7, couponId: 0, coupon: {}, newcomer: null, error: '' };
+const loadInvalidCoupon = createGetCouponContent(invalidCouponState, {
+  getCouponTemplate: async () => ({ code: 0, data: null }),
+});
+assert.equal(await loadInvalidCoupon(), false);
+assert.equal(invalidCouponState.error, '优惠券信息不存在或已失效');
+assert.match(detail, /!data[\s\S]*?优惠券信息不存在或已失效/);
+
+const loginCouponState = { id: 7, couponId: 0, coupon: {}, newcomer: null, error: '' };
+const loadLoginCoupon = createGetCouponContent(loginCouponState, {
+  getCouponTemplate: async () => ({ code: 0, data: { id: 7, canTake: false, reasonCode: 'LOGIN_REQUIRED' } }),
+  getNewcomerCoupon: async () => ({ code: 0, data: null }),
+});
+assert.equal(await loadLoginCoupon(), true);
+const eligibilitySource = detail.slice(
+  detail.indexOf('  const requiresLogin = computed('),
+  detail.indexOf('\n\n  function onTabsChange'),
+);
+const eligibility = new Function('computed', 'state',
+  `${eligibilitySource}; return { requiresLogin, canClaimTemplate };`,
+)((getter) => ({ get value() { return getter(); } }), loginCouponState);
+assert.equal(eligibility.requiresLogin.value, true);
+assert.equal(eligibility.canClaimTemplate.value, true);
+const markClaimedSource = detail.slice(
+  detail.indexOf('  function markCouponClaimed() {'),
+  detail.indexOf('  async function getCoupon() {'),
+);
+const markCouponClaimed = new Function('state', `${markClaimedSource}; return markCouponClaimed;`)(loginCouponState);
+loginCouponState.newcomer = { canTake: true, reasonCode: 'LOGIN_REQUIRED' };
+markCouponClaimed();
+assert.equal(loginCouponState.coupon.canTake, false);
+assert.equal(loginCouponState.coupon.reasonCode, 'CLAIMED');
+assert.equal(loginCouponState.newcomer.canTake, false);
+assert.equal(loginCouponState.newcomer.reasonCode, 'CLAIMED');
+assert.equal(eligibility.requiresLogin.value, false, '成功领取后不能沿用领取前的登录资格状态');
+assert.equal(eligibility.canClaimTemplate.value, false, '成功领取后按钮必须禁用');
+const getCouponSource = detail.slice(
+  detail.indexOf('  function markCouponClaimed() {'),
+  detail.indexOf('  function handleCouponAction() {'),
+);
+const createGetCoupon = (state, couponApi) => new Function(
+  'state', 'sheep', 'CouponApi', 'uni',
+  `${getCouponSource}; return getCoupon;`,
+)(state, { $router: { requireFormalAuth: (run) => run() } }, couponApi, { showToast() {} });
+const promotionClaimState = {
+  promotionCode: code, coupon: { canTake: true }, newcomer: { canTake: true }, id: 7,
+};
+await createGetCoupon(promotionClaimState, {
+  takeCouponPromotion: async () => ({ code: 0, data: [123] }),
+})();
+assert.equal(promotionClaimState.coupon.canTake, false);
+assert.equal(promotionClaimState.newcomer.canTake, false);
+const unavailableState = {
+  promotionCode: '', coupon: { newcomerOnly: true, canTake: true }, newcomer: { canTake: true }, id: 7,
+};
+await createGetCoupon(unavailableState, {
+  takeNewcomerCoupon: async () => ({
+    code: 0, data: { canTake: false, reasonCode: 'TEMPLATE_EXHAUSTED', reason: '已领完' },
+  }),
+})();
+assert.equal(unavailableState.coupon.canTake, false);
+assert.equal(unavailableState.newcomer.reasonCode, 'TEMPLATE_EXHAUSTED');
+assert.equal(unavailableState.newcomer.claimed, undefined, '不可领取结果不能被标记为领取成功');
+assert.match(detail, /requiresLogin \? '登录领取'/);
+assert.ok(detail.includes(':disabled="state.id > 0 ? !canClaimTemplate : state.coupon.status !== 1"'));
+assert.ok(detail.includes("state.status !== 'ready' || state.coupon.productScope !== 3"));
+const loadMoreSource = detail.slice(
+  detail.indexOf('  function loadMore() {'),
+  detail.indexOf('  onLoad('),
+);
+let categoryPageReads = 0;
+const loadMore = new Function('state', 'getGoodsListByCategory',
+  `${loadMoreSource}; return loadMore;`)({ status: 'error', coupon: { productScope: 3 }, loadStatus: 'more' }, () => categoryPageReads++);
+loadMore();
+assert.equal(categoryPageReads, 0, '错误态不能加载适用商品分页');
 assert.match(detail, /state\.promotion\.miniProgramPath/);
 assert.match(detail, /takeCouponPromotion\(state\.promotionCode\)/);
 assert.ok(detail.indexOf("reasonCode === 'CLAIMED'") < detail.indexOf('!result.data?.canTake'));

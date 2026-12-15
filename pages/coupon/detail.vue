@@ -1,7 +1,7 @@
 <!-- 优惠券详情  -->
 <template>
   <s-layout title="优惠券详情" :onShareAppMessage="shareInfo">
-    <view class="bg-white">
+    <view v-if="state.status === 'ready'" class="bg-white">
       <!-- 详情卡片 -->
       <view class="detail-wrap ss-p-20">
         <view class="detail-box">
@@ -35,17 +35,14 @@
             <button
               v-else
               class="ss-reset-button ss-m-b-30"
-              :class="state.coupon.canTake || state.coupon.status === 1 ? 'use-btn' : 'disable-btn'"
-              :disabled="state.id > 0
-                ? !(state.newcomer?.canTake || state.newcomer?.reasonCode === 'LOGIN_REQUIRED' || state.coupon.canTake)
-                : state.coupon.status !== 1"
+              :class="canClaimTemplate ? 'use-btn' : state.coupon.status === 1 ? 'use-btn' : 'disable-btn'"
+              :disabled="state.id > 0 ? !canClaimTemplate : state.coupon.status !== 1"
               @click="handleCouponAction"
             >
-              <text v-if="state.id > 0">{{ state.newcomer?.reasonCode === 'LOGIN_REQUIRED' ? '登录领取' : state.newcomer?.canTake || state.coupon.canTake ? '立即领取' : '暂不可领' }}</text>
+              <text v-if="state.id > 0">{{ requiresLogin ? '登录领取' : canClaimTemplate ? '立即领取' : '暂不可领' }}</text>
               <text v-else>{{ state.coupon.status === 1 ? '去使用' : state.coupon.status === 2 ? '已使用' : '已过期' }}</text>
             </button>
             <view v-if="state.newcomer?.reason && state.newcomer.reasonCode !== 'LOGIN_REQUIRED'" class="coupon-reason">{{ state.newcomer.reason }}</view>
-            <view v-if="state.promotionError" class="promotion-error">{{ state.promotionError }}</view>
             <view class="time ss-m-y-30" v-if="state.coupon.validityType === 2">
               有效期：领取后 {{ state.coupon.fixedEndTerm }} 天内可用
             </view>
@@ -147,6 +144,13 @@
         text="暂无商品"
       />
     </view>
+    <view v-else class="coupon-detail-state ss-flex-col ss-col-center ss-row-center">
+      <text v-if="state.status === 'loading'">正在加载优惠券…</text>
+      <template v-else>
+        <text class="coupon-detail-error">{{ state.error || '优惠券暂时无法加载' }}</text>
+        <button class="ss-reset-button coupon-retry" @tap="retryLoad">重新加载</button>
+      </template>
+    </view>
   </s-layout>
 </template>
 
@@ -161,14 +165,17 @@
   import SpuApi from '@/sheep/api/product/spu';
   import CategoryApi from '@/sheep/api/product/category';
   import { resetPagination } from '@/sheep/helper/utils';
+  import { parseCouponDetailEntry } from '@/sheep/helper/couponDetail.mjs';
 
   const state = reactive({
+    status: 'loading',
+    error: '',
+    entryOptions: {},
     id: 0, // 优惠劵模版编号 templateId
     couponId: 0, // 用户优惠劵编号 couponId
     coupon: {}, // 优惠劵信息
     promotionCode: '',
     promotion: null,
-    promotionError: '',
     newcomer: null,
     exchangeProduct: null,
 
@@ -194,6 +201,13 @@
     }
     return info;
   });
+
+  const requiresLogin = computed(() =>
+    state.newcomer?.reasonCode === 'LOGIN_REQUIRED' || state.coupon.reasonCode === 'LOGIN_REQUIRED',
+  );
+  const canClaimTemplate = computed(() =>
+    Boolean(state.coupon.canTake || state.newcomer?.canTake || requiresLogin.value),
+  );
 
   function onTabsChange(e) {
     resetPagination(state.pagination);
@@ -243,6 +257,21 @@
   }
 
   // 领取优惠劵
+  function markCouponClaimed() {
+    state.coupon.canTake = false;
+    state.coupon.claimed = true;
+    state.coupon.reasonCode = 'CLAIMED';
+    if (state.newcomer) {
+      state.newcomer = {
+        ...state.newcomer,
+        canTake: false,
+        claimed: true,
+        reasonCode: 'CLAIMED',
+        reason: '领取成功',
+      };
+    }
+  }
+
   async function getCoupon() {
     await sheep.$router.requireFormalAuth(async () => {
       let result;
@@ -271,12 +300,12 @@
       }
       if (result.data?.reasonCode === 'ALREADY_TAKEN') {
         uni.showToast({ title: result.data.reason || '新人券已领取', icon: 'none' });
-        state.coupon.canTake = false;
+        markCouponClaimed();
         return;
       }
       uni.showToast({ title: '领取成功', icon: 'success' });
       if (state.promotionCode || state.newcomer?.templateId) {
-        state.coupon.canTake = false;
+        markCouponClaimed();
         return;
       }
       setTimeout(getCouponContent, 600);
@@ -314,61 +343,122 @@
 
   // 加载优惠劵信息
   async function getCouponContent() {
-    const { code, data } =
-      state.id > 0
-        ? await CouponApi.getCouponTemplate(state.id)
-        : await CouponApi.getCoupon(state.couponId);
-    if (code !== 0) {
-      return;
+    const result = state.id > 0
+      ? await CouponApi.getCouponTemplate(state.id)
+      : await CouponApi.getCoupon(state.couponId);
+    const data = result?.data;
+    if (result?.code !== 0 || !data || typeof data !== 'object' || !Number.isSafeInteger(Number(data.id)) || Number(data.id) <= 0) {
+      state.error = result?.msg || '优惠券信息不存在或已失效';
+      return false;
     }
     state.coupon = data;
-    if (data.couponType === 2 && data.exchangeSpuId) {
-      const exchangeResult = await SpuApi.getSpuDetail(data.exchangeSpuId);
-      state.exchangeProduct = exchangeResult?.code === 0 ? exchangeResult.data : null;
-    }
+
     if (state.id > 0) {
-      const qualification = await CouponApi.getNewcomerCoupon(state.id);
-      state.newcomer = qualification?.code === 0 ? qualification.data : null;
-      if (state.newcomer) {
-        state.coupon.canTake = Boolean(state.newcomer.canTake || state.newcomer.reasonCode === 'LOGIN_REQUIRED');
+      try {
+        const qualification = await CouponApi.getNewcomerCoupon(state.id);
+        state.newcomer = qualification?.code === 0 ? qualification.data : null;
+      } catch (error) {
+        console.warn('读取优惠券领取资格失败', error);
+        state.newcomer = null;
+      }
+    }
+    if (data.couponType === 2 && data.exchangeSpuId) {
+      try {
+        const exchangeResult = await SpuApi.getSpuDetail(data.exchangeSpuId);
+        state.exchangeProduct = exchangeResult?.code === 0 ? exchangeResult.data : null;
+      } catch (error) {
+        console.warn('读取兑换商品失败', error);
       }
     }
     // 不同指定范围，加载不同数据
-    if (state.coupon.productScope === 2) {
-      await getGoodsListById();
-    } else if (state.coupon.productScope === 3) {
-      await getCategoryList();
+    try {
+      if (data.productScope === 2) {
+        await getGoodsListById();
+      } else if (data.productScope === 3) {
+        await getCategoryList();
+      }
+    } catch (error) {
+      console.warn('读取优惠券适用范围失败', error);
     }
+    return true;
+  }
+
+  async function loadCouponDetail(options = {}) {
+    state.status = 'loading';
+    state.error = '';
+    state.coupon = {};
+    state.promotion = null;
+    state.newcomer = null;
+    state.exchangeProduct = null;
+    state.pagination.list = [];
+    state.pagination.total = 0;
+    state.pagination.pageNo = 1;
+    state.categoryId = 0;
+    state.currentTab = 0;
+    state.loadStatus = '';
+    state.tabMaps = [];
+    const entry = parseCouponDetailEntry(options);
+    state.id = entry.id;
+    state.couponId = entry.couponId;
+    state.promotionCode = entry.promotionCode;
+    try {
+      if (state.promotionCode) {
+        if (!(await ensureTenantReady())) {
+          state.status = 'error';
+          state.error = '商城信息加载失败，请重新进入';
+          return false;
+        }
+        const promotionResult = await CouponApi.resolveCouponPromotion(state.promotionCode);
+        state.promotion = promotionResult?.code === 0 ? promotionResult.data : null;
+        const templateId = Number(state.promotion?.templateId);
+        if (!Number.isSafeInteger(templateId) || templateId <= 0) {
+          state.status = 'error';
+          state.error = promotionResult?.msg || '暂时无法加载该推广链接';
+          return false;
+        }
+        state.id = templateId;
+      }
+      if (state.id <= 0 && state.couponId <= 0) {
+        state.status = 'error';
+        state.error = '优惠券链接缺少有效参数，请重新扫码';
+        return false;
+      }
+      const loaded = await getCouponContent();
+      if (!loaded) {
+        state.status = 'error';
+        return false;
+      }
+      state.status = 'ready';
+      return true;
+    } catch (error) {
+      console.error('加载优惠券详情失败', error);
+      state.status = 'error';
+      state.error = '优惠券加载失败，请检查网络后重试';
+      return false;
+    }
+  }
+
+  function retryLoad() {
+    return loadCouponDetail(state.entryOptions);
   }
 
   // 加载更多
   function loadMore() {
-    if (state.loadStatus === 'noMore') {
+    if (state.status !== 'ready' || state.coupon.productScope !== 3
+      || state.loadStatus === 'loading' || state.loadStatus === 'noMore') {
       return;
     }
     state.pagination.pageNo++;
     getGoodsListByCategory();
   }
 
-  onLoad(async (options) => {
-    state.id = Number(options.id || 0);
-    state.couponId = Number(options.couponId || 0);
-    const scannedCode = /^[a-f0-9]{32}$/i.test(options.scene || '') ? options.scene : '';
-    state.promotionCode = options.promotionCode || scannedCode;
-    if (state.promotionCode) {
-      if (!(await ensureTenantReady())) {
-        state.promotionError = '商城信息加载失败，请重新进入';
-        return;
-      }
-      const promotionResult = await CouponApi.resolveCouponPromotion(state.promotionCode);
-      state.promotion = promotionResult?.code === 0 ? promotionResult.data : null;
-      if (!state.promotion) {
-        state.promotionError = promotionResult?.msg || '暂时无法加载该推广链接';
-        return;
-      }
-      state.id = Number(state.promotion.templateId);
-    }
-    await getCouponContent(state.id, state.couponId);
+  onLoad((options = {}) => {
+    state.entryOptions = { ...options };
+    loadCouponDetail(state.entryOptions).catch((error) => {
+      console.error('加载优惠券详情失败', error);
+      state.status = 'error';
+      state.error = '优惠券加载失败，请检查网络后重试';
+    });
   });
 
   // 上拉加载更多
@@ -378,6 +468,24 @@
 </script>
 
 <style lang="scss" scoped>
+  .coupon-detail-state {
+    min-height: 50vh;
+    padding: 48rpx;
+    color: #666;
+  }
+
+  .coupon-detail-error {
+    text-align: center;
+  }
+
+  .coupon-retry {
+    margin-top: 32rpx;
+    padding: 16rpx 48rpx;
+    border-radius: 999rpx;
+    background: #ff6a00;
+    color: #fff;
+  }
+
   .goods-title {
     font-size: 34rpx;
     font-weight: bold;
