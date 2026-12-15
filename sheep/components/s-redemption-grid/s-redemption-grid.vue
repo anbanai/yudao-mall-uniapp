@@ -106,16 +106,24 @@
     margin: 0 0 6rpx;
     font-size: 24rpx;
   }
+  .points .product-bottom {
+    flex-wrap: nowrap;
+  }
   .points .price {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    white-space: nowrap;
     font-size: 34rpx;
     gap: 6rpx;
     text { font-size: 23rpx; }
   }
   .coin { width: 28rpx; height: 28rpx; }
   .exchange {
+    flex: 0 0 auto;
     height: 50rpx;
     padding: 0 18rpx;
-    margin-left: auto;
+    margin-left: 8rpx;
     font-size: 24rpx;
   }
 </style>
