@@ -109,6 +109,7 @@
   import { onShow, onPageScroll, onPullDownRefresh } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import { showAuthModal } from '@/sheep/hooks/useModal';
+  import { isDisabledWalletLink } from '@/sheep/helper/walletLink.mjs';
   import { useUserAvatar } from '@/sheep/hooks/useUserAvatar';
 
   // 隐藏原生tabBar
@@ -151,7 +152,7 @@
   const configuredShortcuts = computed(() => {
     const configured = memberConfig.value.shortcuts;
     const source = Array.isArray(configured) ? configured : defaultShortcuts;
-    return source.filter((item) => item.visible !== false);
+    return source.filter((item) => item.visible !== false && !isDisabledWalletLink(item.path));
   });
   const shortcutSections = computed(() => ({
     member: configuredShortcuts.value.filter((item) => item.section === 'member'),

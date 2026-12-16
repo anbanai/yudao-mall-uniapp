@@ -36,10 +36,13 @@
 <script setup>
   import { computed, unref } from 'vue';
   import sheep from '@/sheep';
+  import { filterWalletLinks } from '@/sheep/helper/walletLink.mjs';
   import SuTabbar from '@/sheep/ui/su-tabbar/su-tabbar.vue';
 
   const tabbar = computed(() => {
-    return sheep.$store('app').template.basic?.tabbar;
+    const config = sheep.$store('app').template.basic?.tabbar;
+    const items = filterWalletLinks(config?.items);
+    return items === config?.items ? config : { ...config, items };
   });
 
   const tabbarStyle = computed(() => {

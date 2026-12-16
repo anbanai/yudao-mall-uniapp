@@ -364,6 +364,7 @@
                     "group": "用户中心"
                   }
                 },
+				// #ifndef MP-WEIXIN
 				{
 					"path": "wallet/money",
 					"style": {
@@ -376,6 +377,7 @@
 						"group": "用户中心"
 					}
 				},
+				// #endif
 				{
 					"path": "wallet/score",
 					"style": {

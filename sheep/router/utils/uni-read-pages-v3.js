@@ -3,13 +3,16 @@ Object.defineProperty(exports, '__esModule', {
   value: true,
 });
 const fs = require('fs');
+import { preJson } from '@dcloudio/uni-cli-shared';
 import stripJsonComments from './strip-json-comments';
 import { isArray, isEmpty } from 'lodash';
 
 class TransformPages {
   constructor({ includes, pagesJsonDir }) {
     this.includes = includes;
-    this.uniPagesJSON = JSON.parse(stripJsonComments(fs.readFileSync(pagesJsonDir, 'utf-8')));
+    // 与 uni-app 的页面注册保持一致，避免已排除的页面仍触发登录拦截。
+    const source = preJson(fs.readFileSync(pagesJsonDir, 'utf-8'), pagesJsonDir);
+    this.uniPagesJSON = JSON.parse(stripJsonComments(source));
     this.routes = this.getPagesRoutes().concat(this.getSubPackagesRoutes());
     this.tabbar = this.getTabbarRoutes();
     this.routesMap = this.transformPathToKey(this.routes);

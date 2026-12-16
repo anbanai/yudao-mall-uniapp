@@ -4,6 +4,7 @@
     class="ss-wallet-menu-wrap ss-flex ss-col-center"
     :style="[bgStyle, { marginLeft: `${data.space}px` }]"
   >
+    <!-- #ifndef MP-WEIXIN -->
     <view
       class="menu-item ss-flex-1 ss-flex-col ss-row-center ss-col-center"
       @tap="sheep.$router.go('/pages/user/wallet/money')"
@@ -14,6 +15,7 @@
       </view>
       <view class="menu-title ss-m-t-28">账户余额</view>
     </view>
+    <!-- #endif -->
     <view
       class="menu-item ss-flex-1 ss-flex-col ss-row-center ss-col-center"
       @tap="sheep.$router.go('/pages/user/wallet/score')"
@@ -38,6 +40,7 @@
       </view>
       <view class="menu-title ss-m-t-28">优惠券</view>
     </view>
+    <!-- #ifndef MP-WEIXIN -->
     <view
       class="menu-item ss-flex-col ss-row-center ss-col-center menu-wallet"
       @tap="sheep.$router.go('/pages/user/wallet/money')"
@@ -49,6 +52,7 @@
       />
       <view class="menu-title ss-m-t-30">我的钱包</view>
     </view>
+    <!-- #endif -->
   </view>
 </template>
 
@@ -58,7 +62,10 @@
    */
   import { computed } from 'vue';
   import sheep from '@/sheep';
+  // #ifndef MP-WEIXIN
   import { fen2yuan } from '../../hooks/useGoods';
+  const userWallet = computed(() => sheep.$store('user').userWallet);
+  // #endif
 
   // 接收参数
   const props = defineProps({
@@ -84,7 +91,6 @@
     };
   });
 
-  const userWallet = computed(() => sheep.$store('user').userWallet);
   const userInfo = computed(() => sheep.$store('user').userInfo);
   const numData = computed(() => sheep.$store('user').numData);
 </script>

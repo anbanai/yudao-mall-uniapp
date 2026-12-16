@@ -51,6 +51,7 @@
    */
   import { computed, unref } from 'vue';
   import sheep from '@/sheep';
+  import { filterWalletLinks } from '@/sheep/helper/walletLink.mjs';
   import Navbar from './components/navbar.vue';
   import NavbarItem from './components/navbar-item.vue';
   import { showMenuTools } from '@/sheep/hooks/useModal';
@@ -84,7 +85,7 @@
   });
   const navList = computed(() => {
     // #ifdef MP
-    return props.data.mpCells || [];
+    return filterWalletLinks(props.data.mpCells || []);
     // #endif
     return props.data.otherCells || [];
   });

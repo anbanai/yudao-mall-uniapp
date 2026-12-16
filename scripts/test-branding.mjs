@@ -1,3 +1,4 @@
+import { preJson } from '@dcloudio/uni-cli-shared';
 import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -5,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(await readFile(resolve(projectRoot, 'manifest.json'), 'utf8'));
-const pages = JSON.parse(await readFile(resolve(projectRoot, 'pages.json'), 'utf8'));
+const pages = JSON.parse(preJson(await readFile(resolve(projectRoot, 'pages.json'), 'utf8')));
 const packageInfo = JSON.parse(await readFile(resolve(projectRoot, 'package.json'), 'utf8'));
 const appStore = await readFile(resolve(projectRoot, 'sheep/store/app.js'), 'utf8');
 const configSource = await readFile(resolve(projectRoot, 'sheep/config/index.js'), 'utf8');

@@ -5,15 +5,15 @@
     <!-- 基础组件：公告栏 -->
     <s-notice-block v-if="type === 'NoticeBar'" :data="data" />
     <!-- 基础组件：菜单导航 -->
-    <s-menu-button v-if="type === 'MenuSwiper'" :data="data" :styles="styles" />
+    <s-menu-button v-if="type === 'MenuSwiper' && menuData" :data="menuData" :styles="styles" />
     <!-- 基础组件：列表导航 -->
-    <s-menu-list v-if="type === 'MenuList'" :data="data" />
+    <s-menu-list v-if="type === 'MenuList' && menuData" :data="menuData" />
     <!-- 基础组件：宫格导航 -->
-    <s-menu-grid v-if="type === 'MenuGrid'" :data="data" :styles="styles" />
+    <s-menu-grid v-if="type === 'MenuGrid' && menuData" :data="menuData" :styles="styles" />
     <!-- 基础组件：弹窗广告 -->
     <s-popup-image v-if="type === 'Popover'" :data="data" />
     <!-- 基础组件：悬浮按钮 -->
-    <s-float-menu v-if="type === 'FloatingActionButton'" :data="data" />
+    <s-float-menu v-if="type === 'FloatingActionButton' && menuData" :data="menuData" />
 
     <!-- 图文组件：图片展示 -->
     <s-image-block v-if="type === 'ImageBar'" :data="data" :styles="styles" />
@@ -87,6 +87,7 @@
 
 <script setup>
   import { computed } from 'vue';
+  import { filterWalletLinks } from '@/sheep/helper/walletLink.mjs';
   import { resolveDiyProductComponentType } from './block-item.mjs';
 
   /**
@@ -109,6 +110,12 @@
       type: Number,
       default: 0,
     },
+  });
+  const menuData = computed(() => {
+    const data = props.data;
+    const list = filterWalletLinks(data?.list);
+    if (list === data?.list) return data;
+    return list.length ? { ...data, list } : null;
   });
   const resolvedProductType = computed(() =>
     resolveDiyProductComponentType(props.type, props.data),

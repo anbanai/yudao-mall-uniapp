@@ -1,3 +1,4 @@
+import { preJson } from '@dcloudio/uni-cli-shared';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -18,7 +19,7 @@ const [pagesSource, shareModalSource, modalStoreSource, posterPageSource, global
     readProjectFile('sheep/scss/index.scss'),
   ]);
 
-const pagesConfig = JSON.parse(pagesSource);
+const pagesConfig = JSON.parse(preJson(pagesSource));
 const publicPackage = pagesConfig.subPackages.find(({ root }) => root === 'pages/public');
 
 assert.ok(
