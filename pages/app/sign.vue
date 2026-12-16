@@ -1,12 +1,12 @@
 <template>
-  <s-layout title="会员中心" navbar="none" :bgStyle="{ color: '#ffcc88' }">
-    <su-navbar statusBar title="会员中心" :leftWidth="44">
+  <s-layout title="签到中心" navbar="none" :bgStyle="{ color: '#ffcc88' }">
+    <su-navbar statusBar title="签到中心" :leftWidth="44">
       <template #left>
         <view class="home" role="button" aria-label="回到首页" @tap="goHome">
           <text class="sicon-home" />
         </view>
       </template>
-      <template #center><text class="nav-title">会员中心</text></template>
+      <template #center><text class="nav-title">签到中心</text></template>
     </su-navbar>
     <view class="sign-page" :style="{ minHeight: `calc(100vh - ${navbarHeight}px)` }">
       <view v-if="!rule" class="notice">
