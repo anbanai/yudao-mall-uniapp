@@ -71,6 +71,7 @@
 
         <view v-if="state.expandedCouponId === item.id" class="coupon-rules">
           <text class="coupon-rules-title">使用说明</text>
+          <text class="coupon-rules-copy">{{ couponProductRange(item).label }}</text>
           <text class="coupon-rules-copy">{{ item.description || fallbackDescription(item) }}</text>
         </view>
       </view>
@@ -96,7 +97,7 @@
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import SpuApi from '@/sheep/api/product/spu';
-  import { couponProducts } from './products.mjs';
+  import { couponProductRange, couponProducts } from './products.mjs';
   import CouponApi from '@/sheep/api/promotion/coupon';
 
   import { fen2yuanSimple } from '@/sheep/hooks/useGoods';

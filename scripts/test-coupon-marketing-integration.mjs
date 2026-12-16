@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { couponProductRange } from '../pages/coupon/products.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
@@ -155,9 +156,9 @@ const getCouponContentSource = detail.slice(
   detail.indexOf('  async function loadCouponDetail(options = {}) {'),
 );
 const createGetCouponContent = (state, couponApi) => new Function(
-  'state', 'CouponApi', 'SpuApi', 'getGoodsListById', 'getCategoryList',
+  'state', 'CouponApi', 'SpuApi', 'getGoodsListById', 'getCategoryList', 'productRange',
   `${getCouponContentSource}; return getCouponContent;`,
-)(state, couponApi, {}, async () => {}, async () => {});
+)(state, couponApi, {}, async () => {}, async () => {}, { get value() { return couponProductRange(state.coupon); } });
 const invalidCouponState = { id: 7, couponId: 0, coupon: {}, newcomer: null, error: '' };
 const loadInvalidCoupon = createGetCouponContent(invalidCouponState, {
   getCouponTemplate: async () => ({ code: 0, data: null }),

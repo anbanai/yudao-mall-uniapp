@@ -74,14 +74,14 @@
       <!-- 适用商品 -->
       <view
         class="all-user ss-flex ss-row-center ss-col-center"
-        v-if="state.coupon.productScope === 1"
+        v-if="productRange.kind === 'all'"
       >
-        全场通用
+        {{ productRange.label }}
       </view>
 
-      <su-sticky v-else bgColor="#fff">
+      <su-sticky v-else-if="productRange.kind !== 'exchange'" bgColor="#fff">
         <view class="goods-title ss-p-20">
-          {{ state.coupon.productScope === 2 ? '指定商品可用' : '指定分类可用' }}
+          {{ productRange.label }}
         </view>
         <su-tabs
           :scrollable="true"
@@ -92,7 +92,15 @@
         />
       </su-sticky>
       <!-- 指定商品 -->
-      <view v-if="state.coupon.productScope === 2">
+      <view v-if="productRange.kind === 'exclude'" class="excluded-products">
+        <view>以下商品不计入用券门槛，也不参与抵扣。</view>
+        <view v-for="item in state.pagination.list" :key="item.id" class="excluded-product">
+          <image v-if="item.picUrl" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
+          <text>{{ item.name }}</text>
+        </view>
+        <view v-if="!state.pagination.list.length">暂无可展示的商品</view>
+      </view>
+      <view v-if="productRange.kind === 'include'">
         <view v-for="(item, index) in state.pagination.list" :key="index">
           <s-goods-column
             class="ss-m-20"
@@ -166,6 +174,7 @@
   import CategoryApi from '@/sheep/api/product/category';
   import { resetPagination } from '@/sheep/helper/utils';
   import { parseCouponDetailEntry } from '@/sheep/helper/couponDetail.mjs';
+  import { couponProductRange } from './products.mjs';
 
   const state = reactive({
     status: 'loading',
@@ -190,6 +199,8 @@
     currentTab: 0, // 选中的 tabMaps 下标
     loadStatus: '',
   });
+
+  const productRange = computed(() => couponProductRange(state.coupon));
 
   const shareInfo = computed(() => {
     const info = sheep.$platform.share.getShareInfo({
@@ -233,6 +244,7 @@
 
   // 获得商品列表，指定商品范围
   async function getGoodsListById() {
+    if (!state.coupon.productScopeValues?.length) return;
     const { data, code } = await SpuApi.getSpuListByIds(state.coupon.productScopeValues.join(','));
     if (code !== 0) {
       return;
@@ -372,9 +384,9 @@
     }
     // 不同指定范围，加载不同数据
     try {
-      if (data.productScope === 2) {
+      if (productRange.value.kind === 'include' || productRange.value.kind === 'exclude') {
         await getGoodsListById();
-      } else if (data.productScope === 3) {
+      } else if (productRange.value.kind === 'category') {
         await getCategoryList();
       }
     } catch (error) {
@@ -490,6 +502,28 @@
     font-size: 34rpx;
     font-weight: bold;
     color: #333333;
+  }
+
+  .excluded-products {
+    padding: 0 20rpx 32rpx;
+    font-size: 26rpx;
+    line-height: 1.6;
+    color: #666;
+  }
+
+  .excluded-product {
+    display: flex;
+    align-items: center;
+    margin-top: 20rpx;
+    color: #333;
+
+    image {
+      flex: none;
+      width: 88rpx;
+      height: 88rpx;
+      margin-right: 20rpx;
+      border-radius: 8rpx;
+    }
   }
 
   .detail-wrap {
