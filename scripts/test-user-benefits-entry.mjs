@@ -104,21 +104,6 @@ assert.match(
   /\.benefit-icon-image\s*\{[^}]*width:\s*88rpx;[^}]*height:\s*88rpx/s,
   '上传图标应在设计尺寸的图标框内留出边距',
 );
-assert.match(
-  benefitsPage,
-  /\.asset-recovery\s*\{[^}]*margin:\s*20rpx 20rpx 16rpx/s,
-  '恢复按钮应与设计稿的左右内缩对齐',
-);
-assert.match(
-  benefitsPage,
-  /\.recovery-message\s*\{[^}]*background:\s*transparent/s,
-  '恢复状态应沿用设计稿的轻量文字样式',
-);
-assert.match(
-  benefitsPage,
-  /\.asset-recovery \.contact-button\s*\{[^}]*color:\s*#65482f/s,
-  '联系客服按钮文字不能与白色背景融在一起',
-);
 assert.match(benefitsPage, /<image v-if="displayAvatar"[^>]*>[\s\S]*?<view v-else class="avatar avatar-placeholder">茶<\/view>/, '未设置头像时显示茶');
 assert.match(benefitsPage, /<image v-if="item\.icon"[^>]*>[\s\S]*?<text v-else class="benefit-icon-fallback">茶<\/text>/, '未设置权益图标时显示茶');
 assert.match(benefitsPage, /visibleBenefits = computed\(\(\) => selectedCard\.value\.benefits/, '权益页应使用后端返回的所选等级权益');

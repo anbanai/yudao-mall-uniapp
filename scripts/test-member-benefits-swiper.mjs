@@ -4,7 +4,7 @@ import test from 'node:test';
 import { parse } from '@vue/compiler-sfc';
 import { computed, reactive, ref, watch, nextTick, compile, createSSRApp } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import { createRecovery, getMemberProgress } from '../sheep/helper/member.mjs';
+import { getMemberProgress } from '../sheep/helper/member.mjs';
 
 const source = readFileSync(new URL('../pages/user/benefits/index.vue', import.meta.url), 'utf8');
 const { descriptor } = parse(source);
@@ -27,13 +27,13 @@ function setup(data = overview()) {
   let showPage;
   const page = new Function(
     'computed', 'reactive', 'ref', 'watch', 'onShow', 'sheep', 'BenefitApi',
-    'sessionEpoch', 'UserApi', 'createRecovery', 'getMemberProgress', 'showAuthModal', 'showKefuModal',
+    'sessionEpoch', 'getMemberProgress',
     `${script}\nreturn { state, memberCards, selectedLevelIndex, selectedCard, visibleBenefits, upgradeText, popupBenefit, selectLevel, onLevelChange, memberCardStyle, openBenefitPopup, levelExpireText };`,
   )(
     computed, reactive, ref, watch, (callback) => { showPage = callback; },
     { $store: () => user, $url: { cdn: (path) => 'https://assets.example' + path } },
     { getOverview: async () => ({ code: 0, data: response }) }, () => epoch.value,
-    {}, createRecovery, getMemberProgress, () => {}, () => {},
+    getMemberProgress,
   );
   return { ...page, epoch, user, showPage, setResponse(data) { response = data; } };
 }
