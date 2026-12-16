@@ -285,46 +285,38 @@
           </view>
         </view>
         <template v-if="variant === 'point'">
-          <view class="md-point-meta ss-flex ss-col-center">
-            <view
-              v-if="goodsFields.price?.show"
-              class="md-point-score md-goods-price font-OPPOSANS"
-              :style="[{ color: goodsFields.price.color }]"
-            >
-              <image
-                :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
-                class="point-img"
-              ></image>
-              <text class="point-text">{{ data.point }}</text>
-            </view>
-            <text
-              v-if="goodsFields.price?.show && data.pointPrice > 0"
-              class="md-point-plus md-goods-price font-OPPOSANS"
-              :style="[{ color: goodsFields.price.color }]"
-            >
-              +
-            </text>
-            <view
-              v-if="goodsFields.price?.show && data.pointPrice > 0"
-              class="md-point-cash md-goods-price font-OPPOSANS"
-              :style="[{ color: goodsFields.price.color }]"
-            >
-              <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-              <text>{{ fen2yuan(data.pointPrice) }}</text>
-            </view>
-          </view>
-          <view class="md-point-action ss-flex ss-col-center ss-row-between">
-            <view
-              v-if="
-                shouldShowMarketPrice(data, goodsFields)
-              "
-              class="goods-origin-price font-OPPOSANS ss-flex"
-              :style="[{ color: originPriceColor }]"
-            >
-              <text class="price-unit ss-font-20">{{ priceUnit }}</text>
-              <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
+          <view class="md-point-action ss-flex ss-col-top">
+            <view class="md-point-meta ss-flex ss-col-center">
+              <view
+                v-if="goodsFields.price?.show"
+                class="md-point-score md-goods-price font-OPPOSANS"
+                :style="[{ color: goodsFields.price.color }]"
+              >
+                <image
+                  :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
+                  class="point-img"
+                ></image>
+                <text class="point-text">{{ data.point }}</text>
+              </view>
+              <view
+                v-if="goodsFields.price?.show && data.pointPrice > 0"
+                class="md-point-cash md-goods-price font-OPPOSANS"
+                :style="[{ color: goodsFields.price.color }]"
+              >
+                <text>+</text>
+                <text class="price-unit ss-font-24">{{ priceUnit }}</text>
+                <text>{{ fen2yuan(data.pointPrice) }}</text>
+              </view>
             </view>
             <slot name="cart" />
+          </view>
+          <view
+            v-if="shouldShowMarketPrice(data, goodsFields)"
+            class="goods-origin-price font-OPPOSANS ss-flex"
+            :style="[{ color: originPriceColor }]"
+          >
+            <text class="price-unit ss-font-20">{{ priceUnit }}</text>
+            <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
           </view>
         </template>
         <view v-else class="ss-flex ss-m-t-16">
@@ -1132,42 +1124,33 @@
     }
 
     &.goods-card--point {
-      .md-point-meta,
       .md-point-action {
-        width: 100%;
-        box-sizing: border-box;
-      }
-
-      .md-point-meta {
-        min-height: 36rpx;
         margin-top: 16rpx;
+        flex-wrap: nowrap;
         gap: 8rpx;
       }
 
-      .md-point-score {
-        display: flex;
-        align-items: center;
+      .md-point-meta {
+        flex: 1;
         min-width: 0;
+        flex-wrap: wrap;
+        column-gap: 8rpx;
       }
 
-      .md-point-score .point-text {
+      .md-point-score,
+      .md-point-cash {
+        display: flex;
+        align-items: center;
         white-space: nowrap;
       }
 
-      .md-point-action {
+      .md-point-score {
+        // 与兑换按钮等高，加价金额换行时仍保持首行对齐。
         min-height: 50rpx;
-        margin-top: 16rpx;
-        justify-content: space-between;
       }
 
       .md-point-cash {
-        line-height: 36rpx;
-      }
-
-      .md-point-action .cart-btn {
-        position: static;
-        flex-shrink: 0;
-        margin-left: auto;
+        font-size: 24rpx;
       }
     }
 

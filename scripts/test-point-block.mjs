@@ -86,25 +86,35 @@ assert.match(
   /\.goods-md-box:not\(\.goods-md-box--point\)/,
   'parent button positioning must exclude point card roots',
 );
+const pointTemplate = goodsColumnSource
+  .split(`<template v-if="variant === 'point'">`)[1]
+  .split('</template>')[0];
+const [priceArea, afterButton] = pointTemplate.split('<slot name="cart" />');
 assert.match(
-  goodsColumnSource,
-  /v-if="variant === 'point'"[\s\S]*class="md-point-meta[^"]*"[\s\S]*class="md-point-score[^"]*"[\s\S]*\{\{ data\.point \}\}[\s\S]*class="md-point-plus[^"]*"[\s\S]*class="md-point-cash[^"]*"[\s\S]*fen2yuan\(data\.pointPrice\)/,
-  'point cards must show points plus the cash price together on the second row',
+  priceArea,
+  /class="md-point-action ss-flex ss-col-top">\s*<view class="md-point-meta/,
+  'the button must stay on the first line when the cash amount wraps',
 );
 assert.match(
   goodsColumnSource,
-  /class="md-point-action[^"]*"[\s\S]*class="goods-origin-price[^"]*"[\s\S]*fen2yuan\(data\.marketPrice\)[\s\S]*<slot name="cart"/,
-  'point cards must show the original price and purchase control together on the third row',
+  /\.md-point-score\s*\{[^}]*min-height:\s*50rpx/,
+  'the points line must match the text button height',
+);
+assert.match(priceArea, /{{ data\.point }}[\s\S]*fen2yuan\(data\.pointPrice\)/);
+assert.match(
+  afterButton,
+  /^\s*<\/view>\s*<view[^>]*shouldShowMarketPrice[\s\S]*fen2yuan\(data\.marketPrice\)/,
+  'the button must end the points row before the optional original price',
 );
 assert.match(
   goodsColumnSource,
-  /\.md-point-meta[\s\S]*gap:\s*8rpx/,
-  'the point and cash price must stay visually grouped',
+  /\.md-point-action\s*\{[^}]*flex-wrap:\s*nowrap/,
+  'the redemption button must not wrap below the points',
 );
 assert.match(
   goodsColumnSource,
-  /\.md-point-action[\s\S]*justify-content:\s*space-between/,
-  'the cash price and purchase-control row must distribute its content without overlap',
+  /\.md-point-meta\s*\{[^}]*flex-wrap:\s*wrap/,
+  'long cash supplements can wrap within the price area',
 );
 assert.match(
   pointBlockSource,
