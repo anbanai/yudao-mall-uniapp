@@ -105,3 +105,164 @@ test('old and unrestricted general coupons ignore stale IDs, invalid restriction
     assert.deepEqual(await couponProducts(api, coupon, 1), { list: [], more: false });
   }
 });
+
+test('仅原价券先排除指定商品，再按有货规格过滤活动价、会员价并显示可用的最低价', async () => {
+  const coupon = {
+    ...general,
+    generalProductScope: 3,
+    productScopeValues: ['1'],
+    stackWithPromotion: false,
+    usePrice: 9900,
+  };
+  const list = [1, 2, 3, 4, 5].map((id) => ({ id, price: 5000, stock: 2 }));
+  const regular = { price: 8000, inStock: true };
+  const special = { price: 5000, inStock: true, activityPrice: 4000, promotionPrice: 4000 };
+  const batches = [];
+  const spuApi = {
+    getSpuPage: async () => ({ code: 0, data: { list, total: list.length } }),
+    getSettlementProduct: async (ids) => {
+      batches.push(ids);
+      return {
+        code: 0,
+        data: [
+          { spuId: '4', skus: [special, { ...regular, price: 9000 }, regular] },
+          { spuId: 3, skus: [{ ...regular, memberPrice: 6000, promotionPrice: 6000 }] },
+          { spuId: 2, skus: [special, { ...regular, inStock: false }] },
+          { spuId: 5, skus: [{ price: 0, inStock: true }] },
+        ],
+      };
+    },
+  };
+  const result = await couponProducts(spuApi, coupon, 1);
+  assert.deepEqual(result.list, [{ id: 4, price: 8000, stock: 2 }], '可凑单的原价规格应保留');
+  assert.deepEqual(batches, ['2,3,4,5']);
+  assert.match(couponProductRange(coupon).label, /原价/);
+  const stackable = await couponProducts(spuApi, { ...coupon, stackWithPromotion: true }, 1);
+  assert.deepEqual(stackable.list, list.slice(1));
+  assert.equal(batches.length, 1, '允许叠加时无需请求活动价');
+});
+
+test('仅原价券排除单件即享满减的商品，保留未达活动门槛和仅包邮的商品', async () => {
+  const coupon = {
+    status: 1,
+    productScope: 2,
+    productScopeValues: [1, 2, 3, 4],
+    stackWithPromotion: false,
+  };
+  const list = [1, 2, 3, 4].map((id) => ({ id, price: 19800 }));
+  const quote = (spuId, conditionType, ...rules) => ({
+    spuId,
+    skus: [{ price: 19800, inStock: true }],
+    rewardActivity: { conditionType, rules },
+  });
+  const spuApi = {
+    getSpuListByIds: async () => ({ code: 0, data: list }),
+    getSettlementProduct: async () => ({
+      code: 0,
+      data: [
+        quote(1, 10, { limit: 19800, discountPrice: 1000 }),
+        quote(2, 20, { limit: 2, discountPrice: 1000 }),
+        quote(
+          3,
+          10,
+          { limit: 5000, discountPrice: 200 },
+          { limit: 9900, discountPrice: 0, freeDelivery: true },
+        ),
+        quote(4, 20, { limit: 1, discountPrice: 500 }),
+      ],
+    }),
+  };
+  assert.deepEqual(
+    (await couponProducts(spuApi, coupon, 1)).list.map((item) => item.id),
+    [2, 3],
+  );
+});
+
+test('仅原价券缺少报价、库存或售价时提示重试，不误报为没有适用商品', async () => {
+  const coupon = {
+    ...general,
+    generalProductScope: 2,
+    productScopeValues: [11],
+    stackWithPromotion: false,
+  };
+  for (const data of [
+    [],
+    [{ spuId: 11, skus: [{ price: 19800 }] }],
+    [{ spuId: 11, skus: [{ inStock: true }] }],
+  ]) {
+    const spuApi = { ...api, getSettlementProduct: async () => ({ code: 0, data }) };
+    await assert.rejects(couponProducts(spuApi, coupon, 1), /价格信息不完整/);
+  }
+});
+
+test('仅原价品类券只核对匹配分类的有货商品，整页不可用时返回空列表', async () => {
+  const coupon = { status: 1, productScope: 3, productScopeValues: [6], stackWithPromotion: false };
+  const list = [
+    { id: 1, categoryId: 6, stock: 0 },
+    { id: 2, categoryId: 7, stock: 8 },
+    { id: 3, categoryId: 6, stock: 1 },
+  ];
+  const batches = [];
+  const spuApi = {
+    getSpuPage: async () => ({ code: 0, data: { list, total: 3 } }),
+    getSettlementProduct: async (ids) => {
+      batches.push(ids);
+      return {
+        code: 0,
+        data: [{ spuId: 3, skus: [{ inStock: true, price: 19800, promotionPrice: 0 }] }],
+      };
+    },
+  };
+  assert.deepEqual(await couponProducts(spuApi, coupon, 1), { list: [], more: false });
+  assert.deepEqual(batches, ['3']);
+});
+
+test('原价券整页无可用商品时继续翻页，价格查询失败时不展示未校验商品且可原页重试', async () => {
+  const createPage = await loadCouponPage('list');
+  const coupon = { id: 9, status: 1, productScope: 1, stackWithPromotion: false };
+  const pages = [];
+  const page = createPage(
+    {
+      couponProducts,
+      reactive,
+      onLoad() {},
+      onReachBottom() {},
+      CouponApi: { getCoupon: async () => ({ code: 0, data: coupon }) },
+      SpuApi: {
+        getSpuPage: async ({ pageNo, pageSize }) => {
+          pages.push(pageNo);
+          const list =
+            pageNo === 1
+              ? Array.from({ length: pageSize }, (_, i) => ({ id: i + 1 }))
+              : [{ id: 13 }];
+          return { code: 0, data: { list, total: 13 } };
+        },
+        getSettlementProduct: async (ids) => {
+          if (pages.length === 2) return { code: 500 };
+          return {
+            code: 0,
+            data: ids.split(',').map((spuId) => ({
+              spuId,
+              skus: [
+                { price: 22800, inStock: true, promotionPrice: spuId === '13' ? null : 19800 },
+              ],
+            })),
+          };
+        },
+      },
+    },
+    'state, loadCoupons, loadMore',
+  );
+  page.state.couponId = coupon.id;
+  await page.loadCoupons(true);
+  assert.deepEqual(page.state.products, []);
+  assert.equal(page.state.productError, true);
+  await page.loadMore();
+  assert.deepEqual(pages, [1, 2, 2]);
+  assert.deepEqual(
+    page.state.products.map((item) => item.id),
+    [13],
+  );
+  assert.equal(page.state.productError, false);
+  assert.equal(page.state.loadStatus, 'noMore');
+});
