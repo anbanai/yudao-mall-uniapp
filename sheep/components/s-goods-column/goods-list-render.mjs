@@ -24,6 +24,10 @@ export function appendUniqueGoods(target, items = []) {
   return appended;
 }
 
+export function isSoldOut(item) {
+  return item.stock != null && item.stock <= 0;
+}
+
 export function applyProductOffers(products, offers) {
   for (const product of products) {
     product.promos = offers

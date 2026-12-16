@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { compile, createSSRApp } from 'vue';
+import { renderToString } from 'vue/server-renderer';
 
 const renderHelpers = await import(
   '../sheep/components/s-goods-column/goods-list-render.mjs'
@@ -105,5 +107,40 @@ assert.match(
   'three-column cards must retain configurable native image lazy loading',
 );
 assert.match(shelves, /v-if="layoutType === 'threeCol'"/);
+
+const cards = listPage.split('</su-popup>')[1].split('<uni-load-more')[0];
+const render = compile(cards, {
+  isCustomElement: (tag) => tag === 'view',
+});
+for (const [item, soldOut] of [
+  [{ stock: 0, isPreSale: true }, true],
+  [{ stock: 0 }, true],
+  [{ stock: -1 }, true],
+  [{ stock: 1, isPreSale: true }, false],
+  [{ stock: null }, false],
+  [{}, false],
+]) {
+  const list = [{ id: 1, ...item }];
+  for (const layout of ['single', 'left', 'right']) {
+    const state = {
+      iconStatus: layout === 'single',
+      pagination: { list, total: 1 },
+      leftGoodsList: layout === 'left' ? list : [],
+      rightGoodsList: layout === 'right' ? list : [],
+    };
+    const app = createSSRApp({ setup: () => ({ state, ...renderHelpers }), render });
+    let card;
+    app.component('s-goods-column', (props) => {
+      card = props;
+      return null;
+    });
+    const html = await renderToString(app);
+    assert.equal(card.data.id, 1);
+    assert.equal(html.includes('已售罄'), soldOut, `${layout} card with stock ${item.stock}`);
+    if (state.iconStatus) {
+      assert.equal(card.buttonShow !== false, !soldOut, 'hide buy button only when sold out');
+    }
+  }
+}
 
 console.log('goods list stability checks passed');
