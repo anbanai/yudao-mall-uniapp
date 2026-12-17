@@ -76,6 +76,10 @@
         </view>
       </view>
 
+      <view v-if="state.returnBlockedMessage" class="return-card">
+        <view class="card-title">退货物流</view>
+        <view class="shipment-row">{{ state.returnBlockedMessage }}</view>
+      </view>
       <view v-if="canArrangeReturn" class="return-card delivery-card">
         <view class="card-title">寄件方式</view>
         <view class="delivery-tabs">
@@ -288,6 +292,11 @@
   import AreaApi from '@/sheep/api/system/area';
   import { showKefuModal } from '@/sheep/hooks/useModal';
 
+  const ORIGINAL_PARCEL_RETURN_BLOCKS = {
+    1011000128: '原包裹签收后才可预约上门取件',
+    1011000129: '原包裹已走原单退回，请通过原运单跟进',
+  };
+
   const state = reactive({
     id: 0, // 售后编号
     afterSale: {},
@@ -295,6 +304,8 @@
     expresses: [], // 可选的快递列表
     pickupAddress: null,
     preview: null,
+    previewLoading: false,
+    returnBlockedMessage: '',
     returnRecipient: null,
     shipment: null,
     cancelledShipments: [],
@@ -328,7 +339,7 @@
 
   let addressChosen = false;
   const canArrangeReturn = computed(() =>
-    state.waitingForReturn && state.shipmentLoaded &&
+    state.waitingForReturn && state.shipmentLoaded && !state.previewLoading && !state.returnBlockedMessage &&
     (!state.shipment || ['CREATE_FAILED', 'CANCELLED'].includes(state.shipment.status)),
   );
   const canCancelShipment = computed(() =>
@@ -582,20 +593,27 @@
     return { ...item, name, mobile, areaName, addressText };
   }
 
+  function applyOriginalParcelBlock(response) {
+    const message = ORIGINAL_PARCEL_RETURN_BLOCKS[response?.code];
+    if (!message) return false;
+    state.returnBlockedMessage = response.msg || message;
+    return true;
+  }
+
   async function loadPickup() {
-    const addressRes = await AddressApi.getAddressList().catch(() => null);
-    const addresses = addressRes?.code === 0 && Array.isArray(addressRes.data) ? addressRes.data : [];
-    if (!addressChosen && addresses.length) {
-      setPickupAddress(addresses.find((item) => item.defaultStatus) || addresses[0]);
-    }
+    state.previewLoading = true;
+    state.returnBlockedMessage = '';
     try {
-      const previewRes = await AfterSaleApi.previewReturnShipment(state.id);
-      if (previewRes.code === 0) {
-        state.preview = previewRes.data || {};
-        const previewAddress = addresses.find((item) => String(item.id) === String(state.preview.addressId));
-        if (!addressChosen && previewAddress && previewAddress.id !== state.pickupAddress?.id) {
-          setPickupAddress(previewAddress);
-        }
+      const previewRes = await AfterSaleApi.previewReturnShipment(state.id).catch(() => null);
+      if (applyOriginalParcelBlock(previewRes)) return;
+      const addressRes = await AddressApi.getAddressList().catch(() => null);
+      const addresses = addressRes?.code === 0 && Array.isArray(addressRes.data) ? addressRes.data : [];
+      state.preview = previewRes?.code === 0 ? previewRes.data || {} : null;
+      if (!addressChosen && addresses.length) {
+        const previewAddress = addresses.find((item) => String(item.id) === String(state.preview?.addressId));
+        setPickupAddress(previewAddress || addresses.find((item) => item.defaultStatus) || addresses[0]);
+      }
+      if (state.preview) {
         state.weight = String(state.preview.defaultWeight || state.preview.packageWeight || 1);
         if (!state.appointmentTime) {
           const earliest = Math.max(Date.now() + 1, dayjs(state.preview.appointmentTime).valueOf() || 0);
@@ -604,8 +622,8 @@
           state.appointmentTime = next.time;
         }
       }
-    } catch {
-      state.preview = null;
+    } finally {
+      state.previewLoading = false;
     }
   }
 
@@ -649,7 +667,7 @@
   }
 
   async function createShipment() {
-    if (state.submitting || state.uploading) return;
+    if (state.submitting || state.uploading || state.previewLoading || state.returnBlockedMessage) return;
     if (!state.pickupAddress?.id) {
       sheep.$helper.toast('请选择取件地址');
       return;
@@ -693,9 +711,10 @@
       });
       const { code, data, msg } = response || {};
       if (code != null && code !== 0) {
-        state.showManual = true;
         state.requestNo = '';
         uni.removeStorageSync(`return-shipment-request-${state.id}`);
+        if (applyOriginalParcelBlock(response)) return;
+        state.showManual = true;
         sheep.$helper.toast(msg || '预约失败，请稍后重试');
         return;
       }

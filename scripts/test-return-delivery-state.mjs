@@ -200,7 +200,7 @@ test('a failed status lookup keeps the form closed until a successful retry', as
   assert.equal(page.canArrangeReturn.value, false);
 });
 
-function bookingPage(response, storedShipment = null, router = {}) {
+function bookingPage(response, storedShipment = null, router = {}, previewResponse) {
   const messages = [];
   const requests = [];
   const appointment = new Date('2099-05-12T16:25:00+08:00');
@@ -208,7 +208,7 @@ function bookingPage(response, storedShipment = null, router = {}) {
     setStorageSync() {}, removeStorageSync() {},
     showToast: ({ title }) => messages.push(title),
   }, {
-    previewReturnShipment: async () => ({ code: 0, data: { appointmentTime: appointment.getTime() } }),
+    previewReturnShipment: async () => previewResponse ?? { code: 0, data: { appointmentTime: appointment.getTime() } },
     getReturnShipment: async () => ({ code: 0, data: storedShipment }),
     createReturnShipment: async (id, payload) => { requests.push(payload); return response; },
   }, { $router: router, $helper: { toast: (message) => messages.push(message) } }, () => {}, () => {}, {
@@ -216,6 +216,32 @@ function bookingPage(response, storedShipment = null, router = {}) {
   }, dayjs);
   return { page, messages, requests, appointment };
 }
+
+for (const [code, msg] of [
+  [1011000128, '原包裹签收后才可预约上门取件'],
+  [1011000129, '原包裹已走原单退回，请通过原运单跟进，无需另约取件'],
+]) {
+  test(`hides return shipping methods when preview reports ${code}`, async () => {
+    const { page, requests } = bookingPage({ code: 0 }, null, {}, { code, msg });
+    Object.assign(page.state, { id: 8, waitingForReturn: true, shipmentLoaded: true });
+    await page.loadPickup();
+    assert.equal(page.state.returnBlockedMessage, msg);
+    assert.equal(page.canArrangeReturn.value, false);
+    await page.createShipment();
+    assert.equal(requests.length, 0);
+  });
+}
+
+test('shows the original-waybill message if the parcel starts to return after preview', async () => {
+  const msg = '原包裹已走原单退回，请通过原运单跟进，无需另约取件';
+  const { page } = bookingPage({ code: 1011000129, msg });
+  Object.assign(page.state, { id: 8, waitingForReturn: true, shipmentLoaded: true });
+  await page.loadPickup();
+  await page.createShipment();
+  assert.equal(page.state.returnBlockedMessage, msg);
+  assert.equal(page.canArrangeReturn.value, false);
+  assert.equal(page.state.showManual, false);
+});
 
 test('rounds the preview up to an hourly pickup slot and submits its start in Beijing time', async () => {
   const { page, messages, requests, appointment } = bookingPage({ code: 0, data: { status: 'PICKUP_PENDING' } });
