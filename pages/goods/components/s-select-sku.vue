@@ -31,6 +31,14 @@
         </view>
       </view>
 
+      <view v-if="deliveryAddress" class="sku-address" @tap="emits('choose-address')">
+        <view class="ss-flex ss-col-center ss-row-between">
+          <text class="ss-line-1">快递 · {{ deliveryAddress.areaName }} {{ deliveryAddress.detailAddress }}</text>
+          <text class="cicon-forward" />
+        </view>
+        <view v-if="deliveryUnsupported" class="delivery-note">当前收货地址不支持配送，请修改收货地址</view>
+      </view>
+
       <!-- 属性选择 -->
       <view class="modal-content ss-flex-1">
         <scroll-view scroll-y="true" class="modal-content-scroll" @touchmove.stop>
@@ -71,11 +79,14 @@
 
       <!-- 操作区 -->
       <view class="modal-footer border-top">
+        <view v-if="deliveryUnsupported" class="delivery-warning" @tap="emits('choose-address')">
+          当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
+        </view>
         <view class="buy-box ss-flex ss-col-center ss-flex ss-col-center ss-row-center">
           <button v-if="!pointMode" class="ss-reset-button add-btn ui-Shadow-Main" @tap="onSecondaryAction">
             加入购物车
           </button>
-          <button class="ss-reset-button ui-Shadow-Main" :class="pointMode ? 'add-btn' : 'buy-btn'" @tap="onBuy">
+          <button class="ss-reset-button ui-Shadow-Main" :class="pointMode ? 'add-btn' : 'buy-btn'" :disabled="deliveryUnsupported" @tap="onBuy">
             立即购买
           </button>
           <button v-if="pointMode" class="ss-reset-button buy-btn ui-Shadow-Main" :disabled="exchangeSoldOut" @tap="onSecondaryAction">
@@ -97,7 +108,7 @@
   } from '@/sheep/hooks/useGoods';
   import { getGoodsDisplayPrice } from '@/sheep/helper/productDetail.mjs';
 
-  const emits = defineEmits(['change', 'addCart', 'exchange', 'buy', 'close']);
+  const emits = defineEmits(['choose-address', 'change', 'addCart', 'exchange', 'buy', 'close']);
   const props = defineProps({
     goodsInfo: {
       type: Object,
@@ -107,6 +118,8 @@
       type: Boolean,
       default: false,
     },
+    deliveryAddress: Object,
+    deliveryUnsupported: Boolean,
     pointMode: Boolean,
     cashPriceText: String,
     pointPriceText: String,
@@ -172,6 +185,7 @@
   }
 
   function onSecondaryAction() {
+    if (props.pointMode && props.deliveryUnsupported) return;
     if (!state.selectedSku.id) {
       sheep.$helper.toast('请选择规格');
       return;
@@ -186,6 +200,7 @@
 
   // 立即购买
   function onBuy() {
+    if (props.deliveryUnsupported) return;
     if (!state.selectedSku.id) {
       sheep.$helper.toast('请选择规格');
       return;
@@ -226,6 +241,21 @@
 </script>
 
 <style lang="scss" scoped>
+  .sku-address, .delivery-warning {
+    padding: 16rpx 24rpx;
+    font-size: 26rpx;
+    line-height: 40rpx;
+  }
+
+  .delivery-note, .delivery-warning {
+    color: #a24b0b;
+    font-size: 24rpx;
+  }
+
+  .delivery-warning {
+    background: #fff9e8;
+  }
+
   // 购买
   .buy-box {
     padding: 10rpx 0;
@@ -246,7 +276,7 @@
       color: #fff;
     }
 
-    .buy-btn[disabled] {
+    .add-btn[disabled], .buy-btn[disabled] {
       background: #eee;
       color: $dark-9;
     }
@@ -330,7 +360,7 @@
       padding: 0 20rpx;
 
       .modal-content-scroll {
-        max-height: 600rpx;
+        max-height: min(480rpx, 38vh);
 
         .label-text {
           font-size: 26rpx;

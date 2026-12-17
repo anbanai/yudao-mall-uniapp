@@ -11,14 +11,16 @@ const script = setup.replace(/^\s*import\s+[\s\S]*?\s+from\s+'[^']+';/gm, '');
 const creates = [];
 const settlements = [];
 let response;
+let createCode = 500;
 const api = {
   settlementOrder: (payload) => {
     settlements.push(payload);
+    if (!payload.deliveryType) return { code: 0, data: quote };
     return response;
   },
   createOrder: (data) => {
     creates.push(data);
-    return { code: 500 };
+    return { code: createCode };
   },
 };
 let loadPage;
@@ -188,8 +190,9 @@ await new Promise((done) => setImmediate(done));
 response = { code: 0, data: quote };
 await changeDelivery({ addressInfo: { id: 88 } });
 const requestsAfterAddressChange = settlements.length;
-resolve({ code: 500 });
+resolve({ code: 1011003007 });
 await initialization;
+assert.equal(page.state.deliveryUnsupported, false);
 assert.equal(page.addressState.value.deliveryType, 1, 'keep the successful express delivery quote');
 assert.equal(settlements.length, requestsAfterAddressChange);
 
@@ -200,6 +203,34 @@ assert.equal(page.addressState.value.deliveryType, 1);
 assert.equal(settlements.length, requestsAfterAddressChange + 1);
 assert.equal(settlements.at(-1).addressId, 88);
 assert.equal(page.state.quoteValid, false);
+
+// 仅配送区域错误禁用提交。修改已有地址后，即使 ID 相同，也必须重新计价。
+page.state.orderInfo = { items: [], price: {} };
+response = { code: '1011003007' };
+await changeDelivery({ addressInfo: { id: 89, areaId: 810000 } });
+assert.equal(page.state.deliveryUnsupported, true);
+assert.equal(page.state.quoteValid, false);
+assert.deepEqual(page.state.orderInfo.items, quote.items, 'show item preview for unavailable default address');
+assert.equal(page.state.orderInfo.price.payPrice, undefined, 'preview is never a valid quote');
+const blockedRequests = [settlements.length, creates.length];
+await page.onConfirm();
+await page.submitOrder();
+assert.deepEqual([settlements.length, creates.length], blockedRequests);
+response = { code: 0, data: quote };
+await changeDelivery({ addressInfo: { id: 89, areaId: 110105 } });
+assert.equal(page.state.deliveryUnsupported, false);
+assert.equal(page.state.quoteValid, true);
+createCode = 1011003007;
+await page.submitOrder();
+assert.equal(page.state.deliveryUnsupported, true, 'coverage may change after quotation');
+assert.equal(page.state.quoteValid, false);
+response = { code: 1011003001 };
+await changeDelivery({ addressInfo: { id: 90 } });
+assert.equal(page.state.deliveryUnsupported, false, 'purchase limits are not delivery errors');
+response = { code: 0, data: quote };
+await changeDelivery({ deliveryType: 2 });
+assert.equal(page.state.deliveryUnsupported, false);
+assert.equal(page.state.quoteValid, true);
 
 const pickerFile = new URL('../pages/order/components/s-coupon-select.vue', import.meta.url);
 const pickerScript = parse(

@@ -2,8 +2,14 @@ import request from '@/sheep/request';
 import { isEmpty } from '@/sheep/helper/utils';
 
 const OrderApi = {
+  getDeliveryAvailability: (spuId, areaId) => request({
+    url: '/trade/order/delivery-available',
+    method: 'GET',
+    params: { spuId, areaId },
+    custom: { showError: false, showLoading: false },
+  }),
   // 计算订单信息
-  settlementOrder: (data) => {
+  settlementOrder: (data, inlineErrorCode, silent = false) => {
     const data2 = {
       ...data,
     };
@@ -57,9 +63,10 @@ const OrderApi = {
       url: `/trade/order/settlement?${queryString}`,
       method: 'GET',
       custom: {
-        showError: true,
-        showLoading: true,
+        showError: !silent,
+        showLoading: !silent,
         formalAuth: true,
+        inlineErrorCode,
       },
     });
   },
@@ -77,13 +84,14 @@ const OrderApi = {
     });
   },
   // 创建订单
-  createOrder: (data) => {
+  createOrder: (data, inlineErrorCode) => {
     return request({
       url: `/trade/order/create`,
       method: 'POST',
       data,
       custom: {
         formalAuth: true,
+        inlineErrorCode,
       },
     });
   },

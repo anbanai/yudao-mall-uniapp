@@ -1,7 +1,7 @@
 <template>
   <s-layout title="确认订单">
     <!-- 头部地址选择【配送地址】【自提地址】 -->
-    <AddressSelection v-model="addressState" />
+    <AddressSelection ref="addressSelection" v-model="addressState" :unsupported="state.deliveryUnsupported" />
 
     <!-- 商品信息 -->
     <view class="order-card-box">
@@ -57,7 +57,7 @@
     </view>
 
     <!-- 价格信息 -->
-    <view class="total-card-box">
+    <view v-if="!state.deliveryUnsupported" class="total-card-box">
       <view class="total-box-content border-bottom">
         <view class="order-item ss-flex ss-col-center ss-row-between">
           <view class="item-title">商品金额</view>
@@ -232,8 +232,11 @@
 
     <!-- 底部 -->
     <su-fixed bottom :opacity="false" bg="bg-white" placeholder :noFixed="false" :index="200">
+      <view v-if="state.deliveryUnsupported" class="delivery-warning" @tap="addressSelection.onSelectAddress()">
+        当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
+      </view>
       <view class="footer-box border-top ss-flex ss-row-between ss-col-center">
-        <view class="total-box-footer ss-flex ss-col-center">
+        <view v-if="!state.deliveryUnsupported" class="total-box-footer ss-flex ss-col-center">
           <view class="total-num ss-font-30 text-red">
             {{ state.quoteValid ? `￥${fen2yuan(state.orderInfo.price.payPrice)}` : '待计价' }}
           </view>
@@ -243,11 +246,12 @@
         </view>
         <button
           class="ss-reset-button submit-btn"
-          :disabled="state.submitting || state.settling"
+          :class="{ 'delivery-blocked': state.deliveryUnsupported }"
+          :disabled="state.submitting || state.settling || state.deliveryUnsupported"
           :loading="state.submitting"
           @tap="onConfirm"
         >
-          {{ state.submitting ? '提交中' : state.quoteValid ? '提交订单' : '重新计价' }}
+          {{ state.submitting ? '提交中' : state.quoteValid || state.deliveryUnsupported ? '提交订单' : '重新计价' }}
         </button>
       </view>
     </su-fixed>
@@ -275,6 +279,8 @@
     isOrderPriceChanged,
   } from '@/sheep/helper/orderPoints.mjs';
 
+  const DELIVERY_AREA_UNSUPPORTED = 1011003007;
+  const addressSelection = ref(null);
   const state = reactive({
     orderPayload: {},
     orderInfo: {
@@ -288,6 +294,7 @@
     pointStatus: false, //是否使用积分
     settling: false,
     quoteValid: false,
+    deliveryUnsupported: false,
     submitting: false,
     deliveryShippingNotice: '',
   });
@@ -355,7 +362,7 @@
       payload.couponIds = couponIds;
       payload.couponId = couponIds[0];
     }
-    const response = await OrderApi.settlementOrder(payload);
+    const response = await OrderApi.settlementOrder(payload, DELIVERY_AREA_UNSUPPORTED);
     if (response?.code === 0 && !Array.isArray(response.data.effectiveCouponIds)) {
       // 旧版结算接口只支持单券，优惠金额可用于确认是否生效。
       const effective = payload.couponId && response.data.price?.couponPrice > 0;
@@ -391,10 +398,37 @@
     requestSettlement,
   });
 
+  function handleDeliveryError(code) {
+    if (Number(code) !== DELIVERY_AREA_UNSUPPORTED ||
+        addressState.value.deliveryType !== DeliveryTypeEnum.EXPRESS.type) return;
+    state.deliveryUnsupported = true;
+    state.quoteValid = false;
+    state.showCoupon = false;
+    state.showDiscount = false;
+    if (!state.orderInfo.items.length) void loadItemPreview();
+  }
+
+  // 默认地址无法配送时，单独加载不含配送的商品预览。只取商品行，不能用预览价下单。
+  async function loadItemPreview() {
+    const address = addressState.value;
+    const payload = buildSettlementPayload();
+    delete payload.deliveryType;
+    delete payload.addressId;
+    try {
+      const preview = await OrderApi.settlementOrder(payload, DELIVERY_AREA_UNSUPPORTED, true);
+      if (preview?.code === 0 && address === addressState.value && state.deliveryUnsupported) {
+        state.orderInfo.items = preview.data.items || [];
+      }
+    } catch {
+      // 商品预览失败不影响更换收货地址。
+    }
+  }
+
   async function runSettlement(action) {
     const pending = action();
     state.settling = pointFlow.isSettling();
     const result = await pending;
+    if (!result.stale) handleDeliveryError(result.response?.code);
     state.settling = pointFlow.isSettling();
     return result;
   }
@@ -414,7 +448,7 @@
 
   // 提交订单
   function onConfirm() {
-    if (state.submitting || state.settling) {
+    if (state.submitting || state.settling || state.deliveryUnsupported) {
       return;
     }
     if (!state.quoteValid) {
@@ -456,6 +490,7 @@
   // 创建订单&跳转
   async function submitOrderOnce() {
     if (!state.quoteValid || state.settling) return;
+    const submittedAddress = addressState.value;
     const { code, data } = await OrderApi.createOrder({
       items: state.orderPayload.items,
       couponId: state.orderPayload.couponId,
@@ -469,7 +504,8 @@
       pointActivityId: state.orderPayload.pointActivityId,
       expectedPayPrice: state.orderInfo.price.payPrice,
       expectedUsePoint: state.orderInfo.usePoint || 0,
-    });
+    }, DELIVERY_AREA_UNSUPPORTED);
+    if (submittedAddress === addressState.value) handleDeliveryError(code);
     if (isOrderPriceChanged(code)) {
       await getOrderInfo();
       sheep.$helper.toast('订单价格或积分抵扣已变化，请重新确认');
@@ -509,6 +545,7 @@
 
   // 检查库存 & 计算订单价格
   async function getOrderInfo() {
+    state.deliveryUnsupported = false;
     state.quoteValid = false;
     return runSettlement(() => pointFlow.refresh());
   }
@@ -549,7 +586,7 @@
   watch(addressState, async (newAddress, oldAddress) => {
     // 如果收货地址或配送方式有变化，则重新计算价格
     if (
-      newAddress.addressInfo.id !== oldAddress.addressInfo.id ||
+      newAddress.addressInfo !== oldAddress.addressInfo ||
       newAddress.deliveryType !== oldAddress.deliveryType ||
       newAddress.pickUpInfo.id !== oldAddress.pickUpInfo.id
     ) {
@@ -559,6 +596,14 @@
 </script>
 
 <style lang="scss" scoped>
+  .delivery-warning {
+    padding: 10px 16px;
+    color: #a24b0b;
+    background: #fff9e8;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
   .shipping-notice {
     margin: 0 0 8px;
     padding: 8px 10px;
@@ -755,6 +800,11 @@
       font-weight: 600;
       background: var(--ui-BG-Main);
       color: var(--ui-BG-Main-TC);
+
+      &.delivery-blocked {
+        width: 100%;
+        opacity: 0.48;
+      }
 
       .goto-pay-text {
         line-height: 28rpx;

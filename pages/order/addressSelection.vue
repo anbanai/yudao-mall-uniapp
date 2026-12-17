@@ -15,6 +15,7 @@
           <text class="default" v-if="state.addressInfo.defaultStatus">默认</text>
         </view>
         <view>{{ state.addressInfo.areaName }} {{ state.addressInfo.detailAddress }}</view>
+        <view v-if="unsupported" class="delivery-note">快递 · 当前收货地址不支持配送，请修改收货地址</view>
       </view>
       <view class="addressCon" v-else>
         <view class="setaddress">设置收货地址</view>
@@ -51,6 +52,7 @@
   import { isEmpty } from '@/sheep/helper/lodash';
 
   const props = defineProps({
+    unsupported: Boolean,
     modelValue: {
       type: Object,
       default() {},
@@ -90,6 +92,8 @@
     sheep.$router.go(addressPage);
   }
 
+  defineExpose({ onSelectAddress });
+
   // 更改收货人地址&计算订单信息
   async function changeConsignee(addressInfo = {}) {
     if (!isEmpty(addressInfo)) {
@@ -118,6 +122,12 @@
     font-size: 14px;
     color: var(--ui-TC-1);
     line-height: 22px;
+  }
+
+  .delivery-note {
+    margin-top: 4px;
+    color: #a24b0b;
+    font-size: 13px;
   }
 
   .address-icon {

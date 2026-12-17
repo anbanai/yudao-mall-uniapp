@@ -176,7 +176,8 @@ http.interceptors.response.use(
       // 特殊：处理分销用户绑定失败的提示
       if ((response.data.code + '').includes('1011007')) {
         console.error(`分销用户绑定失败，原因：${response.data.msg}`);
-      } else if (response.config.custom.showError) {
+      } else if (response.config.custom.showError &&
+          Number(response.data.code) !== response.config.custom.inlineErrorCode) {
         // 错误提示
         uni.showToast({
           title: response.data.msg || '服务器开小差啦,请稍后再试~',

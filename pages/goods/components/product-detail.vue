@@ -151,6 +151,9 @@
                 </view>
               </view>
             </view>
+            <view v-if="state.deliveryUnsupported" class="delivery-warning" @tap="onChooseDeliveryAddress">
+              当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
+            </view>
             <view class="detail-info-row">
               <text class="detail-info-label">服务</text>
               <text class="detail-info-content">退货包运费 · 自动退款 · 7天无理由退货</text>
@@ -172,7 +175,10 @@
             :point-mode="pointMode"
             :cash-price-text="priceRangeText"
             :point-price-text="pointPriceText"
-            :exchange-sold-out="pointMode && remainingStock === 0"
+            :delivery-address="state.deliveryAddress"
+            :delivery-unsupported="state.deliveryUnsupported"
+            :exchange-sold-out="pointMode && (remainingStock === 0 || state.deliveryUnsupported)"
+            @choose-address="onChooseDeliveryAddress"
             @exchange="onExchange"
             @addCart="onAddCart"
             @buy="onBuy"
@@ -196,6 +202,11 @@
 
         <!-- 详情 tabbar -->
         <detail-tabbar v-model="state.goodsInfo" commerce-nav>
+          <template #notice>
+            <view v-if="state.deliveryUnsupported" class="delivery-warning" @tap="onChooseDeliveryAddress">
+              当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
+            </view>
+          </template>
           <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-if="state.goodsInfo.stock > 0">
             <button
               v-if="!pointMode"
@@ -207,6 +218,7 @@
             <button
               class="ss-reset-button ui-Shadow-Main"
               :class="pointMode ? 'add-btn' : 'buy-btn'"
+              :disabled="state.deliveryUnsupported"
               @tap="onBuyTap"
             >
               立即购买
@@ -214,7 +226,7 @@
             <button
               v-if="pointMode"
               class="ss-reset-button buy-btn ui-Shadow-Main"
-              :disabled="remainingStock === 0"
+              :disabled="remainingStock === 0 || state.deliveryUnsupported"
               @tap="onExchangeTap"
             >
               积分兑换
@@ -316,7 +328,23 @@
     rewardActivity: {}, // 【满减送】活动
     activityList: [], // 【秒杀/拼团/砍价】可参与的 Activity 营销活动的列表
     deliveryAddress: null,
+    deliveryUnsupported: false,
   });
+
+  // 预检失败时交由结算接口校验。切换商品或地址后，旧请求不得改变当前配送状态。
+  let deliveryCheck;
+  watch([() => state.goodsInfo?.id, () => state.deliveryAddress?.areaId], ([spuId, areaId], _, onCleanup) => {
+    state.deliveryUnsupported = false;
+    deliveryCheck = undefined;
+    if (!spuId || !areaId) return;
+    let active = true;
+    onCleanup(() => { active = false; });
+    deliveryCheck = OrderApi.getDeliveryAvailability(spuId, areaId)
+      .then((res) => {
+        if (active) state.deliveryUnsupported = res?.code === 0 && res.data === false;
+      })
+      .catch(() => {});
+  }, { flush: 'sync' });
 
   const preSaleLabel = computed(() => getPreSaleLabel(state.goodsInfo));
   const rewardRules = computed(() => getRewardActivityRuleItemDescriptions(state.rewardActivity));
@@ -488,7 +516,13 @@
     const epoch = sessionEpoch();
     const item = { skuId: e.id, count: e.goods_num, categoryId: state.goodsInfo.categoryId };
     await loadDeliveryAddress();
-    if (!isCurrentSession(epoch)) return;
+    const address = state.deliveryAddress;
+    await deliveryCheck;
+    if (!isCurrentSession(epoch) || address !== state.deliveryAddress) return;
+    if (state.deliveryUnsupported) {
+      state.showSelectSku = true;
+      return;
+    }
     sheep.$router.go('/pages/order/confirm', {
       data: JSON.stringify({
         ...promotion,
@@ -764,6 +798,13 @@
     flex: 1;
     min-width: 0;
     color: $dark-3;
+  }
+
+  .delivery-warning {
+    padding: 16rpx;
+    background: #fff9e8;
+    color: #a24b0b;
+    font-size: 24rpx;
   }
 
   .delivery-content {

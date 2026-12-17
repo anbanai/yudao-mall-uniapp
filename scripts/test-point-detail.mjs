@@ -26,6 +26,7 @@ const user = reactive({ isLogin: false });
 let getUserInfo = async () => ({ code: 0, data: { point: 150 } });
 let addressId = 1;
 let addresses;
+let checkArea;
 let authOpened = false;
 const orders = [];
 const messages = [];
@@ -43,7 +44,7 @@ async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) 
     SharePageEnum: { POINT: { value: 'point' }, GOODS: { value: 'goods' } },
     PointApi: { getPointActivity: async () => ({ code: 0, data: campaign }) },
     SpuApi: { getSpuDetail: getSpuDetail ?? (async (id) => { assert.equal(id, 34); return { code: 0, data: structuredClone(spu) }; }) },
-    OrderApi: { getSettlementProduct: async () => ({ data: [], code: 0 }) },
+    OrderApi: { getDeliveryAvailability: (...args) => checkArea(...args), getSettlementProduct: async () => ({ data: [], code: 0 }) },
     ActivityApi: { getActivityListBySpuId: async () => ({ data: [], code: 0 }) },
     CouponApi: { getCouponTemplateList: async () => ({ data: [], code: 0 }) },
     UserApi: { getUserInfo: () => getUserInfo() },
@@ -213,5 +214,31 @@ assert.equal(route.params.type, 'selectByChannel');
 assert.equal(route.event, 'SELECT_ADDRESS');
 route.notify({ addressInfo: newAddress });
 assert.equal(deliveryPage.state.deliveryAddress.id, 21);
+let finishOldCheck;
+checkArea = (id, areaId) => {
+  assert.equal(id, 34);
+  if (areaId === 820000) return new Promise((done) => { finishOldCheck = done; });
+  if (areaId === 650000) return Promise.reject(new Error('offline'));
+  return Promise.resolve({ code: 0, data: areaId !== 810000 });
+};
+const selectArea = (areaId) => route.notify({ addressInfo: { id: 21, areaId } });
+selectArea(810000);
+const priorOrders = orders.length;
+await deliveryPage.onBuy(selected);
+assert.equal(deliveryPage.state.deliveryUnsupported, true);
+assert.equal(orders.length, priorOrders, 'unsupported address must not start checkout');
+await deliveryPage.onEditDeliveryAddress();
+assert.equal(openAddressRoute().params.id, 21, 'an unsupported address is still editable');
+selectArea(820000);
+selectArea(110105);
+await tick();
+finishOldCheck({ code: 0, data: false });
+await tick();
+assert.equal(deliveryPage.state.deliveryUnsupported, false, 'ignore stale address checks');
+await deliveryPage.onBuy(selected);
+assert.equal(orders.at(-1).addressInfo.areaId, 110105);
+selectArea(650000);
+await tick();
+assert.equal(deliveryPage.state.deliveryUnsupported, false, 'network errors are not refusal');
 deliveryPage.unmount();
 console.log('point detail checks passed');

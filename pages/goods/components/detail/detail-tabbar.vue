@@ -1,6 +1,7 @@
 <!-- 商品详情的底部导航 -->
 <template>
   <su-fixed bottom placeholder bg="bg-white">
+    <slot name="notice" />
     <view class="ui-tabbar-box">
       <view class="ui-tabbar ss-flex ss-col-center ss-row-between">
         <template v-if="commerceNav">
