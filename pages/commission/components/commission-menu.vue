@@ -38,11 +38,6 @@
         path: '/pages/commission/team',
       },
       {
-        img: '/static/img/shop/commission/commission_icon2.png',
-        title: '佣金明细',
-        path: '/pages/commission/wallet',
-      },
-      {
         img: '/static/img/shop/commission/commission_icon3.png',
         title: '分销订单',
         path: '/pages/commission/order',

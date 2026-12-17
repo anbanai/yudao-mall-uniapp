@@ -16,10 +16,6 @@
             />
           </button>
         </view>
-        <view class="ss-flex" @tap="sheep.$router.go('/pages/commission/wallet')">
-          <view class="header-title ss-m-r-4">查看明细</view>
-          <text class="cicon-play-arrow" />
-        </view>
       </view>
 
       <!-- 收益 -->
@@ -48,12 +44,9 @@
 </template>
 
 <script setup>
-  import sheep from '@/sheep';
-  import { computed, reactive, onMounted } from 'vue';
+  import { reactive, onMounted } from 'vue';
   import BrokerageApi from '@/sheep/api/trade/brokerage';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
-
-  const userInfo = computed(() => sheep.$store('user').userInfo);
 
   const state = reactive({
     showMoney: false,
@@ -90,12 +83,6 @@
           font-size: 24rpx;
           font-weight: 500;
           color: #a17545;
-          line-height: 30rpx;
-        }
-
-        .cicon-play-arrow {
-          color: #a17545;
-          font-size: 24rpx;
           line-height: 30rpx;
         }
       }

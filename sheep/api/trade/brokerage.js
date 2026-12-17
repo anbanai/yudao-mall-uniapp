@@ -36,32 +36,6 @@ const BrokerageApi = {
       method: 'GET',
     });
   },
-  // 创建分销提现
-  createBrokerageWithdraw: (data) => {
-    return request({
-      url: '/trade/brokerage-withdraw/create',
-      method: 'POST',
-      data,
-    });
-  },
-  // 获得分销提现分页
-  getBrokerageWithdrawPage: (params) => {
-    const queryString = Object.keys(params)
-      .map((key) => encodeURIComponent(key) + '=' + params[key])
-      .join('&');
-    return request({
-      url: `/trade/brokerage-withdraw/page?${queryString}`,
-      method: 'GET',
-    });
-  },
-  // 获得分销提现详情
-  getBrokerageWithdraw: (id) => {
-    return request({
-      url: `/trade/brokerage-withdraw/get`,
-      method: 'GET',
-      params: { id },
-    });
-  },
   // 获得商品的分销金额
   getProductBrokeragePrice: (spuId) => {
     return request({

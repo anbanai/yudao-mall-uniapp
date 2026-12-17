@@ -87,7 +87,7 @@
     // #ifdef MP
     return filterWalletLinks(props.data.mpCells || []);
     // #endif
-    return props.data.otherCells || [];
+    return filterWalletLinks(props.data.otherCells || []);
   });
   // 页面宽度
   const windowWidth = sheep.$platform.device.windowWidth;

@@ -22,12 +22,10 @@ assert.equal(
   'uni-datetime-picker should not be emitted into the main package',
 );
 
-for (const packageRoot of ['pages/user', 'pages/commission']) {
-  assert.equal(
-    await exists(`${packageRoot}/components/uni-datetime-picker/uni-datetime-picker.js`),
-    true,
-    `uni-datetime-picker should be emitted into ${packageRoot}`,
-  );
-}
+assert.ok(await exists('pages/user/components/uni-datetime-picker/uni-datetime-picker.js'));
+assert.ok(
+  !(await exists('pages/commission/components/uni-datetime-picker')),
+  'disabled commission wallet should not pull in the date picker',
+);
 
 console.log('datetime picker subpackage checks passed');

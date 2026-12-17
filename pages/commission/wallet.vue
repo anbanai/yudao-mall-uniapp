@@ -194,6 +194,7 @@
   import dayjs from 'dayjs';
   import { concat } from '@/sheep/helper/lodash';
   import BrokerageApi from '@/sheep/api/trade/brokerage';
+  import WithdrawApi from './withdraw-api';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
   import { resetPagination } from '@/sheep/helper/utils';
   import PayTransferApi from '@/sheep/api/pay/transfer';
@@ -248,7 +249,7 @@
           'createTime[0]': state.date[0] + ' 00:00:00',
           'createTime[1]': state.date[1] + ' 23:59:59',
         })
-      : BrokerageApi.getBrokerageWithdrawPage({
+      : WithdrawApi.getBrokerageWithdrawPage({
           pageSize: state.pagination.pageSize,
           pageNo: state.pagination.pageNo,
           'createTime[0]': state.date[0] + ' 00:00:00',
@@ -288,7 +289,7 @@
         if (!res.confirm) {
           return;
         }
-        const { code } = await BrokerageApi.createBrokerageWithdraw({
+        const { code } = await WithdrawApi.createBrokerageWithdraw({
           type: 1, // 钱包
           price: state.price * 100,
         });
@@ -322,7 +323,7 @@
       return;
     }
     // 获取提现详情
-    const { code, data } = await BrokerageApi.getBrokerageWithdraw(item.id);
+    const { code, data } = await WithdrawApi.getBrokerageWithdraw(item.id);
     if (code !== 0) {
       return;
     }
@@ -353,7 +354,7 @@
           console.error('syncTransferResult 异常', e);
         }
         // 查询提现单最新状态
-        const { data } = await BrokerageApi.getBrokerageWithdraw(item.id);
+        const { data } = await WithdrawApi.getBrokerageWithdraw(item.id);
         if (data && data.status !== 11) {
           sheep.$helper.toast('确认收款成功，但数据存在延迟，请以实际【微信支付】到账为准');
           return;

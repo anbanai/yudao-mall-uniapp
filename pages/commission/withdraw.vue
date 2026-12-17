@@ -180,6 +180,7 @@
   import { fen2yuan } from '@/sheep/hooks/useGoods';
   import TradeConfigApi from '@/sheep/api/trade/config';
   import BrokerageApi from '@/sheep/api/trade/brokerage';
+  import WithdrawApi from './withdraw-api';
   import DictApi from '@/sheep/api/system/dict';
   import SLayout from '@/sheep/components/s-layout/s-layout.vue';
   import { getWeixinPayChannelCode, goBindWeixin } from '@/sheep/platform/pay';
@@ -316,7 +317,7 @@
       delete data.userAccount;
       delete data.transferChannelCode;
     }
-    let { code } = await BrokerageApi.createBrokerageWithdraw(data);
+    let { code } = await WithdrawApi.createBrokerageWithdraw(data);
     if (code !== 0) {
       return;
     }
