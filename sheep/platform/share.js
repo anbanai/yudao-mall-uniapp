@@ -41,7 +41,7 @@ const getShareInfo = (
     poster, // 海报所需数据
     forward: {}, // 转发所需参数
   };
-  shareInfo.title = scene.title;
+  shareInfo.title = getConfiguredTitle(shareConfig, scene.sharePage, scene.title, app.info?.name);
   shareInfo.image = $url.cdn(scene.image || getConfiguredCover(shareConfig, scene.sharePage));
   shareInfo.desc = scene.desc;
 
@@ -212,6 +212,19 @@ const bindBrokerageUser = async (val = undefined) => {
     console.error(e);
   }
 };
+
+function getConfiguredTitle(shareConfig, sharePage, sceneTitle = '', fallback = '') {
+  const title = typeof sceneTitle === 'string' ? sceneTitle.trim() : '';
+  if (title) return title;
+  const cover = shareConfig?.cover || {};
+  const pageTitles = cover.pageTitles || {};
+  const configured = sharePage && pageTitles[sharePage];
+  if (configured?.trim()) return configured.trim();
+  if (sharePage === 'home' && cover.homeTitle?.trim()) return cover.homeTitle.trim();
+  if (sharePage === 'user' && cover.userTitle?.trim()) return cover.userTitle.trim();
+  if (cover.defaultTitle?.trim()) return cover.defaultTitle.trim();
+  return fallback || '';
+}
 
 function getConfiguredCover(shareConfig, sharePage) {
   const cover = shareConfig?.cover || {};

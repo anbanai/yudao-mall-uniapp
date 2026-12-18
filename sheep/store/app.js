@@ -126,7 +126,11 @@ const app = defineStore('app', {
               image: shareCover.default || shopLogo,
               desc: '',
             },
-            cover: shareCover,
+            cover: {
+              ...shareCover,
+              defaultTitle: shareCover.defaultTitle || shareCover.title || '',
+              pageTitles: shareCover.pageTitles || {},
+            },
           },
           bind_mobile: 0,
         };
