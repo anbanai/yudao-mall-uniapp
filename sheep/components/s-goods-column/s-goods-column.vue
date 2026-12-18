@@ -15,7 +15,10 @@
           lazy-load
         ></image>
       </view>
-      <image class="xs-img-box" :src="goodsImage" mode="aspectFit" lazy-load />
+      <view class="xs-img-box">
+        <image class="goods-img" :src="goodsImage" mode="aspectFit" lazy-load />
+        <view v-if="soldOut" class="sold-out"><text class="sold-out-label">已售罄</text></view>
+      </view>
       <view
         v-if="goodsFields.title?.show || goodsFields.name?.show || goodsFields.price?.show"
         class="xs-goods-content ss-flex-col ss-row-around"
@@ -118,7 +121,10 @@
           lazy-load
         ></image>
       </view>
-      <image class="sm-img-box" :src="goodsImage" mode="aspectFill" :lazy-load="lazyLoad"></image>
+      <view class="sm-img-box">
+        <image class="goods-img" :src="goodsImage" mode="aspectFill" :lazy-load="lazyLoad" />
+        <view v-if="soldOut" class="sold-out"><text class="sold-out-label">已售罄</text></view>
+      </view>
 
       <view
         v-if="goodsFields.title?.show || goodsFields.name?.show || goodsFields.price?.show"
@@ -214,25 +220,24 @@
       <view v-if="tagStyle.show" class="tag-icon-box">
         <image class="tag-icon" :src="sheep.$url.cdn(tagStyle.src || tagStyle.imgUrl)" lazy-load />
       </view>
-      <image
-        v-if="data.image_wh && !fixedImage"
-        class="md-img-box"
-        :src="goodsImage"
-        mode="widthFix"
-        :lazy-load="lazyLoad"
-      />
-      <image
-        v-else
-        class="md-img-box"
-        :src="goodsImage"
-        :style="[
-          {
-            height: fixedImage ? fixedImageHeight : defaultImgWidth * 2 + 'rpx',
-          },
-        ]"
-        mode="aspectFill"
-        :lazy-load="lazyLoad"
-      />
+      <view class="md-img-box">
+        <image
+          v-if="data.image_wh && !fixedImage"
+          class="goods-img"
+          :src="goodsImage"
+          mode="widthFix"
+          :lazy-load="lazyLoad"
+        />
+        <image
+          v-else
+          class="goods-img"
+          :src="goodsImage"
+          :style="[{ height: fixedImage ? fixedImageHeight : defaultImgWidth * 2 + 'rpx' }]"
+          mode="aspectFill"
+          :lazy-load="lazyLoad"
+        />
+        <view v-if="soldOut" class="sold-out"><text class="sold-out-label">已售罄</text></view>
+      </view>
       <view
         class="md-goods-content ss-flex-col ss-row-around ss-p-b-20 ss-p-t-20 ss-p-x-16"
         :id="elId"
@@ -408,7 +413,10 @@
       <view v-if="grouponTag" class="groupon-tag ss-flex ss-row-center">
         <view class="tag-icon">拼团</view>
       </view>
-      <image class="lg-img-box" :src="goodsImage" mode="aspectFill" lazy-load />
+      <view class="lg-img-box">
+        <image class="goods-img" :src="goodsImage" mode="aspectFill" lazy-load />
+        <view v-if="soldOut" class="sold-out"><text class="sold-out-label">已售罄</text></view>
+      </view>
       <view class="lg-goods-content ss-flex-1 ss-flex-col ss-row-between ss-p-b-10 ss-p-t-20">
         <view>
           <view class="goods-title-line">
@@ -526,7 +534,10 @@
       <view v-if="tagStyle.show" class="tag-icon-box">
         <image class="tag-icon" :src="sheep.$url.cdn(tagStyle.src || tagStyle.imgUrl)" lazy-load />
       </view>
-      <image class="sl-img-box" :src="goodsImage" mode="aspectFill" lazy-load />
+      <view class="sl-img-box">
+        <image class="goods-img" :src="goodsImage" mode="aspectFill" lazy-load />
+        <view v-if="soldOut" class="sold-out"><text class="sold-out-label">已售罄</text></view>
+      </view>
       <view class="sl-goods-content">
         <view>
           <view class="goods-title-line">
@@ -679,6 +690,7 @@
   import { fen2yuan, getRewardActivityRuleItemDescriptions } from '@/sheep/hooks/useGoods';
   import { isArray } from '@/sheep/helper/lodash';
   import { PromotionActivityTypeEnum } from '@/sheep/helper/const';
+  import { isSoldOut } from './goods-list-render.mjs';
   import {
     getGoodsImageHeight,
     getPreSaleDeliveryLabel,
@@ -823,6 +835,7 @@
       imageParams[props.size] || imageParams.sl,
     ),
   );
+  const soldOut = computed(() => isSoldOut(props.data));
   const preSaleDeliveryLabel = computed(() => getPreSaleDeliveryLabel(props.data));
 
   const fixedImageHeight = computed(() => {
@@ -895,6 +908,16 @@
 </script>
 
 <style lang="scss" scoped>
+  @import '@/sheep/scss/style/_sold-out.scss';
+
+  .xs-img-box .sold-out {
+    font-size: 24rpx;
+  }
+
+  .sm-img-box .sold-out {
+    font-size: 30rpx;
+  }
+
   .tag-icon-box {
     position: absolute;
     left: 0;
@@ -944,9 +967,19 @@
   }
 
   .goods-img {
+    display: block;
     width: 100%;
-    height: 100%;
-    background-color: #f5f5f5;
+  }
+
+  .xs-img-box, .sm-img-box, .md-img-box, .lg-img-box, .sl-img-box {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .xs-img-box, .sm-img-box, .lg-img-box, .sl-img-box {
+    .goods-img {
+      height: 100%;
+    }
   }
 
   .price-unit {

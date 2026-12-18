@@ -51,7 +51,7 @@
     <!-- 情况一：单列布局 -->
     <view v-if="state.iconStatus && state.pagination.total > 0" class="goods-list ss-m-t-20">
       <view
-        class="position-relative ss-m-x-20 ss-m-b-20"
+        class="ss-m-x-20 ss-m-b-20"
         v-for="item in state.pagination.list"
         :key="item.id"
       >
@@ -64,9 +64,6 @@
           :bottomRadius="10"
           @click="sheep.$router.go('/pages/goods/index', { id: item.id })"
         />
-        <view v-if="isSoldOut(item)" class="sold-out">
-          <text class="sold-out-label">已售罄</text>
-        </view>
       </view>
     </view>
     <!-- 情况二：双列布局 -->
@@ -75,7 +72,7 @@
       class="ss-flex ss-flex-wrap ss-p-x-20 ss-m-t-20 ss-col-top"
     >
       <view class="goods-list-box">
-        <view class="left-list position-relative" v-for="item in state.leftGoodsList" :key="item.id">
+        <view class="left-list" v-for="item in state.leftGoodsList" :key="item.id">
           <s-goods-column
             class="goods-md-box"
             size="md"
@@ -90,13 +87,10 @@
               <button class="ss-reset-button cart-btn" />
             </template>
           </s-goods-column>
-          <view v-if="isSoldOut(item)" class="sold-out">
-            <text class="sold-out-label">已售罄</text>
-          </view>
         </view>
       </view>
       <view class="goods-list-box">
-        <view class="right-list position-relative" v-for="item in state.rightGoodsList" :key="item.id">
+        <view class="right-list" v-for="item in state.rightGoodsList" :key="item.id">
           <s-goods-column
             class="goods-md-box"
             size="md"
@@ -111,9 +105,6 @@
               <button class="ss-reset-button cart-btn" />
             </template>
           </s-goods-column>
-          <view v-if="isSoldOut(item)" class="sold-out">
-            <text class="sold-out-label">已售罄</text>
-          </view>
         </view>
       </view>
     </view>
@@ -344,38 +335,6 @@
 </script>
 
 <style lang="scss" scoped>
-  .sold-out {
-    position: absolute;
-    z-index: 2;
-    top: 0;
-    left: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 345rpx;
-    border-radius: 10px 10px 0 0;
-    background: rgba(255, 255, 255, 0.58);
-    font-size: 17px;
-    pointer-events: none;
-  }
-
-  .sold-out-label {
-    width: 54%;
-    line-height: 2;
-    border-radius: 1em;
-    background: rgba(0, 0, 0, 0.5);
-    color: #fff;
-    text-align: center;
-  }
-
-  .goods-list .sold-out {
-    width: 280rpx;
-    height: 100%;
-    border-radius: 10px 0 0 10px;
-    font-size: 14px;
-  }
-
   .goods-list-box {
     width: 50%;
     box-sizing: border-box;

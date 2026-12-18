@@ -35,11 +35,12 @@
                 @tap.stop="onSelectSingle(item)"
               />
             </label>
-            <view v-if="item.unavailable && !state.editMode" class="down-box">
+            <view v-if="item.unavailable && !state.editMode && !isCartItemSoldOut(item)" class="down-box">
               商品已失效，可在编辑中移除
             </view>
             <s-goods-item
               :img="item.spu?.picUrl"
+              :sold-out="isCartItemSoldOut(item)"
               :price="item.sku?.price"
               :skuText="
                 item.sku?.properties?.length
@@ -117,6 +118,7 @@
 
 <script setup>
   import sheep from '@/sheep';
+  import { isCartItemSoldOut } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
   import { onShow } from '@dcloudio/uni-app';
   import { getPreSaleLabel } from '@/sheep/helper/productDetail.mjs';
   import SpuApi from '@/sheep/api/product/spu';

@@ -22,6 +22,7 @@
             mode="aspectFill"
             lazy-load
           />
+          <view v-if="isSoldOut(product)" class="sold-out"><text class="sold-out-label">已售罄</text></view>
         </view>
         <view class="product-name ss-line-2">{{ product.name || product.title }}</view>
       </view>
@@ -31,6 +32,7 @@
 
 <script setup>
   import sheep from '@/sheep';
+  import { isSoldOut } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
 
   const props = defineProps({
     category: {
@@ -67,6 +69,12 @@
 </script>
 
 <style lang="scss" scoped>
+  @import '@/sheep/scss/style/_sold-out.scss';
+
+  .sold-out {
+    font-size: 24rpx;
+  }
+
   .category-section {
     margin-bottom: 16rpx;
   }

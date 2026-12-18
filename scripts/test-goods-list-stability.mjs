@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { compile, createSSRApp } from 'vue';
+import { parse } from 'vue/compiler-sfc';
 import { renderToString } from 'vue/server-renderer';
 
 const renderHelpers = await import(
@@ -112,14 +113,84 @@ const cards = listPage.split('</su-popup>')[1].split('<uni-load-more')[0];
 const render = compile(cards, {
   isCustomElement: (tag) => tag === 'view',
 });
+const mask = await readFile(
+  new URL('../sheep/scss/style/_sold-out.scss', import.meta.url),
+  'utf8',
+);
+// Compile the actual image subtrees, including custom layouts that bypass s-goods-column.
+function compileImage(source, className) {
+  const { descriptor, errors } = parse(source);
+  assert.deepEqual(errors, []);
+  function findBox(node) {
+    if (node.tag === 'view' && node.props.some((prop) =>
+      prop.name === 'class' && prop.value?.content.split(' ').includes(className),
+    )) return node;
+    for (const child of node.children ?? []) {
+      const match = findBox(child);
+      if (match) return match;
+    }
+  }
+  const box = findBox(descriptor.template.ast);
+  assert.ok(box, `missing image container: ${className}`);
+  return compile(box.loc.source, {
+    isCustomElement: (tag) => ['view', 'image', 'text'].includes(tag),
+  });
+}
+const imageRenders = new Map();
+for (const size of ['xs', 'sm', 'md', 'lg', 'sl']) {
+  imageRenders.set(size, compileImage(goodsColumn, `${size}-img-box`));
+}
+imageRenders.set('md-fixed', imageRenders.get('md'));
+for (const [file, className] of [
+  ['pages/index/components/category-section.vue', 'product-image-box'],
+  ['pages/index/components/first-two.vue', 'goods-img'],
+  ['pages/coupon/detail.vue', 'excluded-cover'],
+  ['sheep/components/s-redemption-grid/s-redemption-grid.vue', 'cover-box'],
+  ['sheep/components/s-goods-item/s-goods-item.vue', 'img-box'],
+]) {
+  const source = await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+  imageRenders.set(className, compileImage(source, className));
+}
+assert.match(goodsColumn, /const soldOut = computed\(\(\) => isSoldOut\(props.data\)\)/);
+assert.match(mask, /pointer-events:\s*none/);
 for (const [item, soldOut] of [
   [{ stock: 0, isPreSale: true }, true],
   [{ stock: 0 }, true],
   [{ stock: -1 }, true],
   [{ stock: 1, isPreSale: true }, false],
   [{ stock: null }, false],
+  [{ stock: '' }, false],
+  [{ stock: '0' }, true],
+  [{ stock: ' ' }, false],
+  [{ stock: false }, false],
+  [{ stock: 2, spuStock: 0 }, true],
+  [{ stock: 0, spuStock: 2 }, true],
+  [{ stock: 2, spuStock: 1 }, false],
+  [{ stock: 2, pointStock: 0 }, true],
+  [{ stock: 0, pointStock: 2 }, true],
+  [{ pointStock: 1 }, false],
+  [{ stock: 3, seckillStock: 0 }, true],
   [{}, false],
 ]) {
+  for (const [size, imageRender] of imageRenders) {
+    const product = { ...item, picUrl: 'tea.jpg', image_wh: { w: 600, h: 300 } };
+    const app = createSSRApp({
+      setup: () => ({
+        item: product, product, data: product, img: product.picUrl,
+        sheep: { $url: { cdn: (url) => url } },
+        isSoldOut: renderHelpers.isSoldOut,
+        soldOut: renderHelpers.isSoldOut(item),
+        goodsImage: product.picUrl, lazyLoad: true,
+        fixedImage: size === 'md-fixed', fixedImageHeight: '345rpx',
+      }),
+      render: imageRender,
+    });
+    const html = await renderToString(app);
+    assert.match(html, /tea\.jpg/);
+    if (size === 'md') assert.match(html, /widthFix/);
+    if (size === 'md-fixed') assert.match(html, /345rpx/);
+    assert.equal(html.split('已售罄').length - 1, Number(soldOut), `${size}: ${JSON.stringify(item)}`);
+  }
   const list = [{ id: 1, ...item }];
   for (const layout of ['single', 'left', 'right']) {
     const state = {
@@ -136,11 +207,19 @@ for (const [item, soldOut] of [
     });
     const html = await renderToString(app);
     assert.equal(card.data.id, 1);
-    assert.equal(html.includes('已售罄'), soldOut, `${layout} card with stock ${item.stock}`);
+    assert.doesNotMatch(html, /已售罄|sold-out/, 'the list must not add a duplicate mask');
     if (state.iconStatus) {
       assert.equal(card.buttonShow !== false, !soldOut, 'hide buy button only when sold out');
     }
   }
 }
+
+const { isCartItemSoldOut } = renderHelpers;
+const cartItem = { unavailable: true, spu: { status: 1, stock: 5 }, sku: { stock: 0 } };
+assert.equal(isCartItemSoldOut(cartItem), true);
+assert.equal(isCartItemSoldOut({ ...cartItem, spu: { status: 0, stock: 0 } }), false);
+assert.equal(isCartItemSoldOut({ ...cartItem, sku: null }), false);
+assert.equal(isCartItemSoldOut({ ...cartItem, sku: { stock: 1 } }), false);
+assert.equal(isCartItemSoldOut({ ...cartItem, spu: { status: 1, stock: 0 }, sku: { stock: 1 } }), true);
 
 console.log('goods list stability checks passed');

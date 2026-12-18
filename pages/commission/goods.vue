@@ -5,6 +5,7 @@
       <s-goods-item
         size="lg"
         :img="item.picUrl"
+        :sold-out="isSoldOut(item)"
         :title="item.name"
         :subTitle="item.introduction"
         :price="item.price"
@@ -58,6 +59,7 @@
 <script setup>
   import GoodsPoster from '@/sheep/components/s-share-modal/goods-poster.vue';
   import sheep from '@/sheep';
+  import { isSoldOut } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
   import $share from '@/sheep/platform/share';
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import { reactive, ref } from 'vue';

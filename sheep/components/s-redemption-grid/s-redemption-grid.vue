@@ -1,7 +1,10 @@
 <template>
   <view class="redemption-grid" :class="{ points }">
     <view v-for="item in items" :key="item.id" class="product" @tap="open(item)">
-      <image class="cover" mode="aspectFill" :src="sheep.$url.cdn(item.picUrl)" />
+      <view class="cover-box">
+        <image class="cover" mode="aspectFill" :src="sheep.$url.cdn(item.picUrl)" />
+        <view v-if="isSoldOut(item)" class="sold-out"><text class="sold-out-label">已售罄</text></view>
+      </view>
       <view class="copy">
         <view class="name ss-line-1">{{ points ? item.spuName : item.name }}</view>
         <view class="subtitle ss-line-1">{{ item.introduction }}</view>
@@ -25,6 +28,7 @@
 
 <script setup>
   import sheep from '@/sheep';
+  import { isSoldOut } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
   import { fen2yuan, fen2yuanSimple } from '@/sheep/hooks/useGoods';
 
   const props = defineProps({ items: { type: Array, required: true }, points: Boolean });
@@ -35,6 +39,8 @@
 </script>
 
 <style lang="scss" scoped>
+  @import '@/sheep/scss/style/_sold-out.scss';
+
   .redemption-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -44,6 +50,9 @@
     overflow: hidden;
     background: white;
     border-radius: 20rpx;
+  }
+  .cover-box {
+    position: relative;
   }
   .cover {
     display: block;

@@ -10,7 +10,7 @@
       <view
         class="goods-box"
         v-for="item in state.spuList"
-        :key="item.id"
+        :key="item.activityId"
         :style="[{ marginBottom: data.space * 2 + 'rpx' }]"
       >
         <s-goods-column
@@ -44,7 +44,7 @@
         class="goods-box"
         :style="[{ marginBottom: data.space + 'px' }]"
         v-for="item in state.spuList"
-        :key="item.id"
+        :key="item.activityId"
       >
         <s-goods-column
           class="goods-card"
@@ -78,7 +78,7 @@
           class="left-list"
           :style="[{ paddingRight: data.space + 'rpx', marginBottom: data.space + 'px' }]"
           v-for="item in state.leftSpuList"
-          :key="item.id"
+          :key="item.activityId"
         >
           <s-goods-column
             class="goods-md-box"
@@ -108,7 +108,7 @@
           class="right-list"
           :style="[{ paddingLeft: data.space + 'rpx', marginBottom: data.space + 'px' }]"
           v-for="item in state.rightSpuList"
-          :key="item.id"
+          :key="item.activityId"
         >
           <s-goods-column
             class="goods-md-box"
@@ -257,24 +257,15 @@
     // 循环获取活动商品SPU详情并添加到spuList
     for (const activity of activityList) {
       const spu = await getSpuDetail(activity.spuId);
-      if (spu) state.spuList.push(spu);
+      if (!spu) continue;
+      state.spuList.push({
+        ...spu,
+        name: activity.name,
+        price: Math.min(activity.seckillPrice || Infinity, spu.price),
+        seckillStock: activity.stock,
+        activityId: activity.id,
+      });
     }
-
-    // 循环活动列表
-    activityList.forEach((activity) => {
-      // 提取活动价格
-      const seckillPrice = activity.seckillPrice || Infinity;
-      // 查找对应的 spu 并更新价格
-      const spu = state.spuList.find((spu) => activity.spuId === spu.id);
-      if (spu) {
-        // 赋值活动名称
-        spu.name = activity.name;
-        // 赋值最低价格
-        spu.price = Math.min(seckillPrice, spu.price);
-        // 赋值活动ID，为了点击跳转详情页
-        spu.activityId = activity.id;
-      }
-    });
 
     // 只有双列布局时需要
     if (layoutType === LayoutTypeEnum.TWO_COL) {

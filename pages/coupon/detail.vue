@@ -95,7 +95,10 @@
       <view v-if="productRange.kind === 'exclude'" class="excluded-products">
         <view>以下商品不计入用券门槛，也不参与抵扣。</view>
         <view v-for="item in state.pagination.list" :key="item.id" class="excluded-product">
-          <image v-if="item.picUrl" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
+          <view v-if="item.picUrl" class="excluded-cover">
+            <image :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
+            <view v-if="isSoldOut(item)" class="sold-out"><text class="sold-out-label">已售罄</text></view>
+          </view>
           <text>{{ item.name }}</text>
         </view>
         <view v-if="!state.pagination.list.length">暂无可展示的商品</view>
@@ -164,6 +167,7 @@
 
 <script setup>
   import sheep from '@/sheep';
+  import { isSoldOut } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import { computed, reactive } from 'vue';
   import { concat } from 'lodash-es';
@@ -480,6 +484,12 @@
 </script>
 
 <style lang="scss" scoped>
+  @import '@/sheep/scss/style/_sold-out.scss';
+
+  .sold-out {
+    font-size: 18rpx;
+  }
+
   .coupon-detail-state {
     min-height: 50vh;
     padding: 48rpx;
@@ -517,12 +527,19 @@
     margin-top: 20rpx;
     color: #333;
 
-    image {
+    .excluded-cover {
+      position: relative;
+      overflow: hidden;
       flex: none;
       width: 88rpx;
       height: 88rpx;
       margin-right: 20rpx;
       border-radius: 8rpx;
+
+      image {
+        width: 100%;
+        height: 100%;
+      }
     }
   }
 

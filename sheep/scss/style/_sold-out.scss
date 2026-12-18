@@ -1,0 +1,26 @@
+// 遮罩的定位基准是商品图容器，不包含商品文案和操作区。
+.sold-out {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.58);
+  pointer-events: none;
+  font-size: 38rpx;
+
+  .sold-out-label {
+    padding: 0 0.6em;
+    border-radius: 0.16em;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: inherit;
+    font-weight: 500;
+    line-height: 1.55;
+    white-space: nowrap;
+  }
+}

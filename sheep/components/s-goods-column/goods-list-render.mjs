@@ -25,7 +25,17 @@ export function appendUniqueGoods(target, items = []) {
 }
 
 export function isSoldOut(item) {
-  return item.stock != null && item.stock <= 0;
+  // 活动列表的 stock 是活动额度，合并商品详情后则是商品库存。任一明确耗尽即售罄。
+  return [item.stock, item.spuStock, item.pointStock, item.seckillStock].some((stock) => {
+    const value = typeof stock === 'string' && stock.trim() ? Number(stock) : stock;
+    return Number.isFinite(value) && value <= 0;
+  });
+}
+
+export function isCartItemSoldOut({ unavailable, spu, sku }) {
+  // 下架、商品或规格已删除仍使用购物车的失效提示。
+  if (!unavailable || spu?.status !== 1 || !sku) return false;
+  return isSoldOut(spu) || isSoldOut(sku);
 }
 
 export function applyProductOffers(products, offers) {

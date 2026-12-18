@@ -6,6 +6,7 @@
         <view @click="sheep.$router.go('/pages/goods/index', { id: item.id })">
           <view class="goods-img">
             <image class="goods-img" :src="item.picUrl" mode="aspectFit" />
+            <view v-if="isSoldOut(item)" class="sold-out"><text class="sold-out-label">已售罄</text></view>
           </view>
           <view class="goods-content">
             <view class="goods-title ss-line-1 ss-m-b-28">{{ item.name }}</view>
@@ -19,6 +20,7 @@
 
 <script setup>
   import sheep from '@/sheep';
+  import { isSoldOut } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
 
   const props = defineProps({
@@ -27,11 +29,19 @@
 </script>
 
 <style lang="scss" scoped>
+  @import '@/sheep/scss/style/_sold-out.scss';
+
+  .sold-out {
+    font-size: 30rpx;
+  }
+
   .goods-box {
     width: calc((100% - 20rpx) / 2);
     margin-bottom: 20rpx;
 
     .goods-img {
+      position: relative;
+      overflow: hidden;
       width: 100%;
       height: 246rpx;
       border-radius: 10rpx 10rpx 0px 0px;

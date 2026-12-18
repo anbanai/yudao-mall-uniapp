@@ -140,13 +140,15 @@ assert.equal(
 console.log('point block data checks passed');
 
 const { pointActivityCard } = await import('../sheep/components/s-point-block/point-block.mjs');
-const active = { id: 24, spuId: 6238075953, spuName: '盖碗', picUrl: 'cover.jpg', stock: 10, point: 18600 };
+const active = { id: 24, spuId: 6238075953, spuName: '盖碗', picUrl: 'cover.jpg', stock: 10, spuStock: 0, point: 18600 };
 const card = pointActivityCard(active, 4);
 assert.equal(card.id, active.spuId);
 assert.equal(card.activityId, active.id);
 assert.equal(card.picUrl, active.picUrl);
 assert.equal(card.name, active.spuName);
 assert.equal(card.point, active.point);
+assert.equal(card.stock, 0);
+assert.equal(card.pointStock, 10);
 
 const pointListPage = readFileSync(new URL('../pages/activity/point/list.vue', import.meta.url), 'utf8');
 const listSetup = pointListPage.split('<script setup>')[1].split('</script>')[0].replace(/^  import .*?;$/gm, '');

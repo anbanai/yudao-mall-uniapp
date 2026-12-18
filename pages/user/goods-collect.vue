@@ -48,6 +48,7 @@
             <s-goods-item
               :title="item.spuName"
               :img="item.picUrl"
+              :sold-out="isSoldOut(item)"
               :price="item.price"
               priceColor="#FF3000"
               :titleWidth="400"
@@ -100,6 +101,7 @@
 
 <script setup>
   import sheep from '@/sheep';
+  import { isSoldOut } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
   import { reactive } from 'vue';
   import { onLoad, onReachBottom } from '@dcloudio/uni-app';
   import { concat } from '@/sheep/helper/lodash';

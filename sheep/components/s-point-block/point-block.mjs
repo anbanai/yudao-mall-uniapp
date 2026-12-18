@@ -60,6 +60,7 @@ export function pointActivityCard(activity, activityType) {
     name: activity.spuName,
     picUrl: activity.picUrl,
     marketPrice: activity.marketPrice,
+    stock: activity.spuStock,
     pointStock: activity.stock,
     pointTotalStock: activity.totalStock,
     point: activity.point,

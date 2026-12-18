@@ -9,6 +9,7 @@
     >
       <view class="img-box ss-m-r-24">
         <image class="order-img" :src="sheep.$url.cdn(img)" mode="aspectFill"></image>
+        <view v-if="soldOut" class="sold-out"><text class="sold-out-label">已售罄</text></view>
       </view>
       <view
         class="box-right ss-flex-col ss-row-between"
@@ -68,6 +69,7 @@
    *
    */
   const props = defineProps({
+    soldOut: Boolean,
     img: {
       type: String,
       default: 'https://img1.baidu.com/it/u=1601695551,235775011&fm=26&fmt=auto',
@@ -121,6 +123,12 @@
 </script>
 
 <style lang="scss" scoped>
+  @import '@/sheep/scss/style/_sold-out.scss';
+
+  .sold-out {
+    font-size: 24rpx;
+  }
+
   .point-img {
     width: 36rpx;
     height: 36rpx;
@@ -130,6 +138,7 @@
     padding: 20rpx;
 
     .img-box {
+      position: relative;
       width: 164rpx;
       height: 164rpx;
       border-radius: 10rpx;
