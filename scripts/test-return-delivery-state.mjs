@@ -7,7 +7,7 @@ import { computed, reactive } from 'vue';
 const source = readFileSync(new URL('../pages/order/aftersale/return-delivery.vue', import.meta.url), 'utf8');
 const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*?;$/gm, '');
 const setup = new Function('computed', 'reactive', 'uni', 'AfterSaleApi', 'sheep', 'onLoad', 'onUnload', 'AddressApi', 'dayjs', 'DeliveryApi', 'AreaApi',
-  script + '\nreturn { state, showTraces, subRefund, closeAppointment, openAppointment, confirmAppointment, slots: typeof slots === "undefined" ? [] : slots, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected, openReturnRecipient: typeof openReturnRecipient === "function" ? openReturnRecipient : undefined, saveReturnRecipient: typeof saveReturnRecipient === "function" ? saveReturnRecipient : undefined };');
+  script + '\nreturn { state, showTraces, subRefund, closeAppointment, openAppointment, confirmAppointment, slots, slotLabel, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected, openReturnRecipient: typeof openReturnRecipient === "function" ? openReturnRecipient : undefined, saveReturnRecipient: typeof saveReturnRecipient === "function" ? saveReturnRecipient : undefined };');
 
 function tracePage(query) {
   const messages = [];
@@ -243,7 +243,7 @@ test('shows the original-waybill message if the parcel starts to return after pr
   assert.equal(page.state.showManual, false);
 });
 
-test('rounds the preview up to an hourly pickup slot and submits its start in Beijing time', async () => {
+test('rounds the preview up to the next pickup slot and submits its start in Beijing time', async () => {
   const { page, messages, requests, appointment } = bookingPage({ code: 0, data: { status: 'PICKUP_PENDING' } });
   await page.loadPickup();
   assert.equal(page.state.appointmentDate, '2099-05-12');
@@ -394,20 +394,40 @@ test('address list failure still loads the appointment preview and allows select
   assert.equal(page.state.pickupAddress.id, 7);
 });
 
-test('only whole future hours from 09:00 to 19:00 are selectable', async (t) => {
+test('offers five two-hour pickup slots between 09:00 and 19:00', () => {
+  const { page } = bookingPage(null);
+  assert.deepEqual(page.slots.map(page.slotLabel), [
+    '09:00–11:00', '11:00–13:00', '13:00–15:00', '15:00–17:00', '17:00–19:00',
+  ]);
+});
+
+test('at 17:00 the last slot expires and the picker defaults to tomorrow morning', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-14T15:30:00+08:00') });
   const { page } = bookingPage(null);
+  t.after(page.closeAppointment);
   page.openAppointment();
-  assert.equal(page.slots.length, 11);
-  assert.equal(page.slots[0], '09:00');
-  assert.equal(page.slots.at(-1), '19:00');
-  assert.equal(page.state.appointmentDraftTime, '16:00');
-  t.mock.timers.tick(30 * 60 * 1000);
+  assert.equal(page.state.appointmentDraftTime, '17:00');
+  t.mock.timers.tick(90 * 60 * 1000);
   page.confirmAppointment();
   assert.equal(page.state.showAppointment, true);
-  t.mock.timers.tick(3 * 3600000);
   page.openAppointment();
   assert.equal(page.state.appointmentDraftDate, '2026-12-15');
   assert.equal(page.state.appointmentDraftTime, '09:00');
-  page.closeAppointment();
+});
+
+test('rejects a pickup starting halfway through a two-hour slot', async () => {
+  const { page, requests } = bookingPage(null);
+  await page.loadPickup();
+  page.state.appointmentTime = '16:00';
+  await page.createShipment();
+  assert.equal(requests.length, 0);
+});
+
+test('a 19:00 pickup preview defaults to the next morning', async () => {
+  const { page } = bookingPage(null, null, {}, {
+    code: 0, data: { appointmentTime: Date.parse('2099-05-12T19:00:00+08:00') },
+  });
+  await page.loadPickup();
+  assert.equal(page.state.appointmentDate, '2099-05-13');
+  assert.equal(page.state.appointmentTime, '09:00');
 });

@@ -353,10 +353,10 @@
 
   const merchant = computed(() => state.showManual ? state.returnRecipient :
     state.pickupRecipient || state.returnRecipient);
-  const slots = Array.from({ length: 11 }, (_, i) => String(i + 9).padStart(2, '0') + ':00');
+  const slots = ['09:00', '11:00', '13:00', '15:00', '17:00'];
   const beijingDate = (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
   const slotStart = (date, time) => Date.parse(date + 'T' + time + ':00+08:00');
-  const slotLabel = (time) => time + '–' + (Number(time.slice(0, 2)) + 1) + ':00';
+  const slotLabel = (time) => time + '–' + (Number(time.slice(0, 2)) + 2) + ':00';
   const available = (date, time, now = Date.now()) => slots.includes(time) && slotStart(date, time) > now;
   let clock;
   onUnload(() => clearInterval(clock));
