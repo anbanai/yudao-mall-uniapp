@@ -118,27 +118,21 @@
             <view v-else class="address-contact">请选择寄件地址</view>
           </view>
         </template>
-        <view class="address-row" :hover-class="state.showManual ? 'none' : 'address-row-pressed'" @tap="openReturnRecipient">
+        <view class="address-row">
           <view class="address-heading">
             <text class="address-label">{{ state.showManual ? '商家收货地址' : '商家地址' }}</text>
-            <template v-if="!state.showManual">
-              <text class="address-note">仅本次退货有效</text>
-              <view class="address-action address-action-edit" aria-label="编辑商家地址">
-                <uni-icons type="compose" size="15" color="#c42437" />
-              </view>
-            </template>
           </view>
-          <view v-if="merchant" class="address-content">
-            <view class="address-main">{{ merchant.detailAddress || merchant.address }}</view>
-            <view v-if="merchant.provinceName || merchant.cityName || merchant.districtName" class="address-contact">
-              {{ [merchant.provinceName, merchant.cityName, merchant.districtName].filter(Boolean).join(' ') }}
+          <view v-if="state.returnRecipient" class="address-content">
+            <view class="address-main">{{ state.returnRecipient.detailAddress || state.returnRecipient.address }}</view>
+            <view v-if="state.returnRecipient.provinceName || state.returnRecipient.cityName || state.returnRecipient.districtName" class="address-contact">
+              {{ [state.returnRecipient.provinceName, state.returnRecipient.cityName, state.returnRecipient.districtName].filter(Boolean).join(' ') }}
             </view>
             <view class="address-contact address-person">
-              <text>{{ merchant.name }}</text>
-              <text>{{ merchant.phone }}</text>
+              <text>{{ state.returnRecipient.name }}</text>
+              <text>{{ state.returnRecipient.phone }}</text>
             </view>
           </view>
-          <view v-else class="address-contact">{{ state.showManual ? '请联系客服确认收货地址' : '请填写商家地址' }}</view>
+          <view v-else class="address-contact">{{ state.showManual ? '请联系客服确认收货地址' : '商家退货地址暂不可用' }}</view>
         </view>
         <template v-if="state.showManual">
           <view class="form-row">
@@ -157,7 +151,7 @@
       <view v-if="canArrangeReturn" class="return-card">
         <view class="card-title">补充描述</view>
         <view class="description">
-          <textarea v-if="!state.showAppointment && !state.showRecipient" v-model="state.returnDescription"
+          <textarea v-if="!state.showAppointment" v-model="state.returnDescription"
             maxlength="200" placeholder="请填写补充描述" :cursor-spacing="100" />
           <text>{{ state.returnDescription.length }}/200</text>
         </view>
@@ -219,64 +213,6 @@
         >
       </view>
     </su-popup>
-    <su-popup :show="state.showRecipient" round="20" @close="state.showRecipient = false">
-      <view class="edit-sheet">
-        <view class="sheet-title"
-          >编辑商家地址<text class="sheet-close" @tap="state.showRecipient = false">×</text></view
-        >
-        <view class="sheet-subtitle">默认使用商家配置的退货地址，修改仅本次退货有效</view>
-        <view class="form-row"
-          ><text>收件人</text
-          ><input v-model="state.recipientDraft.name" maxlength="64" placeholder="请输入收件人"
-        /></view>
-        <view class="form-row"
-          ><text>联系电话</text
-          ><input
-            v-model="state.recipientDraft.phone"
-            maxlength="32"
-            placeholder="手机号或固定电话"
-        /></view>
-        <view class="form-row"
-          ><text>所在地区</text>
-          <picker
-            v-if="state.areas.length"
-            mode="multiSelector"
-            :range="recipientRegionRange"
-            :value="state.regionIndexes"
-            @columnchange="changeRecipientRegionColumn"
-            @change="confirmRecipientRegion"
-          >
-            <view class="row-value"
-              >{{
-                [
-                  state.recipientDraft.provinceName,
-                  state.recipientDraft.cityName,
-                  state.recipientDraft.districtName,
-                ]
-                  .filter(Boolean)
-                  .join(' ') || '请选择所在地区'
-              }}<text class="cicon-forward"
-            /></view>
-          </picker>
-          <view v-else class="row-value" @tap="loadRecipientAreas"
-            >点击加载地区<text class="cicon-forward"
-          /></view>
-        </view>
-        <view class="form-row detail-address"
-          ><text>详细地址</text
-          ><textarea
-            v-model="state.recipientDraft.detailAddress"
-            maxlength="255"
-            placeholder="请输入街道、门牌号等"
-          />
-        </view>
-        <button
-          class="sheet-submit ss-reset-button ui-BG-Main-Gradient"
-          @tap="saveReturnRecipient"
-          >仅本次使用</button
-        >
-      </view>
-    </su-popup>
   </s-layout>
 </template>
 
@@ -289,7 +225,6 @@
   import DeliveryApi from '@/sheep/api/trade/delivery';
   import AddressApi from '@/sheep/api/member/address';
   import FileApi from '@/sheep/api/infra/file';
-  import AreaApi from '@/sheep/api/system/area';
   import { showKefuModal } from '@/sheep/hooks/useModal';
 
   const ORIGINAL_PARCEL_RETURN_BLOCKS = {
@@ -326,14 +261,9 @@
     showAppointment: false,
     appointmentDraftDate: '',
     appointmentDraftTime: '',
-    showRecipient: false,
-    recipientDraft: {},
-    pickupRecipient: null,
     returnDescription: '',
     media: [],
     uploading: false,
-    areas: [],
-    regionIndexes: [0, 0, 0],
     requestNo: '',
   });
 
@@ -345,14 +275,6 @@
   const canCancelShipment = computed(() =>
     state.shipmentLoaded && ['CREATING', 'PICKUP_PENDING'].includes(state.shipment?.status),
   );
-  const recipientRegionRange = computed(() => {
-    const cities = state.areas[state.regionIndexes[0]]?.children || [];
-    const districts = cities[state.regionIndexes[1]]?.children || [];
-    return [state.areas, cities, districts].map((items) => items.map((item) => item.name));
-  });
-
-  const merchant = computed(() => state.showManual ? state.returnRecipient :
-    state.pickupRecipient || state.returnRecipient);
   const slots = ['09:00', '11:00', '13:00', '15:00', '17:00'];
   const beijingDate = (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
   const slotStart = (date, time) => Date.parse(date + 'T' + time + ':00+08:00');
@@ -404,73 +326,6 @@
     state.appointmentDate = state.appointmentDraftDate;
     state.appointmentTime = state.appointmentDraftTime;
     closeAppointment();
-  }
-
-  function openReturnRecipient() {
-    if (!canArrangeReturn.value || state.submitting || state.showManual) return;
-    const recipient = merchant.value || {};
-    state.recipientDraft = {
-      name: recipient.name || '', phone: recipient.phone || '',
-      provinceName: recipient.provinceName || '', cityName: recipient.cityName || '',
-      districtName: recipient.districtName || '', detailAddress: recipient.detailAddress || '',
-    };
-    state.showRecipient = true;
-    loadRecipientAreas();
-  }
-
-  async function loadRecipientAreas() {
-    try {
-      if (!state.areas.length) {
-        const cached = uni.getStorageSync('areaData');
-        if (Array.isArray(cached) && cached.length) state.areas = cached;
-        else {
-          const { code, data } = await AreaApi.getAreaTree();
-          if (code === 0 && Array.isArray(data) && data.length) {
-            state.areas = data;
-            uni.setStorageSync('areaData', data);
-          }
-        }
-      }
-      const province = Math.max(0, state.areas.findIndex((item) => item.name === state.recipientDraft.provinceName));
-      const cities = state.areas[province]?.children || [];
-      const city = Math.max(0, cities.findIndex((item) => item.name === state.recipientDraft.cityName));
-      const district = Math.max(0, (cities[city]?.children || []).findIndex((item) => item.name === state.recipientDraft.districtName));
-      state.regionIndexes = [province, city, district];
-    } catch {
-      sheep.$helper.toast('地区加载失败，请点击所在地区重试');
-    }
-  }
-
-  function changeRecipientRegionColumn(event) {
-    const { column, value } = event.detail;
-    state.regionIndexes[column] = value;
-    for (let index = column + 1; index < 3; index++) state.regionIndexes[index] = 0;
-  }
-
-  function confirmRecipientRegion(event) {
-    state.regionIndexes = event.detail.value;
-    const [province, city, district] = state.regionIndexes;
-    const provinceArea = state.areas[province];
-    const cityArea = provinceArea?.children?.[city];
-    Object.assign(state.recipientDraft, {
-      provinceName: provinceArea?.name || '', cityName: cityArea?.name || '',
-      districtName: cityArea?.children?.[district]?.name || '',
-    });
-  }
-
-  function saveReturnRecipient() {
-    if (!canArrangeReturn.value || state.showManual || state.submitting) return;
-    const data = Object.fromEntries(Object.entries(state.recipientDraft).map(([key, value]) => [key, value.trim()]));
-    if (!data.name || !data.provinceName || !data.cityName || !data.districtName || !data.detailAddress) {
-      sheep.$helper.toast('请完整填写收件人、所在地区和详细地址');
-      return;
-    }
-    if (!/^(1\d{10}|0\d{2,3}-?\d{7,8}(-\d{1,6})?)$/.test(data.phone)) {
-      sheep.$helper.toast('请输入正确的手机号或固定电话');
-      return;
-    }
-    state.pickupRecipient = data;
-    state.showRecipient = false;
   }
 
   function returnDetails() {
@@ -638,7 +493,6 @@
         state.cancelledShipments = state.shipment?.cancelledShipments ??
           (state.shipment?.status === 'CANCELLED' ? [state.shipment] : []);
         if (['CANCELLED', 'CREATE_FAILED'].includes(state.shipment?.status)) {
-          state.pickupRecipient = null;
           state.requestNo = '';
           uni.removeStorageSync(`return-shipment-request-${state.id}`);
           if (previous && !(await loadClaim())) throw new Error('退货地址读取失败');
@@ -706,7 +560,6 @@
         detailAddress: address.detailAddress || address.address,
         packageWeight: Number(state.weight),
         appointmentTime: slotStart(state.appointmentDate, state.appointmentTime),
-        returnRecipient: state.pickupRecipient || undefined,
         ...returnDetails(),
       });
       const { code, data, msg } = response || {};
@@ -1077,10 +930,6 @@
     font-weight: 500;
     flex-shrink: 0;
   }
-  .address-note {
-    color: #75757d;
-    font-size: 22rpx;
-  }
   .address-action {
     display: flex;
     align-items: center;
@@ -1095,9 +944,6 @@
   .address-action .cicon-forward {
     color: #686871;
     font-size: 22rpx;
-  }
-  .address-action-edit {
-    background: var(--ui-BG-Main-tag);
   }
   .address-content {
     margin-top: 8rpx;
