@@ -1,7 +1,7 @@
-// 旧装修模板仍可能下发已经停用的钱包入口。
+// 旧装修模板仍可能下发已经停用的分销和钱包入口。
 export function isDisabledWalletLink(link) {
   const path = typeof link === 'string' ? link : link?.url;
-  if (/^\/?pages\/commission\/(?:wallet|withdraw)\/?(?:[?#]|$)/.test(path)) return true;
+  if (/^\/?pages\/commission\/(?:index|wallet|withdraw)\/?(?:[?#]|$)/.test(path)) return true;
   return (
     process.env.UNI_PLATFORM === 'mp-weixin' && /^\/?pages\/user\/wallet\/money\/?(?:[?#]|$)/.test(path)
   );

@@ -395,18 +395,6 @@
 		{
 			"root": "pages/commission",
 			"pages": [{
-					"path": "index",
-					"style": {
-						"navigationBarTitleText": "分销"
-					},
-					"meta": {
-						"auth": true,
-						"sync": true,
-						"title": "分销中心",
-						"group": "分销商城"
-					}
-				},
-				{
 					"path": "goods",
 					"style": {
 						"navigationBarTitleText": "推广商品"
