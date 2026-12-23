@@ -28,7 +28,7 @@
           >运单号：{{ state.shipment.waybillNo }}</view
         >
         <view v-if="state.shipment.appointmentTime" class="shipment-row"
-          >预约时间：{{ formatShipmentTime(state.shipment.appointmentTime) }}</view
+          >预约时间：{{ formatAppointmentTime(state.shipment.appointmentTime) }}</view
         >
         <view class="shipment-row"
           >费用承担：{{ feePayerText(state.shipment.feePayer)
@@ -64,7 +64,7 @@
               <text class="cancelled-status">已取消</text>
             </view>
             <view v-if="item.appointmentTime" class="cancelled-time">
-              预约时间　{{ formatShipmentTime(item.appointmentTime) }}
+              预约时间　{{ formatAppointmentTime(item.appointmentTime) }}
             </view>
             <view v-if="item.cancelledTime" class="cancelled-time">
               取消时间　{{ formatShipmentTime(item.cancelledTime) }}
@@ -627,6 +627,14 @@
     if (!value) return '';
     const time = dayjs(/^\d{13}$/.test(String(value)) ? Number(value) : value);
     return time.isValid() ? time.format('YYYY-MM-DD HH:mm') : '';
+  }
+
+  function formatAppointmentTime(value) {
+    if (!value) return '';
+    const time = dayjs(/^\d{13}$/.test(String(value)) ? Number(value) : value);
+    return time.isValid()
+      ? `${time.format('YYYY-MM-DD HH:mm')}–${time.add(2, 'hour').format('HH:mm')}`
+      : '';
   }
 
   async function showTraces(cancelledShipment) {

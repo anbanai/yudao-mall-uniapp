@@ -7,7 +7,7 @@ import { computed, reactive } from 'vue';
 const source = readFileSync(new URL('../pages/order/aftersale/return-delivery.vue', import.meta.url), 'utf8');
 const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*?;$/gm, '');
 const setup = new Function('computed', 'reactive', 'uni', 'AfterSaleApi', 'sheep', 'onLoad', 'onUnload', 'AddressApi', 'dayjs', 'DeliveryApi', 'AreaApi',
-  script + '\nreturn { state, showTraces, subRefund, closeAppointment, openAppointment, confirmAppointment, slots, slotLabel, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected, openReturnRecipient: typeof openReturnRecipient === "function" ? openReturnRecipient : undefined, saveReturnRecipient: typeof saveReturnRecipient === "function" ? saveReturnRecipient : undefined };');
+  script + '\nreturn { state, showTraces, subRefund, closeAppointment, openAppointment, confirmAppointment, slots, slotLabel, formatAppointmentTime, refreshShipment, cancelShipment, canArrangeReturn, loadPickup, createShipment, chooseAddress, onAddressSelected, openReturnRecipient: typeof openReturnRecipient === "function" ? openReturnRecipient : undefined, saveReturnRecipient: typeof saveReturnRecipient === "function" ? saveReturnRecipient : undefined };');
 
 function tracePage(query) {
   const messages = [];
@@ -18,6 +18,11 @@ function tracePage(query) {
   page.state.shipment = { waybillNo: 'SF001', status: 'PICKUP_PENDING' };
   return { page, messages };
 }
+
+test('formats appointment records as their complete two-hour time slot', () => {
+  const { page } = tracePage(async () => ({ code: 0, data: [] }));
+  assert.equal(page.formatAppointmentTime('2026-12-14 15:00:00'), '2026-12-14 15:00–17:00');
+});
 
 test('one query for repeated taps refreshes the pickup status and formats trace times', async () => {
   let calls = 0;
