@@ -323,7 +323,7 @@
             :disabled="savingRemark"
           />
           <view class="remark-counter">{{ remarkEditor.text.length }}/200</view>
-          <view v-if="state.orderInfo.userRemark" class="hint">清空后将沿用原整单备注</view>
+          <view v-if="state.orderInfo.userRemark" class="hint">原整单备注仍会保留，装箱明细只打印本商家的订单备注</view>
           <view class="remark-actions">
             <button class="ss-reset-button action-button" :disabled="savingRemark" @tap="closeBuyerRemark">取消</button>
             <button class="ss-reset-button action-button buy-button" :loading="savingRemark" :disabled="savingRemark" @tap="saveBuyerRemark">保存</button>
