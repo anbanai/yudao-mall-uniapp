@@ -104,6 +104,15 @@
             >再来一单</button>
           </view>
         </view>
+        <view v-if="group.remark" class="info-row remark">
+          <text class="title">订单备注</text>
+          <text class="remark-text">{{ group.remark.text }}</text>
+          <button
+            v-if="group.remark.editable"
+            class="ss-reset-button copy-btn"
+            @tap.stop="openBuyerRemark(group.remark)"
+          >{{ group.remark.text ? '修改' : '添加备注' }}</button>
+        </view>
       </view>
       <!--  自提核销  -->
       <PickUpVerify
@@ -188,7 +197,7 @@
           <text>{{ formatOrderTime(state.orderInfo.finishTime || state.orderInfo.receiveTime) }}</text>
         </view>
         <view v-if="state.orderInfo.userRemark" class="info-row remark">
-          <text class="title">订单留言</text>
+          <text class="title">订单备注</text>
           <text>{{ state.orderInfo.userRemark }}</text>
         </view>
         <view v-if="isCompletedOrder" class="info-row snapshot" @tap="snapshotOpen = true">
@@ -300,6 +309,28 @@
         </scroll-view>
       </su-popup>
       <su-popup
+        :show="!!remarkEditor"
+        type="center"
+        round="16"
+        @close="closeBuyerRemark"
+      >
+        <view v-if="remarkEditor" class="remark-editor">
+          <view class="section-title">订单备注 · {{ remarkEditor.name }}</view>
+          <textarea
+            v-model="remarkEditor.text"
+            maxlength="200"
+            placeholder="给该商家留言（选填）"
+            :disabled="savingRemark"
+          />
+          <view class="remark-counter">{{ remarkEditor.text.length }}/200</view>
+          <view v-if="state.orderInfo.userRemark" class="hint">清空后将沿用原整单备注</view>
+          <view class="remark-actions">
+            <button class="ss-reset-button action-button" :disabled="savingRemark" @tap="closeBuyerRemark">取消</button>
+            <button class="ss-reset-button action-button buy-button" :loading="savingRemark" :disabled="savingRemark" @tap="saveBuyerRemark">保存</button>
+          </view>
+        </view>
+      </su-popup>
+      <su-popup
         :show="!!selectedFulfillment"
         type="bottom"
         round="16"
@@ -317,7 +348,7 @@
           >
           <view>实付：¥ {{ fen2yuan(selectedFulfillment.subOrder.payPrice) }}</view>
           <view v-if="selectedFulfillment.subOrder.buyerRemark"
-            >给商家留言：{{ selectedFulfillment.subOrder.buyerRemark }}</view
+            >订单备注：{{ selectedFulfillment.subOrder.buyerRemark }}</view
           >
           <view v-if="subOrder.logisticsNo" class="merchant-logistics-row">
             <text>物流单号：{{ subOrder.logisticsNo }}</text>
@@ -379,6 +410,37 @@
   const snapshotOpen = ref(false);
   const selectedFulfillment = ref(null);
   const subOrder = computed(() => selectedFulfillment.value?.subOrder || {});
+
+  const remarkEditor = ref(null);
+  const savingRemark = ref(false);
+
+  function openBuyerRemark(remark) {
+    if (remark?.editable && !savingRemark.value) remarkEditor.value = { ...remark };
+  }
+
+  function closeBuyerRemark() {
+    if (!savingRemark.value) remarkEditor.value = null;
+  }
+
+  async function saveBuyerRemark() {
+    const remark = remarkEditor.value;
+    if (!remark?.editable || savingRemark.value) return;
+    const id = state.orderInfo.id;
+    savingRemark.value = true;
+    try {
+      const response = await OrderApi.updateBuyerRemark({
+        id,
+        merchantId: remark.merchantId,
+        buyerRemark: remark.text.trim(),
+      });
+      if (response?.code === 0) remarkEditor.value = null;
+      if (response && state.orderInfo.id === id) await getOrderDetail(id);
+    } catch {
+      sheep.$helper.toast('备注保存失败，请稍后重试');
+    } finally {
+      savingRemark.value = false;
+    }
+  }
 
   function showFulfillment(group) {
     if (group.subOrder) selectedFulfillment.value = group;
@@ -596,6 +658,11 @@
     if (res?.code === 0 && res.data?.id) {
       state.loadError = '';
       state.orderInfo = res.data;
+      if (remarkEditor.value && !merchantGroups.value.some(
+        (group) => group.remark?.editable && group.remark.merchantId === remarkEditor.value.merchantId,
+      )) {
+        remarkEditor.value = null;
+      }
       handleOrderButtons(state.orderInfo);
       systemStore.value = {};
       // 配送方式：门店自提
@@ -844,6 +911,47 @@
     align-items: flex-start;
     padding-top: 5px;
     text-align: right;
+  }
+  .remark .copy-btn {
+    flex-shrink: 0;
+    margin-left: 10px;
+  }
+  .remark-text {
+    flex: 1;
+    min-width: 0;
+    word-break: break-all;
+    white-space: pre-wrap;
+  }
+  .remark-editor {
+    width: 80vw;
+    box-sizing: border-box;
+    padding: 20px;
+    background: var(--ui-BG);
+    color: var(--ui-TC);
+    border-radius: 16px;
+
+    textarea {
+      margin-top: 12px;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px;
+      height: 110px;
+      background: var(--ui-BG-2);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+  }
+  .remark-counter {
+    text-align: right;
+    font-size: 12px;
+    color: var(--ui-TC-2);
+    margin-top: 4px;
+  }
+  .remark-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 16px;
   }
   .snapshot, .services {
     color: var(--ui-TC);

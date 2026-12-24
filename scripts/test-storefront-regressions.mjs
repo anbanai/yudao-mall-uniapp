@@ -37,14 +37,21 @@ test('both checkout requests include only the active delivery mode fields', () =
   assert.equal(confirm.split('...buildDeliveryPayload()').length - 1, 2);
 });
 
-test('checkout sends one order remark and user orders display it once', async () => {
+test('checkout sends per-merchant order remarks and both order pages label remarks consistently', async () => {
   const list = await read('pages/order/list.vue');
   const detail = await read('pages/order/detail.vue');
-  assert.ok(confirm.includes('订单留言'));
-  assert.ok(confirm.includes("remark: state.orderPayload.remark?.trim() || undefined"));
-  assert.ok(!confirm.includes('merchantRemarks:'));
+  assert.ok(confirm.includes('订单备注'));
   assert.ok(list.includes('order.userRemark'));
   assert.ok(detail.includes('state.orderInfo.userRemark'));
+  assert.ok(list.includes('订单备注：'));
+  assert.ok(detail.includes('订单备注'));
+});
+
+test('checkout keeps a separate trimmed remark for each merchant', () => {
+  const { buildMerchantRemarks } = checkout;
+  assert.deepEqual(buildMerchantRemarks([
+    { id: 11 }, { id: 22 }, { id: 33 }, { id: null },
+  ], { 11: '  请轻放  ', 22: '  ', 33: '分装', 44: '已移除', null: '无编号' }), { 11: '请轻放', 33: '分装' });
 });
 
 test('an ordinary product exposes its activity directly below the main price', async () => {
@@ -143,9 +150,95 @@ async function orderDetailPage(overrides = {}) {
     ...overrides,
   };
   const page = new Function(...Object.keys(dependencies), setup +
-    '\nreturn { state, getOrderDetail, systemStore, pickUpVerifyRef };')(...Object.values(dependencies));
+    '\nreturn { state, getOrderDetail, systemStore, pickUpVerifyRef, merchantGroups, remarkEditor, openBuyerRemark, saveBuyerRemark };')(...Object.values(dependencies));
   return { ...page, hooks };
 }
+
+test('buyer remarks keep same-name merchants separate and share one editor across parcels', () => {
+  const order = { subOrders: [
+    { id: 10, merchantId: 11, merchantName: '茶店', buyerRemark: '轻放', buyerRemarkEditable: true },
+    { id: 20, merchantId: 11, merchantName: '茶店', buyerRemark: '轻放', buyerRemarkEditable: true },
+    { id: 30, merchantId: 22, merchantName: '茶店', buyerRemark: '冷藏', buyerRemarkEditable: false },
+    { id: 40, merchantId: 33, merchantName: '茶庄', buyerRemarkEditable: true },
+    { id: 50, merchantId: 44, merchantName: '茶馆', merchantRemark: '后台备注' },
+  ] };
+  const rows = checkout.orderBuyerRemarks(order);
+  assert.deepEqual(rows.map(({ merchantId, text, editable }) => [merchantId, text, editable]),
+    [[11, '轻放', true], [22, '冷藏', false], [33, '', true]]);
+  assert.deepEqual(checkout.orderFulfillmentGroups(order).map((group) => group.remark?.text),
+    ['轻放', undefined, '冷藏', '', undefined]);
+  assert.deepEqual(checkout.orderBuyerRemarks({ userRemark: '整单' }), []);
+});
+
+test('buyer edits and clears only the selected merchant, reloads, and cannot edit a locked parcel', async () => {
+  const calls = [];
+  let text = '';
+  const page = await orderDetailPage({
+    OrderApi: {
+      getOrderDetail: async () => ({ code: 0, data: { id: 4, items: [], subOrders: [
+        { id: 3, merchantId: 9, buyerRemark: text, buyerRemarkEditable: true },
+        { id: 5, merchantId: 8, buyerRemark: '不动', buyerRemarkEditable: false },
+      ] } }),
+      updateBuyerRemark: async (data) => {
+        calls.push(data);
+        text = data.buyerRemark;
+        return { code: 0 };
+      },
+    },
+  });
+  await page.getOrderDetail(4);
+  page.openBuyerRemark(page.merchantGroups.value[1].remark);
+  assert.equal(page.remarkEditor.value, null);
+  for (const input of ['  分装  ', '改为轻放', '  ']) {
+    const remark = page.merchantGroups.value[0].remark;
+    page.openBuyerRemark(remark);
+    assert.equal(page.remarkEditor.value.text, text);
+    page.remarkEditor.value.text = input;
+    assert.equal(remark.text, text);
+    await page.saveBuyerRemark();
+    assert.equal(page.remarkEditor.value, null);
+    assert.equal(page.merchantGroups.value[0].remark.text, input.trim());
+    assert.equal(page.merchantGroups.value[1].remark.text, '不动');
+  }
+  assert.deepEqual(calls, [
+    { id: 4, merchantId: 9, buyerRemark: '分装' },
+    { id: 4, merchantId: 9, buyerRemark: '改为轻放' },
+    { id: 4, merchantId: 9, buyerRemark: '' },
+  ]);
+});
+
+test('a stale buyer editor closes if the server has started printing', async () => {
+  let editable = true;
+  const page = await orderDetailPage({
+    OrderApi: {
+      getOrderDetail: async () => ({ code: 0, data: { id: 4, items: [], subOrders: [
+        { id: 3, merchantId: 9, buyerRemark: '已制单', buyerRemarkEditable: editable },
+      ] } }),
+      updateBuyerRemark: async () => {
+        editable = false;
+        return { code: 1234 };
+      },
+    },
+  });
+  await page.getOrderDetail(4);
+  page.openBuyerRemark(page.merchantGroups.value[0].remark);
+  page.remarkEditor.value.text = '晚到的备注';
+  await page.saveBuyerRemark();
+  assert.equal(page.remarkEditor.value, null);
+  assert.equal(page.merchantGroups.value[0].remark.text, '已制单');
+  assert.equal(page.merchantGroups.value[0].remark.editable, false);
+});
+
+test('buyer remark updates send a PUT body including an explicit empty string for clearing', async () => {
+  const api = (await read('sheep/api/trade/order.js')).replace(/^import .*$/gm, '')
+    .replace('export default OrderApi;', 'return OrderApi;');
+  const { updateBuyerRemark } = new Function('request', api)((request) => request);
+  const data = { id: 1, merchantId: 2, buyerRemark: '' };
+  const request = updateBuyerRemark(data);
+  assert.equal(request.method, 'PUT');
+  assert.equal(request.url, '/trade/order/update-buyer-remark');
+  assert.deepEqual(request.data, data);
+});
 
 test('order detail loads through both order-id and payment-order entry points', async () => {
   const requests = [];

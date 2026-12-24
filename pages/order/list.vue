@@ -58,8 +58,11 @@
         <view v-if="!order.singleItem && order.preSaleDays > 0" class="order-presale">
           <text class="presale">预售 · 付款后{{ order.preSaleDays }}天内发货</text>
         </view>
+        <view v-for="remark in order.buyerRemarks" :key="remark.subOrderId" class="order-remark ss-m-t-10">
+          <text class="order-remark-label">订单备注（{{ remark.name }}）：</text>{{ remark.text }}
+        </view>
         <view v-if="order.userRemark" class="order-remark ss-m-t-10">
-          <text class="order-remark-label">订单留言：</text>{{ order.userRemark }}
+          <text class="order-remark-label">订单备注：</text>{{ order.userRemark }}
         </view>
         <view class="pay-box ss-flex ss-col-center ss-row-between">
           <text class="order-quantity">整单共 {{ order.productCount }} 件商品</text>
@@ -156,6 +159,7 @@
   import { afterSaleCandidates, combinationStatusLabel, loadReorderItems, orderAfterSaleTracking, paymentCountdownText, remainingPaymentSeconds, reorderItems } from '@/sheep/helper/orderStatus.mjs';
   import { computed, reactive } from 'vue';
   import { usePaymentClock } from './hooks/usePaymentClock';
+  import { orderBuyerRemarks } from '@/sheep/helper/orderMerchant.mjs';
   import { onLoad, onReachBottom, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
   import {
     fen2yuan,
@@ -397,6 +401,7 @@
       order.footerTracking = parcel ? { subOrderId: parcel.id } : orderAfterSaleTracking(order);
       if (!singleParcel && order.footerTracking?.subOrderId != null) order.footerTracking = null;
       order.canReorder = order.status !== 0 && reorderItems(order).length > 0;
+      order.buyerRemarks = orderBuyerRemarks(order).filter((remark) => remark.text);
       order.merchantLabel = [...new Set(order.subOrders?.map((parcel) => parcel.merchantName).filter(Boolean))].join('、');
     });
     state.pagination.list = concat(state.pagination.list, data.list);
@@ -448,6 +453,7 @@
 
 <style lang="scss" scoped>
   .order-remark {
+    word-break: break-all;
     color: #666;
     font-size: 24rpx;
     line-height: 1.6;

@@ -95,6 +95,12 @@ const OrderApi = {
       },
     });
   },
+  updateBuyerRemark: (data) => request({
+    url: '/trade/order/update-buyer-remark',
+    method: 'PUT',
+    data,
+    custom: { formalAuth: true },
+  }),
   // 获得订单详细：sync 是可选参数
   getOrderDetail: (id, sync, { showError = true } = {}) => {
     return request({
