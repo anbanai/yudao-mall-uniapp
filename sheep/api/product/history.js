@@ -25,11 +25,14 @@ const SpuHistoryApi = {
     });
   },
   // 获得商品浏览记录分页
-  getBrowseHistoryPage: (data) => {
+  getBrowseHistoryPage: (params) => {
+    const query = Object.entries(params)
+      .filter(([, value]) => value != null)
+      .map(([key, value]) => encodeURIComponent(key) + '=' + encodeURIComponent(value))
+      .join('&');
     return request({
-      url: '/product/browse-history/page',
+      url: `/product/browse-history/page?${query}`,
       method: 'GET',
-      data,
       custom: {
         showLoading: false,
       },
