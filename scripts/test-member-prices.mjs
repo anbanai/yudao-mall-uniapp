@@ -180,14 +180,14 @@ test('会员商城返回后分批更新，首次加载的延迟报价不能覆�
 test('普通商品购买按钮共用黑框透明底，积分兑换保留原按钮样式', () => {
   const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   const home = read('sheep/components/s-goods-card/s-goods-card.vue');
-  const buttons = read('pages/goods/components/_purchase-buttons.scss');
+  const buttons = read('sheep/scss/style/_purchase-buttons.scss');
   assert.match(home, /btnBuy\.type === 'text'\) \{[^}]+background: 'transparent'[^}]+border: '1px solid #222'[^}]+color: '#222'[^}]+fontWeight: 700/);
   assert.match(buttons, /\.add-btn,\s*\.buy-btn\s*\{[^}]+background: transparent;[^}]+color: #222;[^}]+border: 1px solid #222;/);
   assert.match(buttons, /\.buy-btn\s*\{\s*font-weight: 700/);
-  for (const name of ['product-detail', 's-select-sku']) {
-    const source = read('pages/goods/components/' + name + '.vue');
+  for (const path of ['pages/goods/components/product-detail.vue', 'sheep/components/s-select-sku/s-select-sku.vue']) {
+    const source = read(path);
     assert.match(source, /'purchase-actions': !pointMode/);
-    assert.match(source, /@import '\.\/purchase-buttons'/);
+    assert.ok(source.includes("@import '@/sheep/scss/style/_purchase-buttons.scss'"));
     assert.match(source, /pointMode \? 'add-btn ui-Shadow-Main' : 'buy-btn'/);
   }
 });

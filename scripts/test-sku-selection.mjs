@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 const goodsSource = await readFile(new URL('../sheep/hooks/useGoods.js', import.meta.url), 'utf8');
 const selectorSource = await readFile(
-  new URL('../pages/goods/components/s-select-sku.vue', import.meta.url),
+  new URL('../sheep/components/s-select-sku/s-select-sku.vue', import.meta.url),
   'utf8',
 );
 const grouponSelectorSource = await readFile(
