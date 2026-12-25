@@ -63,6 +63,7 @@
       <view v-for="item in pagerState.list" :key="item.id" class="group-goods-item">
         <s-goods-column
           size="md"
+          variant="productGroup"
           :data="item"
           :topRadius="10"
           :bottomRadius="10"
@@ -171,7 +172,9 @@
           const settlement = await OrderApi.getSettlementProduct(
             list.map((item) => item.id).join(','),
           );
-          if (settlement.code === 0) appendSettlementProduct(list, settlement.data);
+          if (settlement.code === 0) {
+            appendSettlementProduct(list, settlement.data, sheep.$store('user').isLogin);
+          }
         } catch {
           /* Keep the original product prices. */
         }

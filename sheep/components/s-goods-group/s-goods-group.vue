@@ -125,6 +125,7 @@
 </template>
 
 <script setup>
+  import { useProductQuotes } from '@/sheep/hooks/useProductQuotes';
   import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
   import sheep from '@/sheep';
   import GroupApi from '@/sheep/api/product/group';
@@ -286,6 +287,7 @@
     }
   }
 
+  useProductQuotes(goodsList, refresh);
   watch(
     () => props.refreshKey,
     () => void refresh(),

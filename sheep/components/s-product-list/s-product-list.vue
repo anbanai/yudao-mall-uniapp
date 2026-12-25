@@ -17,7 +17,7 @@
       :text="emptyText"
       padding-top="60"
     />
-    <s-goods-shelves v-else :data="data" :styles="styles" :goods-list="state.list" />
+    <s-goods-shelves v-else variant="home" :data="data" :styles="styles" :goods-list="state.list" />
     <button
       v-if="isGroup && data.showMore && state.loaded && !state.error && state.groups.length"
       class="product-list__more ss-reset-button"
@@ -28,6 +28,7 @@
 </template>
 
 <script setup>
+  import { useProductQuotes } from '@/sheep/hooks/useProductQuotes';
   import { computed, onUnmounted, reactive, watch } from 'vue';
   import sheep from '@/sheep';
   import GroupApi from '@/sheep/api/product/group';
@@ -73,6 +74,7 @@
     );
   }
 
+  useProductQuotes(() => state.list, refresh);
   watch(
     () => [
       props.data.sourceType,

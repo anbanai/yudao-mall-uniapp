@@ -100,8 +100,8 @@ tap();
 assert.equal(detailState.showSelectSku, true);
 assert.equal(purchases.length, 1);
 
-const { computed, reactive, watch } = await import('vue');
-const { parse } = await import('@vue/compiler-sfc');
+const { computed, reactive, watch, nextTick } = await import('vue');
+const { parse } = await import('vue/compiler-sfc');
 const detailSetup = parse(detailSkuSource).descriptor.scriptSetup.content.replace(
   /^\s*import[^;]+;/gm, '',
 );
@@ -137,16 +137,24 @@ const skus = [
   makeSku(2, 2, [11, 21, 32]),
   makeSku(3, 4, [12, 22, 33]),
   makeSku(4, 3, [12, 21, 33]),
+  { ...makeSku(5, 1, [11, 21, 34]), inStock: false },
 ];
 const context = {
   computed, reactive, watch, convertProductPropertyList, getDefaultSku,
+  ...await import('../sheep/helper/productDetail.mjs'),
   defineEmits: () => () => {},
-  defineProps: () => reactive({ goodsInfo: { skus, specType: true } }),
+  defineProps: () => reactive({ member: true, goodsInfo: { skus, specType: true } }),
 };
 const picker = new Function(
   ...Object.keys(context),
-  setup + '\nreturn { state, propertyList, onSelectSku };',
+  setup + '\nreturn { state, propertyList, onSelectSku, displayPrice };',
 )(...Object.values(context));
+skus.forEach((sku) => Object.assign(sku, { price: 10000, memberPrice: 8000 }));
+skus[1].activityPrice = 7000;
+skus[4].memberPrice = 200;
+assert.equal(picker.propertyList.value[2].values.find(({ id }) => id === 34).disabled, true);
+assert.equal(picker.displayPrice.value.price, 7000);
+assert.equal(picker.displayPrice.value.maxPrice, 8000);
 picker.onSelectSku(1, 11);
 picker.onSelectSku(2, 21);
 assert.equal(
@@ -155,9 +163,18 @@ assert.equal(
   'each option must match every selected property',
 );
 picker.onSelectSku(3, 31);
+assert.equal(picker.displayPrice.value.price, 8000);
+assert.equal(picker.displayPrice.value.label, '会员价');
 picker.state.selectedSku.goods_num = 8;
 picker.onSelectSku(3, 32);
 assert.equal(picker.state.selectedSku.id, 2);
+assert.equal(picker.displayPrice.value.price, 7000);
+assert.equal(picker.displayPrice.value.label, '活动价');
 assert.equal(picker.state.selectedSku.goods_num, 2, 'quantity fits the newly selected stock');
+picker.state.selectedSku.inStock = false;
+await nextTick();
+assert.equal(picker.state.selectedSku.id, undefined, 'a sold-out selection must not stay active');
+assert.deepEqual(picker.state.currentPropertyArray, {});
+assert.equal(picker.displayPrice.value.price, 8000);
 
 console.log('single and multiple SKU selection checks passed');

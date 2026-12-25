@@ -64,6 +64,7 @@
 </template>
 
 <script setup>
+  import { useProductQuotes } from '@/sheep/hooks/useProductQuotes';
   import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
   import CategoryApi from '@/sheep/api/product/category';
   import SpuApi from '@/sheep/api/product/spu';
@@ -195,6 +196,7 @@
     }
   }
 
+  useProductQuotes(goodsList, refresh);
   watch(
     () => props.refreshKey,
     () => void refresh(),

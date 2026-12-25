@@ -6,7 +6,7 @@ import {
   commentableOrderItems,
   orderAfterSaleLabel,
 } from '@/sheep/helper/orderStatus.mjs';
-import { getCardPrices } from '@/sheep/helper/productDetail.mjs';
+import { getCardDisplayPrice, getCardPrices } from '@/sheep/helper/productDetail.mjs';
 import { formatDate } from '@/sheep/helper/utils';
 
 /**
@@ -438,16 +438,17 @@ export function convertProductPropertyList(skus) {
   return result;
 }
 
-export function appendSettlementProduct(spus, settlementInfos) {
+export function appendSettlementProduct(spus, settlementInfos, loggedIn = false) {
   if (!settlementInfos || settlementInfos.length === 0) {
     return;
   }
   for (const spu of spus) {
-    const settlementInfo = settlementInfos.find((info) => info.spuId === spu.id);
+    const settlementInfo = settlementInfos.find((info) => String(info.spuId) === String(spu.id));
     if (!settlementInfo) {
       continue;
     }
     const skus = settlementInfo.skus || [];
+    spu.cardPrice = getCardDisplayPrice(skus, loggedIn);
     const { regularPrice, activityPrice, memberPrice } = getCardPrices(skus);
     if (regularPrice !== undefined) spu.price = regularPrice;
     spu.promotionPrice = activityPrice || memberPrice;
