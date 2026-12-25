@@ -1,6 +1,6 @@
 <!-- 页面 -->
 <template>
-  <view class="ss-goods-wrap">
+  <view class="ss-goods-wrap" :class="{ 'offer-layout': useOfferPrice }">
     <!-- xs卡片：横向紧凑型，一行放两个，图片左内容右边  -->
     <view
       v-if="size === 'xs'"
@@ -54,7 +54,7 @@
           class="xs-goods-price font-OPPOSANS"
           :style="[{ color: goodsFields.price.color }]"
         >
-          <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
+          <goods-price :quote="cardPrice" :price-unit="priceUnit" />
           <view
             v-if="!useOfferPrice && shouldShowMarketPrice(data, goodsFields, variant)"
             class="goods-origin-price xs-goods-origin-price font-OPPOSANS ss-flex"
@@ -113,7 +113,7 @@
         </view>
         <view v-if="showPrice" class="sm-price-line">
           <view class="sm-goods-price font-OPPOSANS" :style="[{ color: goodsFields.price.color }]">
-            <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
+            <goods-price :quote="cardPrice" :price-unit="priceUnit" />
             <view
               v-if="!useOfferPrice && shouldShowMarketPrice(data, goodsFields, variant)"
               class="goods-origin-price sm-goods-origin-price font-OPPOSANS ss-flex"
@@ -178,10 +178,7 @@
           {{ data.merchantName }}
         </view>
         <view
-          v-if="
-            variant !== 'memberShop' && (goodsFields.subtitle?.show || goodsFields.introduction?.show) &&
-            shouldShowGoodsSubtitle(data)
-          "
+          v-if="showSubtitle"
           class="md-goods-subtitle ss-m-t-16 ss-line-1"
           :style="[{ color: subTitleColor, background: subTitleBackground }]"
         >
@@ -251,7 +248,7 @@
               class="md-goods-price font-OPPOSANS ss-m-r-10"
               :style="[{ color: goodsFields.price.color }]"
             >
-              <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
+              <goods-price :quote="cardPrice" :price-unit="priceUnit" />
             </view>
             <view
               v-if="
@@ -264,7 +261,7 @@
               <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
             </view>
           </view>
-          <template v-if="variant === 'memberShop'">
+          <template v-if="showBuyButton">
             <button v-if="!soldOut" class="ss-reset-button member-buy">立即购买</button>
           </template>
           <slot v-else name="cart">
@@ -316,10 +313,7 @@
             {{ data.merchantName }}
           </view>
           <view
-            v-if="
-              (goodsFields.subtitle?.show || goodsFields.introduction?.show) &&
-              shouldShowGoodsSubtitle(data)
-            "
+            v-if="showSubtitle"
             class="lg-goods-subtitle ss-m-t-10 ss-line-1"
             :style="[{ color: subTitleColor, background: subTitleBackground }]"
           >
@@ -347,7 +341,7 @@
           </view>
           <view v-if="showPrice" class="ss-flex ss-col-bottom font-OPPOSANS">
             <view class="sl-goods-price ss-m-r-12" :style="[{ color: goodsFields.price.color }]">
-              <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
+              <goods-price :quote="cardPrice" :price-unit="priceUnit" />
             </view>
             <view
               v-if="
@@ -366,9 +360,9 @@
       <slot name="cart">
         <view
           v-if="buttonShow"
-          :class="variant === 'memberShop' ? 'member-buy single-buy' : 'buy-box ss-flex ss-col-center ss-row-center'"
+          :class="showBuyButton ? 'member-buy single-buy' : 'buy-box ss-flex ss-col-center ss-row-center'"
         >
-          {{ variant === 'memberShop' ? '立即购买' : '去购买' }}
+          {{ showBuyButton ? '立即购买' : '去购买' }}
         </view>
       </slot>
     </view>
@@ -400,10 +394,7 @@
             {{ data.merchantName }}
           </view>
           <view
-            v-if="
-              (goodsFields.subtitle?.show || goodsFields.introduction?.show) &&
-              shouldShowGoodsSubtitle(data)
-            "
+            v-if="showSubtitle"
             class="sl-goods-subtitle ss-m-t-16"
             :style="[{ color: subTitleColor, background: subTitleBackground }]"
           >
@@ -435,7 +426,7 @@
           </view>
           <view v-if="showPrice" class="ss-flex ss-col-bottom font-OPPOSANS">
             <view class="sl-goods-price ss-m-r-12" :style="[{ color: goodsFields.price.color }]">
-              <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
+              <goods-price :quote="cardPrice" :price-unit="priceUnit" />
             </view>
             <view
               v-if="
@@ -648,8 +639,13 @@
     return `${height}rpx`;
   });
 
+  const showSubtitle = computed(() =>
+    (props.goodsFields.subtitle?.show || props.goodsFields.introduction?.show) &&
+    shouldShowGoodsSubtitle(props.data),
+  );
   const showPrice = computed(() => props.goodsFields.price?.show);
-  const useOfferPrice = computed(() => ['home', 'productGroup', 'memberShop'].includes(props.variant));
+  const useOfferPrice = computed(() => ['home', 'productGroup', 'memberShop', 'list'].includes(props.variant));
+  const showBuyButton = computed(() => useOfferPrice.value && props.variant !== 'home');
   const cardPrice = computed(() => {
     const data = props.data;
     const price = isArray(data.price) ? data.price[0] : data.price;
@@ -862,6 +858,12 @@
     min-width: 0;
   }
 
+  .offer-layout .xs-goods-content,
+  .offer-layout .sm-goods-price {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
   // xs
   .xs-goods-card {
     overflow: hidden;
@@ -967,7 +969,8 @@
   }
 
   .card-actions {
-    align-items: center;
+    min-height: 104rpx;
+    align-items: flex-end;
     gap: 4rpx;
 
     > view:first-child {
@@ -981,8 +984,7 @@
     }
   }
 
-  .lg-goods-card.goods-card--memberShop,
-  .lg-goods-card.goods-card--home {
+  .offer-layout .lg-goods-card {
     height: auto;
     min-height: 280rpx;
 

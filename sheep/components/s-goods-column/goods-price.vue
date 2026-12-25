@@ -12,30 +12,34 @@
     </view>
   </view>
   <view v-else class="goods-price">
-    <template v-if="!memberShop && quote.label === '会员价' && !quote.hasActivity">
-      <view><text class="unit">{{ priceUnit }}</text>{{ fen2yuan(quote.originalPrice) }}</view>
-      <view class="price-tag">会员价 {{ priceUnit }}{{ fen2yuan(quote.price) }}</view>
-    </template>
-    <template v-else-if="quote.originalPrice != null">
-      <view class="price-tag">{{ quote.label }}</view>
-      <view class="offer"><text class="unit">{{ priceUnit }}</text>{{ fen2yuan(quote.price) }}</view>
-      <view class="regular">{{ priceUnit }}{{ fen2yuan(quote.originalPrice) }}</view>
-      <view v-if="memberShop && quote.memberPrice != null" class="reference">
-        会员价 {{ priceUnit }}{{ fen2yuan(quote.memberPrice) }}
+    <template v-if="quote.activityPrice != null">
+      <view class="activity-tag">活动价</view>
+      <view class="offer">
+        <view><text class="unit">{{ priceUnit }}</text>{{ fen2yuan(quote.activityPrice) }}</view>
+        <text v-if="quote.memberPrice != null" class="regular">
+          {{ priceUnit }}{{ fen2yuan(quote.originalPrice) }}
+        </text>
+      </view>
+      <view v-if="quote.memberPrice == null" class="regular">
+        {{ priceUnit }}{{ fen2yuan(quote.originalPrice) }}
       </view>
     </template>
-    <view v-else><text class="unit">{{ priceUnit }}</text>{{ fen2yuan(quote.price) }}</view>
+    <view v-else>
+      <text class="unit">{{ priceUnit }}</text>{{ fen2yuan(quote.originalPrice ?? quote.price) }}
+    </view>
+    <view v-if="quote.memberPrice != null" class="price-tag">
+      会员价 {{ priceUnit }}{{ fen2yuanSimple(quote.memberPrice) }}
+    </view>
   </view>
 </template>
 
 <script setup>
   import sheep from '@/sheep';
-  import { fen2yuan } from '@/sheep/hooks/useGoods';
+  import { fen2yuan, fen2yuanSimple } from '@/sheep/hooks/useGoods';
 
   defineProps({
     quote: { type: Object, required: true },
     priceUnit: String,
-    memberShop: Boolean,
   });
 </script>
 
@@ -73,7 +77,20 @@
     margin-right: 2rpx;
   }
 
-  .offer, .price-tag {
+  .activity-tag {
+    padding: 1rpx 6rpx;
+    border-radius: 5rpx;
+    background: #e60012;
+    color: #fff;
+    font-size: 0.5em;
+    line-height: 1.45;
+  }
+
+  .offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 5rpx;
     color: #e60012;
   }
 
@@ -81,18 +98,18 @@
     padding: 1rpx 6rpx;
     border: 1rpx solid currentColor;
     border-radius: 5rpx;
-    font-size: 20rpx;
-    line-height: 28rpx;
-    margin: 3rpx 0;
-  }
-
-  .regular, .reference {
-    font-size: 21rpx;
-    color: #777;
-    line-height: 28rpx;
+    color: #e60012;
+    font-size: 0.64em;
+    line-height: 1.3;
   }
 
   .regular {
+    color: #999;
+    font-size: 0.68em;
     text-decoration: line-through;
+  }
+
+  .offer .regular {
+    font-size: 0.55em;
   }
 </style>

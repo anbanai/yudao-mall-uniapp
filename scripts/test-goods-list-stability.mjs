@@ -200,18 +200,21 @@ for (const [item, soldOut] of [
       leftGoodsList: layout === 'left' ? list : [],
       rightGoodsList: layout === 'right' ? list : [],
     };
-    const app = createSSRApp({ setup: () => ({ state, ...renderHelpers }), render });
-    let card;
-    app.component('s-goods-column', (props) => {
-      card = props;
-      return null;
-    });
-    const html = await renderToString(app);
-    assert.equal(card.data.id, 1);
-    assert.equal(card.variant, 'memberShop', 'both columns and single rows must use member prices');
-    assert.doesNotMatch(html, /已售罄|sold-out/, 'the list must not add a duplicate mask');
-    if (state.iconStatus) {
-      assert.equal(card.buttonShow !== false, !soldOut, 'hide buy button only when sold out');
+    for (const memberShop of [true, false]) {
+      state.memberShop = memberShop;
+      const app = createSSRApp({ setup: () => ({ state, ...renderHelpers }), render });
+      let card;
+      app.component('s-goods-column', (props) => {
+        card = props;
+        return null;
+      });
+      const html = await renderToString(app);
+      assert.equal(card.data.id, 1);
+      assert.equal(card.variant, memberShop ? 'memberShop' : 'list');
+      assert.doesNotMatch(html, /已售罄|sold-out/, 'the list must not add a duplicate mask');
+      if (state.iconStatus) {
+        assert.equal(card.buttonShow !== false, !soldOut, 'hide buy button only when sold out');
+      }
     }
   }
 }

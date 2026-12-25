@@ -8,7 +8,7 @@ export function getRemainingStock(selectedSku, product) {
 }
 
 // 报价单位为分。没有优惠时字段为空，0 也可能是有效的活动价。
-function getSkuQuote(sku, loggedIn) {
+function getSkuQuote(sku, loggedIn, forCard = false) {
   const price = Number(sku.price);
   const member = loggedIn
     ? sku.memberPrice ?? (sku.promotionType === 6 ? sku.promotionPrice : null)
@@ -17,11 +17,18 @@ function getSkuQuote(sku, loggedIn) {
   const activity = sku.activityPrice ?? (isActivity ? sku.promotionPrice : null);
   const hasMember = Number.isFinite(member) && member >= 0 && member < price;
   const hasActivity = Number.isFinite(activity) && activity >= 0 && activity < price;
-  if (hasMember && (!hasActivity || member <= activity)) {
-    return { label: '会员价', price: member, originalPrice: price };
+  if (!hasMember && !hasActivity) return { label: '正常价格', price };
+  const memberWins = hasMember && (!hasActivity || member <= activity);
+  const quote = {
+    label: memberWins ? '会员价' : '活动价',
+    price: memberWins ? member : activity,
+    originalPrice: price,
+  };
+  if (forCard) {
+    if (hasMember) quote.memberPrice = member;
+    if (hasActivity) quote.activityPrice = activity;
   }
-  if (hasActivity) return { label: '活动价', price: activity, originalPrice: price };
-  return { label: '正常价格', price };
+  return quote;
 }
 
 export function getSkuMemberPrice(sku) {
@@ -58,21 +65,15 @@ export function getGoodsDisplayPrice(selectedSku, settlementSku, product, logged
   return result;
 }
 
-// 卡片只展示最低报价，比较价必须来自同一规格。
+// 以最低到手价选规格，卡片保留该规格的全部优惠。整件售罄时仍显示价格。
 export function getCardDisplayPrice(skus, loggedIn = true) {
+  const available = skus.filter(canQuote);
   let best;
-  for (const sku of skus) {
-    if (!canQuote(sku)) continue;
-    const quote = getSkuQuote(sku, loggedIn);
+  for (const sku of available.length ? available : skus) {
+    if (!Number.isFinite(sku.price)) continue;
+    const quote = getSkuQuote(sku, loggedIn, true);
     if (best && quote.price > best.price) continue;
     if (best && quote.price === best.price && quote.label !== '会员价') continue;
-    if (quote.label === '活动价' || (sku.activityPrice != null && sku.activityPrice < sku.price)) {
-      quote.hasActivity = true;
-    }
-    if (loggedIn && quote.label === '活动价') {
-      const memberPrice = getSkuMemberPrice(sku);
-      if (memberPrice) quote.memberPrice = memberPrice;
-    }
     best = quote;
   }
   return best;

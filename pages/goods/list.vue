@@ -56,7 +56,7 @@
         :key="item.id"
       >
         <s-goods-column
-          :variant="state.memberShop ? 'memberShop' : ''"
+          :variant="state.memberShop ? 'memberShop' : 'list'"
           class=""
           size="lg"
           :data="item"
@@ -75,7 +75,7 @@
       <view class="goods-list-box">
         <view class="left-list" v-for="item in state.leftGoodsList" :key="item.id">
           <s-goods-column
-            :variant="state.memberShop ? 'memberShop' : ''"
+            :variant="state.memberShop ? 'memberShop' : 'list'"
             class="goods-md-box"
             size="md"
             :fixedImage="true"
@@ -84,17 +84,13 @@
             :topRadius="10"
             :bottomRadius="10"
             @click="sheep.$router.go('/pages/goods/index', { id: item.id })"
-          >
-            <template v-slot:cart>
-              <button class="ss-reset-button cart-btn" />
-            </template>
-          </s-goods-column>
+          />
         </view>
       </view>
       <view class="goods-list-box">
         <view class="right-list" v-for="item in state.rightGoodsList" :key="item.id">
           <s-goods-column
-            :variant="state.memberShop ? 'memberShop' : ''"
+            :variant="state.memberShop ? 'memberShop' : 'list'"
             class="goods-md-box"
             size="md"
             :fixedImage="true"
@@ -103,11 +99,7 @@
             :bottomRadius="10"
             :data="item"
             @click="sheep.$router.go('/pages/goods/index', { id: item.id })"
-          >
-            <template v-slot:cart>
-              <button class="ss-reset-button cart-btn" />
-            </template>
-          </s-goods-column>
+          />
         </view>
       </view>
     </view>
@@ -338,7 +330,7 @@
 
   let firstShow = true;
   onShow(() => {
-    if (!firstShow && state.memberShop) {
+    if (!firstShow) {
       quoteGeneration += 1;
       const list = state.pagination.list;
       const batchSize = 50;
@@ -349,7 +341,6 @@
     firstShow = false;
   });
   watch([sessionEpoch, () => sheep.$store('user').isLogin], () => {
-    if (!state.memberShop) return;
     requestGeneration += 1;
     emptyList();
     getList();

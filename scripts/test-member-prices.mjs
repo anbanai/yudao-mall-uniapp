@@ -58,32 +58,42 @@ test('商品卡价格、划线价和参考会员价取同一有货规格', () =>
     { id: 3, price: 12000, memberPrice: 9600, activityPrice: 6000, inStock: true },
   ];
   assert.deepEqual(prices.getCardDisplayPrice(list), {
-    label: '活动价', price: 6000, originalPrice: 12000, memberPrice: 9600, hasActivity: true,
+    label: '活动价', price: 6000, originalPrice: 12000, memberPrice: 9600, activityPrice: 6000,
   });
   list[2].activityPrice = 7000;
   assert.deepEqual(prices.getCardDisplayPrice(list), { label: '正常价格', price: 6500 });
+  assert.deepEqual(prices.getCardDisplayPrice([{ ...sku, inStock: false, memberPrice: null }]), {
+    label: '活动价', price: 9000, originalPrice: 10000, activityPrice: 9000,
+  });
 });
 
-test('首页普通会员价在正常价下，会员商城主价在划线价上，活动更优时保留会员价', async () => {
+test('普通商品卡片固定展示活动价、正常价和会员价，价格高低不改变位置', async () => {
   const path = new URL('../sheep/components/s-goods-column/goods-price.vue', import.meta.url);
   const { descriptor } = parse(readFileSync(path, 'utf8'));
   const render = compile(descriptor.template.content, { isCustomElement: () => true });
-  const renderQuote = async (quote, memberShop) => renderToString(createSSRApp({
+  const renderQuote = async (quote) => renderToString(createSSRApp({
     render,
     setup: () => ({
-      quote, memberShop, sheep: { $url: { static: (url) => url } },
+      quote, sheep: { $url: { static: (url) => url } },
+      fen2yuanSimple: (price) => String(price / 100),
       priceUnit: '¥', fen2yuan: (price) => (price / 100).toFixed(2),
     }),
   }));
-  const html = (item, memberShop) => renderQuote(prices.getCardDisplayPrice([item]), memberShop);
-  const member = { ...sku, activityPrice: null };
-  assert.match(await html(member, false), /100\.00[\s\S]*会员价[\s\S]*80\.00/);
-  assert.match(await html(member, true), /会员价[\s\S]*80\.00[\s\S]*100\.00/);
-  assert.match(await html(sku, false), /会员价[\s\S]*80\.00[\s\S]*100\.00/);
-  const sale = await html({ ...sku, activityPrice: 7000 }, true);
-  assert.match(sale, /活动价[\s\S]*70\.00[\s\S]*100\.00/);
-  assert.match(sale, /会员价[\s\S]*80\.00/);
-  assert.doesNotMatch(await html({ price: 10000 }, true), /会员价|活动价|class="regular"/);
+  const text = (html) => html.replace(/<[^>]*>|\s/g, '');
+  for (const activityPrice of [7000, 8000, 9000, 0]) {
+    const quote = prices.getCardDisplayPrice([{ ...sku, activityPrice }]);
+    assert.equal(quote.price, Math.min(activityPrice, 8000));
+    const html = await renderQuote(quote);
+    assert.equal(text(html), '活动价¥' + (activityPrice / 100).toFixed(2) + '¥100.00会员价¥80');
+    assert.match(html, /class="offer"[^>]*>.*<text class="regular"/s);
+  }
+  const sale = await renderQuote(prices.getCardDisplayPrice([sku], false));
+  assert.equal(text(sale), '活动价¥90.00¥100.00');
+  assert.match(sale, /<\/view>\s*<view class="regular"/);
+  const member = await renderQuote(prices.getCardDisplayPrice([{ ...sku, activityPrice: null, memberPrice: 7995 }]));
+  assert.equal(text(member), '¥100.00会员价¥79.95');
+  assert.doesNotMatch(member, /class="regular"/);
+  assert.equal(text(await renderQuote({ price: 10000 })), '¥100.00');
   assert.match(await renderQuote({ point: 120, pointPrice: 300 }), /120\+¥3\.00/);
   assert.match(await renderQuote({ legacy: true, price: 6000 }), /60\.00/);
 });
@@ -135,47 +145,49 @@ test('报价按商品批量请求，切换账号后旧响应不能覆盖新等�
   reply(3, 6000);
   await nextTick();
   assert.deepEqual(items.value[0].cardPrice, {
-    label: '活动价', price: 9000, originalPrice: 10000, hasActivity: true,
+    label: '活动价', price: 9000, originalPrice: 10000, activityPrice: 9000,
   });
   scope.stop();
 });
 
-test('会员商城返回后分批更新，首次加载的延迟报价不能覆盖刷新结果', async () => {
-  const { reactive, watch, effectScope, nextTick } = await import('vue');
-  const helpers = await import('../sheep/components/s-goods-column/goods-list-render.mjs');
-  const page = readFileSync(new URL('../pages/goods/list.vue', import.meta.url), 'utf8');
-  const script = parse(page).descriptor.scriptSetup.content.replace(/^  import [\s\S]*?;/gm, '');
-  let show;
-  const calls = [];
-  const context = {
-    ...helpers, reactive, watch, sessionEpoch: () => 0, defineEmits: () => {},
-    onLoad: () => {}, onReachBottom: () => {}, onShow: (fn) => { show = fn; },
-    sheep: { $platform: {}, $store: () => ({ isLogin: true }) },
-    SpuApi: { getSpuPage: async () => ({ code: 0, data: { total: 1, list: [{ id: 1 }] } }) },
-    ActivityApi: { getProductOffers: async () => ({ code: 0, data: [] }) },
-    OrderApi: { getSettlementProduct: (ids) => new Promise((resolve) => calls.push({ ids, resolve })) },
-    appendSettlementProduct: (items, data) => { items[0].memberPrice = data; },
-  };
-  const scope = effectScope();
-  const { state, getList } = scope.run(() =>
-    new Function(...Object.keys(context), script + '\nreturn { state, getList };')(...Object.values(context)),
-  );
-  state.memberShop = true;
-  show();
-  await getList();
-  const list = state.pagination.list;
-  for (let id = 2; id <= 51; id++) list.push({ id });
-  show();
-  assert.equal(calls[0].ids, '1');
-  assert.deepEqual(calls.slice(1).flatMap(({ ids }) => ids.split(',')), list.map((p) => String(p.id)));
-  assert.equal(calls.length, 3);
-  calls[1].resolve({ code: 0, data: 7500 });
-  await nextTick();
-  calls[0].resolve({ code: 0, data: 8000 });
-  await nextTick();
-  assert.equal(list[0].memberPrice, 7500);
-  scope.stop();
-});
+for (const memberShop of [false, true]) {
+  test(`${memberShop ? '会员商城' : '普通列表'}返回后分批更新，首次加载的延迟报价不能覆盖刷新结果`, async () => {
+    const { reactive, watch, effectScope, nextTick } = await import('vue');
+    const helpers = await import('../sheep/components/s-goods-column/goods-list-render.mjs');
+    const page = readFileSync(new URL('../pages/goods/list.vue', import.meta.url), 'utf8');
+    const script = parse(page).descriptor.scriptSetup.content.replace(/^  import [\s\S]*?;/gm, '');
+    let show;
+    const calls = [];
+    const context = {
+      ...helpers, reactive, watch, sessionEpoch: () => 0, defineEmits: () => {},
+      onLoad: () => {}, onReachBottom: () => {}, onShow: (fn) => { show = fn; },
+      sheep: { $platform: {}, $store: () => ({ isLogin: true }) },
+      SpuApi: { getSpuPage: async () => ({ code: 0, data: { total: 1, list: [{ id: 1 }] } }) },
+      ActivityApi: { getProductOffers: async () => ({ code: 0, data: [] }) },
+      OrderApi: { getSettlementProduct: (ids) => new Promise((resolve) => calls.push({ ids, resolve })) },
+      appendSettlementProduct: (items, data) => { items[0].memberPrice = data; },
+    };
+    const scope = effectScope();
+    const { state, getList } = scope.run(() =>
+      new Function(...Object.keys(context), script + '\nreturn { state, getList };')(...Object.values(context)),
+    );
+    state.memberShop = memberShop;
+    show();
+    await getList();
+    const list = state.pagination.list;
+    for (let id = 2; id <= 51; id++) list.push({ id });
+    show();
+    assert.equal(calls[0].ids, '1');
+    assert.deepEqual(calls.slice(1).flatMap(({ ids }) => ids.split(',')), list.map((p) => String(p.id)));
+    assert.equal(calls.length, 3);
+    calls[1].resolve({ code: 0, data: 7500 });
+    await nextTick();
+    calls[0].resolve({ code: 0, data: 8000 });
+    await nextTick();
+    assert.equal(list[0].memberPrice, 7500);
+    scope.stop();
+  });
+}
 
 test('普通商品购买按钮共用黑框透明底，积分兑换保留原按钮样式', () => {
   const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
