@@ -32,7 +32,7 @@ const orders = [];
 const messages = [];
 const addressRoutes = [];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) {
+async function mount({ campaign = activity, spu = product, getSpuDetail, getSettlementProduct } = {}) {
   const scope = effectScope();
   const instance = scope.run(() => runInNewContext(setup +
     '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart, onChooseDeliveryAddress, onEditDeliveryAddress })', {
@@ -44,7 +44,7 @@ async function mount({ campaign = activity, spu = product, getSpuDetail } = {}) 
     SharePageEnum: { POINT: { value: 'point' }, GOODS: { value: 'goods' } },
     PointApi: { getPointActivity: async () => ({ code: 0, data: campaign }) },
     SpuApi: { getSpuDetail: getSpuDetail ?? (async (id) => { assert.equal(id, 34); return { code: 0, data: structuredClone(spu) }; }) },
-    OrderApi: { getDeliveryAvailability: (...args) => checkArea(...args), getSettlementProduct: async () => ({ data: [], code: 0 }) },
+    OrderApi: { getDeliveryAvailability: (...args) => checkArea(...args), getSettlementProduct: getSettlementProduct ?? (async () => ({ data: [], code: 0 })) },
     ActivityApi: { getActivityListBySpuId: async () => ({ data: [], code: 0 }) },
     CouponApi: { getCouponTemplateList: async () => ({ data: [], code: 0 }) },
     UserApi: { getUserInfo: () => getUserInfo() },
@@ -95,6 +95,43 @@ for (const [error, expectedMessage, retryable] of [
   }
   failed.unmount();
 }
+// 普通详情与积分详情共用组件。用户切换时不得复用上个账号的报价。
+user.isLogin = true;
+const quotes = [];
+const normal = await mount({
+  getSpuDetail: async () => ({ code: 0, data: {
+    id: 12, price: 10000, skus: [
+      { id: 1, price: 10000, stock: 1, memberPrice: 8000 },
+      { id: 2, price: 20000, stock: 1, memberPrice: 16000 },
+    ],
+  } }),
+  getSettlementProduct: () => new Promise((resolve) => quotes.push(resolve)),
+});
+assert.equal(normal.priceRangeText.value, '80-160');
+normal.onSkuChange(normal.state.goodsInfo.skus[0]);
+assert.equal(normal.priceRangeText.value, '80');
+const respond = (index, memberPrice, price = 10000) => quotes[index]({ code: 0, data: [
+  { spuId: 12, skus: [{ id: 1, price, memberPrice, inStock: true }] },
+] });
+invalidateSession();
+await tick();
+assert.equal(normal.priceRangeText.value, '100');
+respond(1, 7500);
+await tick();
+assert.equal(normal.priceRangeText.value, '75');
+respond(0, 8000);
+await tick();
+assert.equal(normal.priceRangeText.value, '75');
+props.refreshKey++;
+await tick();
+respond(2, 7000, 9000);
+await tick();
+assert.equal(normal.priceRangeText.value, '70');
+user.isLogin = false;
+await tick();
+assert.equal(normal.priceRangeText.value, '90');
+normal.unmount();
+
 props.pointMode = true;
 const page = await mount();
 assert.equal(page.goodsSwiper.value[0], 'tea.jpg');

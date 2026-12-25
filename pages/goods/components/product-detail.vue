@@ -27,10 +27,11 @@
             dotCur="bg-mask-40"
             :aspectRatio="1"
           />
-          <!-- 限时活动独立展示，会员价在日常价下方展示 -->
+          <!-- 限时折扣 -->
           <view
             class="discount"
             v-if="
+              (pointMode || displayPrice.label === '活动价') &&
               state.settlementSku?.promotionType === 4 && state.settlementSku.promotionPrice > 0
             "
           >
@@ -64,17 +65,25 @@
           <!-- 价格+标题 -->
           <view class="title-card">
             <view class="price-line">
-              <view class="price-range"><text v-if="activityPriceRange" class="activity-price-label">活动价 </text><text class="currency">¥</text>{{ priceRangeText }}</view>
+              <view class="price-range">
+                <text v-if="pointMode && activityPriceRange" class="activity-price-label">活动价 </text>
+                <text
+                  v-else-if="!pointMode && displayPrice.originalPrice != null"
+                  class="activity-price-label"
+                >{{ displayPrice.label }}</text>
+                <text class="currency">¥</text>{{ priceRangeText }}
+              </view>
               <text v-if="pointMode" class="exchange-stock">剩余库存 {{ remainingStock }}</text>
+            </view>
+            <view v-if="!pointMode && displayPrice.originalPrice != null" class="regular-price">
+              价格 ¥<text class="regular-amount">{{
+                formatRange(displayPrice.originalPrice, displayPrice.originalMaxPrice)
+              }}</text>
             </view>
             <detail-activity-tip v-if="state.activityList.length" :activity-list="state.activityList" />
             <view v-if="pointMode" class="member-price-line">
               <text class="member-price-badge">积分兑换</text>
               <text class="member-price">{{ pointPriceText }}</text>
-            </view>
-            <view v-else-if="memberPriceRangeText" class="member-price-line">
-              <text class="member-price-badge">会员价</text>
-              <text class="member-price"><text class="currency">¥</text>{{ memberPriceRangeText }}</text>
             </view>
             <view v-if="state.couponInfo.length || rewardRules.length" class="discounts-box ss-flex ss-row-between">
               <!-- 查看优惠劵的描述 -->
@@ -207,17 +216,21 @@
               当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
             </view>
           </template>
-          <view class="buy-box ss-flex ss-col-center ss-p-r-20" v-if="state.goodsInfo.stock > 0">
+          <view
+            v-if="state.goodsInfo.stock > 0 && hasAvailableSku"
+            class="buy-box ss-flex ss-col-center ss-p-r-20"
+            :class="{ 'purchase-actions': !pointMode }"
+          >
             <button
               v-if="!pointMode"
-              class="ss-reset-button add-btn ui-Shadow-Main"
+              class="ss-reset-button add-btn"
               @tap="state.showSelectSku = true"
             >
               加入购物车
             </button>
             <button
-              class="ss-reset-button ui-Shadow-Main"
-              :class="pointMode ? 'add-btn' : 'buy-btn'"
+              class="ss-reset-button"
+              :class="pointMode ? 'add-btn ui-Shadow-Main' : 'buy-btn'"
               :disabled="state.deliveryUnsupported"
               @tap="onBuyTap"
             >
@@ -284,7 +297,7 @@
   import { createDeliveryAddressLoader } from '@/sheep/helper/deliveryAddress.mjs';
   import { isCurrentSession, sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
   import {
-    getSkuMemberPrice,
+    getGoodsDisplayPrice,
     getPointExchangeStatus,
     getPointSkuQuantityLimit,
     getActivityPriceRange,
@@ -349,23 +362,20 @@
   const preSaleLabel = computed(() => getPreSaleLabel(state.goodsInfo));
   const rewardRules = computed(() => getRewardActivityRuleItemDescriptions(state.rewardActivity));
   const activityPriceRange = computed(() => getActivityPriceRange(state.goodsInfo, state.selectedSku));
+  const hasAvailableSku = computed(() =>
+    props.pointMode || state.goodsInfo.skus?.some((sku) => sku.stock > 0 && sku.inStock !== false),
+  );
+  const displayPrice = computed(() =>
+    getGoodsDisplayPrice(state.selectedSku, state.settlementSku, state.goodsInfo, isLogin.value),
+  );
+  function formatRange(min, max) {
+    return max > min ? `${fen2yuanSimple(min)}-${fen2yuanSimple(max)}` : fen2yuanSimple(min);
+  }
   const priceRangeText = computed(() => {
+    if (!props.pointMode) return formatRange(displayPrice.value.price, displayPrice.value.maxPrice);
     if (!activityPriceRange.value && state.selectedSku?.id) return fen2yuanSimple(state.selectedSku.price);
     const range = activityPriceRange.value || getGoodsPriceRange(state.goodsInfo);
-    if (!range) return fen2yuanSimple(state.goodsInfo?.price ?? 0);
-    return range.min === range.max
-      ? fen2yuanSimple(range.min)
-      : `${fen2yuanSimple(range.min)}-${fen2yuanSimple(range.max)}`;
-  });
-  const memberPriceRangeText = computed(() => {
-    if (!isLogin.value) return '';
-    if (state.selectedSku?.id) {
-      const price = getSkuMemberPrice(state.selectedSku);
-      return price ? fen2yuanSimple(price) : '';
-    }
-    const range = getGoodsPriceRange(state.goodsInfo, true);
-    if (!range) return '';
-    return fen2yuanSimple(range.min) + (range.min < range.max ? '起' : '');
+    return range ? formatRange(range.min, range.max) : fen2yuanSimple(state.goodsInfo?.price ?? 0);
   });
   const supplierName = computed(
     () => state.goodsInfo?.merchantName || state.goodsInfo?.supplierName || '',
@@ -633,26 +643,30 @@
     }
   }
 
+  let quoteRequest = 0;
   async function getSettlementByIds(ids) {
-    let { data, code } = await OrderApi.getSettlementProduct(ids);
-    if (code !== 0 || data.length !== 1) {
-      return;
-    }
-    data = data[0];
+    const request = ++quoteRequest;
+    const epoch = sessionEpoch();
+    const result = await OrderApi.getSettlementProduct(ids).catch(() => null);
+    const data = result?.data?.[0];
+    if (request !== quoteRequest || !isCurrentSession(epoch) || result?.code !== 0) return;
+    if (!data || String(data.spuId) !== String(ids) || !state.goodsInfo) return;
 
-    // 补充 SKU 的价格信息
-    state.goodsInfo.skus.forEach((sku) => {
-      data.skus.forEach((item) => {
-        if (sku.id === item.id) {
-          sku.promotionType = item.promotionType;
-          sku.promotionPrice = item.promotionPrice;
-          sku.activityPrice = item.activityPrice;
-          if (item.inStock !== undefined) sku.memberPrice = item.memberPrice;
-          sku.promotionId = item.promotionId;
-          sku.promotionEndTime = item.promotionEndTime;
-        }
-      });
-    });
+    const byId = new Map((data.skus || []).map((sku) => [String(sku.id), sku]));
+    for (const sku of state.goodsInfo.skus || []) {
+      const item = byId.get(String(sku.id));
+      if (!item) continue;
+      if (!props.pointMode && item.price != null) sku.price = item.price;
+      sku.promotionType = item.promotionType;
+      sku.promotionPrice = item.promotionPrice;
+      sku.activityPrice = item.activityPrice;
+      if (item.inStock !== undefined) {
+        sku.memberPrice = item.memberPrice;
+        if (!props.pointMode) sku.inStock = item.inStock;
+      }
+      sku.promotionId = item.promotionId;
+      sku.promotionEndTime = item.promotionEndTime;
+    }
 
     // 选择有 promotionPrice 且最小的
     state.settlementSku = state.selectedSku?.id ? state.selectedSku : state.goodsInfo.skus
@@ -680,9 +694,22 @@
   watch([isLogin, sessionEpoch], () => {
     state.showSelectSku = false;
     loadDeliveryAddress();
+    if (props.pointMode || !state.goodsInfo?.id) return;
+    for (const sku of state.goodsInfo.skus) {
+      sku.memberPrice = undefined;
+      if (sku.promotionType === 6) {
+        sku.promotionType = undefined;
+        sku.promotionPrice = undefined;
+      }
+    }
+    void getSettlementByIds(state.goodsId);
   });
   if (props.pointMode) {
     watch([isLogin, sessionEpoch, () => props.refreshKey], loadPointBalance, { immediate: true });
+  } else {
+    watch(() => props.refreshKey, () => {
+      if (state.goodsInfo?.id) void getSettlementByIds(state.goodsId);
+    });
   }
 
   function showDetailError(message, canRetry = false) {
@@ -719,6 +746,7 @@
     state.goodsId = props.pointMode ? activity.value.spuId : props.detailId;
     loadDeliveryAddress();
     try {
+      const epoch = sessionEpoch();
       const { data } = await SpuApi.getSpuDetail(state.goodsId);
       if (!data) {
         showDetailError('商品详情加载失败，请重试', true);
@@ -727,6 +755,10 @@
       if (props.pointMode && !data.skus?.length) {
         showDetailError('暂无可兑换规格');
         return;
+      }
+      // 详情允许跨会话返回公开数据，旧会话的会员价必须丢弃。
+      if (!isCurrentSession(epoch)) {
+        for (const sku of data.skus || []) sku.memberPrice = undefined;
       }
       state.goodsInfo = data;
       if (props.selectSku && data.stock > 0) state.showSelectSku = true;
@@ -887,7 +919,19 @@
     }
 
     .activity-price-label {
+      margin-right: 5rpx;
       font-size: 24rpx;
+    }
+
+    .regular-price {
+      margin-top: 4rpx;
+      color: #666;
+      font-size: 22rpx;
+    }
+
+    .regular-amount {
+      font: bold 32rpx "Times New Roman", serif;
+      text-decoration: line-through;
     }
 
     .member-price-line {
@@ -1149,4 +1193,5 @@
     display: flex;
     justify-content: flex-end;
   }
+  @import './purchase-buttons';
 </style>

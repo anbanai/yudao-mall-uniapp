@@ -76,7 +76,7 @@ assert.doesNotMatch(
 );
 assert.match(
   list,
-  /appendSettlementProduct\(reactivePageList, res\.data\)/,
+  /appendSettlementProduct\(reactivePageList, res\.data, sheep\.\$store\('user'\)\.isLogin\)/,
   'settlement supplements only the current page results',
 );
 assert.doesNotMatch(

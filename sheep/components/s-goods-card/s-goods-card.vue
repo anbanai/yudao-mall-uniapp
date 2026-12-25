@@ -29,6 +29,7 @@
         :style="[{ marginBottom: data.space * 2 + 'rpx' }]"
       >
         <s-goods-column
+          variant="home"
           class=""
           size="sl"
           :goodsFields="data.fields"
@@ -55,45 +56,23 @@
       v-if="layoutType === LayoutTypeEnum.TWO_COL && state.goodsList.length"
       class="goods-md-wrap ss-flex ss-flex-wrap ss-col-top"
     >
-      <view class="goods-list-box">
+      <view
+        v-for="(column, index) in [state.leftGoodsList, state.rightGoodsList]"
+        :key="index"
+        class="goods-list-box"
+      >
         <view
-          class="left-list"
-          :style="[{ paddingRight: data.space + 'rpx', marginBottom: data.space + 'px' }]"
-          v-for="item in state.leftGoodsList"
+          v-for="item in column"
           :key="item.id"
+          :class="index === 0 ? 'left-list' : 'right-list'"
+          :style="{
+            paddingRight: index === 0 ? data.space + 'rpx' : '',
+            paddingLeft: index === 1 ? data.space + 'rpx' : '',
+            marginBottom: data.space + 'px',
+          }"
         >
           <s-goods-column
-            class="goods-md-box"
-            size="md"
-            :goodsFields="data.fields"
-            :tagStyle="data.badge"
-            :data="item"
-            :titleColor="data.fields.name?.color"
-            :subTitleColor="data.fields.introduction.color"
-            :topRadius="data.borderRadiusTop"
-            :bottomRadius="data.borderRadiusBottom"
-            :titleWidth="330 - marginLeft - marginRight"
-            @click="sheep.$router.go('/pages/goods/index', { id: item.id })"
-            :fixedImage="true"
-            :imageWidth="345"
-          >
-            <!-- 购买按钮 -->
-            <template v-slot:cart>
-              <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-                {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
-              </button>
-            </template>
-          </s-goods-column>
-        </view>
-      </view>
-      <view class="goods-list-box">
-        <view
-          class="right-list"
-          :style="[{ paddingLeft: data.space + 'rpx', marginBottom: data.space + 'px' }]"
-          v-for="item in state.rightGoodsList"
-          :key="item.id"
-        >
-          <s-goods-column
+            variant="home"
             class="goods-md-box"
             size="md"
             :goodsFields="data.fields"
@@ -131,6 +110,7 @@
         :key="item.id"
       >
         <s-goods-column
+          variant="home"
           class="goods-card"
           size="lg"
           :goodsFields="data.fields"
@@ -161,8 +141,7 @@
   import { computed, reactive, onMounted } from 'vue';
   import sheep from '@/sheep';
   import SpuApi from '@/sheep/api/product/spu';
-  import OrderApi from '@/sheep/api/trade/order';
-  import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
+  import { useProductQuotes } from '@/sheep/hooks/useProductQuotes';
   import { appendGoodsToColumns } from '@/sheep/components/s-goods-column/goods-list-render.mjs';
 
   // 布局类型
@@ -199,9 +178,11 @@
   // 购买按钮样式
   const buyStyle = computed(() => {
     if (btnBuy.type === 'text') {
-      // 文字按钮：线性渐变背景颜色
       return {
-        background: `linear-gradient(to right, ${btnBuy.bgBeginColor}, ${btnBuy.bgEndColor})`,
+        background: 'transparent',
+        border: '1px solid #222',
+        color: '#222',
+        fontWeight: 700,
       };
     }
     if (btnBuy.type === 'img') {
@@ -228,7 +209,9 @@
     return Array.isArray(response.data) ? response.data : [];
   }
 
+  let generation = 0;
   async function loadGoods() {
+    const current = ++generation;
     state.error = false;
     state.loaded = false;
     state.goodsList = [];
@@ -237,21 +220,18 @@
     try {
       // 商品核心数据到达后立即渲染，营销信息随后补充。
       const ids = Array.isArray(spuIds) ? spuIds : [];
-      state.goodsList = await getGoodsListByIds(ids.join(','));
+      const list = await getGoodsListByIds(ids.join(','));
+      if (current !== generation) return;
+      state.goodsList = list;
       if (layoutType === LayoutTypeEnum.TWO_COL) {
         appendGoodsToColumns(state.leftGoodsList, state.rightGoodsList, state.goodsList);
       }
-      if (!state.goodsList.length) return;
-      void OrderApi.getSettlementProduct(state.goodsList.map((item) => item.id).join(','))
-        .then((res) => {
-          if (res?.code === 0) appendSettlementProduct(state.goodsList, res.data);
-        })
-        .catch(() => {});
     } catch {
+      if (current !== generation) return;
       state.goodsList = [];
       state.error = true;
     } finally {
-      state.loaded = true;
+      if (current === generation) state.loaded = true;
     }
   }
 
@@ -259,7 +239,7 @@
     void loadGoods();
   }
 
-  // 初始化
+  useProductQuotes(() => state.goodsList, loadGoods);
   onMounted(loadGoods);
 </script>
 
@@ -297,16 +277,20 @@
     position: relative;
 
     .cart-btn {
-      position: absolute;
-      bottom: 18rpx;
-      right: 20rpx;
+      flex-shrink: 0;
       z-index: 11;
       height: 50rpx;
-      line-height: 50rpx;
-      padding: 0 20rpx;
+      line-height: 1;
+      padding: 0 16rpx;
       border-radius: 25rpx;
       font-size: 24rpx;
       color: #fff;
     }
+  }
+  .goods-sl-box .cart-btn,
+  .goods-lg-box .cart-btn {
+    position: absolute;
+    right: 20rpx;
+    bottom: 18rpx;
   }
 </style>

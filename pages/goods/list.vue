@@ -56,6 +56,7 @@
         :key="item.id"
       >
         <s-goods-column
+          :variant="state.memberShop ? 'memberShop' : ''"
           class=""
           size="lg"
           :data="item"
@@ -74,6 +75,7 @@
       <view class="goods-list-box">
         <view class="left-list" v-for="item in state.leftGoodsList" :key="item.id">
           <s-goods-column
+            :variant="state.memberShop ? 'memberShop' : ''"
             class="goods-md-box"
             size="md"
             :fixedImage="true"
@@ -92,6 +94,7 @@
       <view class="goods-list-box">
         <view class="right-list" v-for="item in state.rightGoodsList" :key="item.id">
           <s-goods-column
+            :variant="state.memberShop ? 'memberShop' : ''"
             class="goods-md-box"
             size="md"
             :fixedImage="true"
@@ -121,8 +124,9 @@
 </template>
 
 <script setup>
-  import { reactive } from 'vue';
-  import { onLoad, onReachBottom } from '@dcloudio/uni-app';
+  import { reactive, watch } from 'vue';
+  import { sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
+  import { onLoad, onReachBottom, onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import { resetPagination } from '@/sheep/helper/utils';
   import SpuApi from '@/sheep/api/product/spu';
@@ -195,9 +199,11 @@
 
   // 加载瀑布流
   let requestGeneration = 0;
+  let quoteGeneration = 0;
 
   // 清空列表
   function emptyList() {
+    quoteGeneration += 1;
     resetPagination(state.pagination);
     state.leftGoodsList = [];
     state.rightGoodsList = [];
@@ -297,12 +303,7 @@
             applyProductOffers(reactivePageList, res.data);
           }
         }).catch(() => {});
-        void OrderApi.getSettlementProduct(spuIds)
-          .then((res) => {
-            if (generation !== requestGeneration || res?.code !== 0) return;
-            appendSettlementProduct(reactivePageList, res.data);
-          })
-          .catch(() => {});
+        loadQuotes(reactivePageList);
       }
     } catch {
       if (generation !== requestGeneration) return;
@@ -334,6 +335,36 @@
     if (state.memberShop) uni.setNavigationBarTitle({ title: '会员商城' });
     getList();
   });
+
+  let firstShow = true;
+  onShow(() => {
+    if (!firstShow && state.memberShop) {
+      quoteGeneration += 1;
+      const list = state.pagination.list;
+      const batchSize = 50;
+      for (let i = 0; i < list.length; i += batchSize) {
+        loadQuotes(list.slice(i, i + batchSize));
+      }
+    }
+    firstShow = false;
+  });
+  watch([sessionEpoch, () => sheep.$store('user').isLogin], () => {
+    if (!state.memberShop) return;
+    requestGeneration += 1;
+    emptyList();
+    getList();
+  });
+
+  function loadQuotes(reactivePageList) {
+    const generation = quoteGeneration;
+    const spuIds = reactivePageList.map((item) => item.id).join(',');
+    void OrderApi.getSettlementProduct(spuIds)
+      .then((res) => {
+        if (generation !== quoteGeneration || res?.code !== 0) return;
+        appendSettlementProduct(reactivePageList, res.data, sheep.$store('user').isLogin);
+      })
+      .catch(() => {});
+  }
 
   // 上拉加载更多
   onReachBottom(() => {

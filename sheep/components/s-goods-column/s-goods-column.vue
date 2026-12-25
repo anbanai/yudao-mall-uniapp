@@ -20,7 +20,7 @@
         <view v-if="soldOut" class="sold-out"><text class="sold-out-label">已售罄</text></view>
       </view>
       <view
-        v-if="goodsFields.title?.show || goodsFields.name?.show || goodsFields.price?.show"
+        v-if="goodsFields.title?.show || goodsFields.name?.show || showPrice"
         class="xs-goods-content ss-flex-col ss-row-around"
       >
         <view class="goods-title-line">
@@ -50,53 +50,13 @@
           </view>
         </view>
         <view
-          v-if="goodsFields.price?.show"
+          v-if="showPrice"
           class="xs-goods-price font-OPPOSANS"
           :style="[{ color: goodsFields.price.color }]"
         >
-          <!-- 活动价格 -->
+          <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
           <view
-            class="ss-flex"
-            v-if="data.activityType && data.activityType === PromotionActivityTypeEnum.POINT.type"
-          >
-            <image
-              :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
-              class="point-img"
-            ></image>
-            <text class="point-text ss-m-r-16">
-              {{ data.point }}
-              {{
-                !data.pointPrice || data.pointPrice === 0
-                  ? ''
-                  : `+${priceUnit}${fen2yuan(data.pointPrice)}`
-              }}
-            </text>
-          </view>
-          <template v-else>
-            <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-            <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
-              fen2yuan(data.promotionPrice)
-            }}</text>
-            <text v-else>
-              {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
-            </text>
-            <view
-              v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
-              class="member-price-note"
-            >
-              会员价
-              {{
-                priceUnit +
-                fen2yuan(
-                  data.promotionPrice > 0 && data.promotionType === 6
-                    ? data.promotionPrice
-                    : data.memberPrice,
-                )
-              }}
-            </view>
-          </template>
-          <view
-            v-if="shouldShowMarketPrice(data, goodsFields, variant)"
+            v-if="!useOfferPrice && shouldShowMarketPrice(data, goodsFields, variant)"
             class="goods-origin-price xs-goods-origin-price font-OPPOSANS ss-flex"
             :style="[{ color: goodsFields.marketPrice?.color || originPriceColor }]"
           >
@@ -127,7 +87,7 @@
       </view>
 
       <view
-        v-if="goodsFields.title?.show || goodsFields.name?.show || goodsFields.price?.show"
+        v-if="goodsFields.title?.show || goodsFields.name?.show || showPrice"
         class="sm-goods-content"
         :style="[{ color: titleColor, width: titleWidth ? titleWidth + 'rpx' : '' }]"
       >
@@ -151,51 +111,11 @@
             {{ item }}
           </view>
         </view>
-        <view v-if="goodsFields.price?.show" class="sm-price-line">
+        <view v-if="showPrice" class="sm-price-line">
           <view class="sm-goods-price font-OPPOSANS" :style="[{ color: goodsFields.price.color }]">
-            <!-- 活动价格 -->
+            <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
             <view
-              class="ss-flex"
-              v-if="data.activityType && data.activityType === PromotionActivityTypeEnum.POINT.type"
-            >
-              <image
-                :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
-                class="point-img"
-              ></image>
-              <text class="point-text ss-m-r-16">
-                {{ data.point }}
-                {{
-                  !data.pointPrice || data.pointPrice === 0
-                    ? ''
-                    : `+${priceUnit}${fen2yuan(data.pointPrice)}`
-                }}
-              </text>
-            </view>
-            <template v-else>
-              <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-              <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
-                fen2yuan(data.promotionPrice)
-              }}</text>
-              <text v-else>
-                {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
-              </text>
-              <view
-                v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
-                class="member-price-note"
-              >
-                会员价
-                {{
-                  priceUnit +
-                  fen2yuan(
-                    data.promotionPrice > 0 && data.promotionType === 6
-                      ? data.promotionPrice
-                      : data.memberPrice,
-                  )
-                }}
-              </view>
-            </template>
-            <view
-              v-if="shouldShowMarketPrice(data, goodsFields, variant)"
+              v-if="!useOfferPrice && shouldShowMarketPrice(data, goodsFields, variant)"
               class="goods-origin-price sm-goods-origin-price font-OPPOSANS ss-flex"
               :style="[{ color: goodsFields.marketPrice?.color || originPriceColor }]"
             >
@@ -259,7 +179,7 @@
         </view>
         <view
           v-if="
-            (goodsFields.subtitle?.show || goodsFields.introduction?.show) &&
+            variant !== 'memberShop' && (goodsFields.subtitle?.show || goodsFields.introduction?.show) &&
             shouldShowGoodsSubtitle(data)
           "
           class="md-goods-subtitle ss-m-t-16 ss-line-1"
@@ -293,7 +213,7 @@
           <view class="md-point-action ss-flex ss-col-top">
             <view class="md-point-meta ss-flex ss-col-center">
               <view
-                v-if="goodsFields.price?.show"
+                v-if="showPrice"
                 class="md-point-score md-goods-price font-OPPOSANS"
                 :style="[{ color: goodsFields.price.color }]"
               >
@@ -304,7 +224,7 @@
                 <text class="point-text">{{ data.point }}</text>
               </view>
               <view
-                v-if="goodsFields.price?.show && data.pointPrice > 0"
+                v-if="showPrice && data.pointPrice > 0"
                 class="md-point-cash md-goods-price font-OPPOSANS"
                 :style="[{ color: goodsFields.price.color }]"
               >
@@ -324,60 +244,18 @@
             <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
           </view>
         </template>
-        <view v-else class="ss-flex ss-m-t-16">
+        <view v-else class="ss-flex ss-m-t-16" :class="{ 'card-actions': useOfferPrice }">
           <view class="ss-flex ss-flex-1 ss-flex-wrap ss-col-bottom">
             <view
-              v-if="goodsFields.price?.show"
+              v-if="showPrice"
               class="md-goods-price font-OPPOSANS ss-m-r-10"
               :style="[{ color: goodsFields.price.color }]"
             >
-              <!-- 活动价格 -->
-              <view
-                class="ss-flex"
-                v-if="
-                  data.activityType && data.activityType === PromotionActivityTypeEnum.POINT.type
-                "
-              >
-                <image
-                  :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
-                  class="point-img"
-                ></image>
-                <text class="point-text ss-m-r-16">
-                  {{ data.point }}
-                  {{
-                    !data.pointPrice || data.pointPrice === 0
-                      ? ''
-                      : `+${priceUnit}${fen2yuan(data.pointPrice)}`
-                  }}
-                </text>
-              </view>
-              <template v-else>
-                <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-                <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
-                  fen2yuan(data.promotionPrice)
-                }}</text>
-                <text v-else>
-                  {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
-                </text>
-                <view
-                  v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
-                  class="member-price-note"
-                >
-                  会员价
-                  {{
-                    priceUnit +
-                    fen2yuan(
-                      data.promotionPrice > 0 && data.promotionType === 6
-                        ? data.promotionPrice
-                        : data.memberPrice,
-                    )
-                  }}
-                </view>
-              </template>
+              <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
             </view>
             <view
               v-if="
-                shouldShowMarketPrice(data, goodsFields)
+                !useOfferPrice && shouldShowMarketPrice(data, goodsFields)
               "
               class="goods-origin-price font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
@@ -386,7 +264,10 @@
               <view class="ss-m-l-8">{{ fen2yuan(data.marketPrice) }}</view>
             </view>
           </view>
-          <slot name="cart">
+          <template v-if="variant === 'memberShop'">
+            <button v-if="!soldOut" class="ss-reset-button member-buy">立即购买</button>
+          </template>
+          <slot v-else name="cart">
             <view class="cart-box ss-flex ss-col-center ss-row-center">
               <image class="cart-icon" src="/static/img/shop/tabbar/category2.png" mode="" />
             </view>
@@ -398,7 +279,7 @@
     <!-- lg卡片：横向型，一行放一个，图片左内容右边  -->
     <view
       v-if="size === 'lg'"
-      class="lg-goods-card ss-flex ss-col-stretch"
+      :class="['lg-goods-card', variant && `goods-card--${variant}`, 'ss-flex', 'ss-col-stretch']"
       :style="[elStyles]"
       @tap="onClick"
     >
@@ -464,55 +345,13 @@
               {{ item }}
             </view>
           </view>
-          <view v-if="goodsFields.price?.show" class="ss-flex ss-col-bottom font-OPPOSANS">
+          <view v-if="showPrice" class="ss-flex ss-col-bottom font-OPPOSANS">
             <view class="sl-goods-price ss-m-r-12" :style="[{ color: goodsFields.price.color }]">
-              <!-- 活动价格 -->
-              <view
-                class="ss-flex"
-                v-if="
-                  data.activityType && data.activityType === PromotionActivityTypeEnum.POINT.type
-                "
-              >
-                <image
-                  :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
-                  class="point-img"
-                ></image>
-                <text class="point-text ss-m-r-16">
-                  {{ data.point }}
-                  {{
-                    !data.pointPrice || data.pointPrice === 0
-                      ? ''
-                      : `+${priceUnit}${fen2yuan(data.pointPrice)}`
-                  }}
-                </text>
-              </view>
-              <template v-else>
-                <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-                <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
-                  fen2yuan(data.promotionPrice)
-                }}</text>
-                <text v-else>
-                  {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
-                </text>
-                <view
-                  v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
-                  class="member-price-note"
-                >
-                  会员价
-                  {{
-                    priceUnit +
-                    fen2yuan(
-                      data.promotionPrice > 0 && data.promotionType === 6
-                        ? data.promotionPrice
-                        : data.memberPrice,
-                    )
-                  }}
-                </view>
-              </template>
+              <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
             </view>
             <view
               v-if="
-                shouldShowMarketPrice(data, goodsFields)
+                !useOfferPrice && shouldShowMarketPrice(data, goodsFields)
               "
               class="goods-origin-price ss-m-t-16 font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
@@ -525,7 +364,12 @@
       </view>
 
       <slot name="cart">
-        <view class="buy-box ss-flex ss-col-center ss-row-center" v-if="buttonShow"> 去购买</view>
+        <view
+          v-if="buttonShow"
+          :class="variant === 'memberShop' ? 'member-buy single-buy' : 'buy-box ss-flex ss-col-center ss-row-center'"
+        >
+          {{ variant === 'memberShop' ? '立即购买' : '去购买' }}
+        </view>
       </slot>
     </view>
 
@@ -589,55 +433,13 @@
               {{ item }}
             </view>
           </view>
-          <view v-if="goodsFields.price?.show" class="ss-flex ss-col-bottom font-OPPOSANS">
+          <view v-if="showPrice" class="ss-flex ss-col-bottom font-OPPOSANS">
             <view class="sl-goods-price ss-m-r-12" :style="[{ color: goodsFields.price.color }]">
-              <!-- 活动价格 -->
-              <view
-                class="ss-flex"
-                v-if="
-                  data.activityType && data.activityType === PromotionActivityTypeEnum.POINT.type
-                "
-              >
-                <image
-                  :src="sheep.$url.static('/static/img/shop/goods/score1.svg')"
-                  class="point-img"
-                ></image>
-                <text class="ss-m-r-16">
-                  {{ data.point }}
-                  {{
-                    !data.pointPrice || data.pointPrice === 0
-                      ? ''
-                      : `+${priceUnit}${fen2yuan(data.pointPrice)}`
-                  }}
-                </text>
-              </view>
-              <template v-else>
-                <text class="price-unit ss-font-24">{{ priceUnit }}</text>
-                <text v-if="data.promotionPrice > 0 && data.promotionType !== 6">{{
-                  fen2yuan(data.promotionPrice)
-                }}</text>
-                <text v-else>
-                  {{ isArray(data.price) ? fen2yuan(data.price[0]) : fen2yuan(data.price) }}
-                </text>
-                <view
-                  v-if="(data.promotionPrice > 0 && data.promotionType === 6) || data.memberPrice > 0"
-                  class="member-price-note"
-                >
-                  会员价
-                  {{
-                    priceUnit +
-                    fen2yuan(
-                      data.promotionPrice > 0 && data.promotionType === 6
-                        ? data.promotionPrice
-                        : data.memberPrice,
-                    )
-                  }}
-                </view>
-              </template>
+              <goods-price :quote="cardPrice" :price-unit="priceUnit" :member-shop="variant === 'memberShop'" />
             </view>
             <view
               v-if="
-                shouldShowMarketPrice(data, goodsFields)
+                !useOfferPrice && shouldShowMarketPrice(data, goodsFields)
               "
               class="goods-origin-price ss-m-t-16 font-OPPOSANS ss-flex"
               :style="[{ color: originPriceColor }]"
@@ -691,6 +493,8 @@
   import { isArray } from '@/sheep/helper/lodash';
   import { PromotionActivityTypeEnum } from '@/sheep/helper/const';
   import { isSoldOut } from './goods-list-render.mjs';
+  import GoodsPrice from './goods-price.vue';
+  import { getCardDisplayPrice } from '@/sheep/helper/productDetail.mjs';
   import {
     getGoodsImageHeight,
     getPreSaleDeliveryLabel,
@@ -844,10 +648,34 @@
     return `${height}rpx`;
   });
 
+  const showPrice = computed(() => props.goodsFields.price?.show);
+  const useOfferPrice = computed(() => ['home', 'productGroup', 'memberShop'].includes(props.variant));
+  const cardPrice = computed(() => {
+    const data = props.data;
+    const price = isArray(data.price) ? data.price[0] : data.price;
+    if (data.activityType === PromotionActivityTypeEnum.POINT.type) {
+      return { point: data.point, pointPrice: data.pointPrice };
+    }
+    if (!useOfferPrice.value) {
+      const promotion = data.promotionPrice > 0;
+      return {
+        legacy: true,
+        price: promotion && data.promotionType !== 6 ? data.promotionPrice : price,
+        memberPrice: promotion && data.promotionType === 6 ? data.promotionPrice : data.memberPrice,
+      };
+    }
+    const loggedIn = sheep.$store('user').isLogin;
+    if (data.cardPrice) return data.cardPrice;
+    if (loggedIn && data.memberPrice > 0) {
+      return getCardDisplayPrice([{ price, memberPrice: data.memberPrice }]) ?? { price };
+    }
+    return { price };
+  });
+
   // 优惠文案
   const discountText = computed(() => {
     const promotionType = props.data.promotionType;
-    if (promotionType === 4) {
+    if (!useOfferPrice.value && promotionType === 4) {
       return '限时优惠';
     }
     return undefined;
@@ -986,13 +814,6 @@
     margin-right: 4rpx;
   }
 
-  .member-price-note {
-    margin-top: 4rpx;
-    color: #999999;
-    font-size: 20rpx;
-    line-height: 28rpx;
-  }
-
   .activity-tag {
     font-size: 20rpx;
     color: #ff0000;
@@ -1121,6 +942,57 @@
     .sm-goods-price {
       line-height: 38rpx;
       font-weight: 600;
+    }
+  }
+
+  .member-buy {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 0 14rpx;
+    height: 46rpx;
+    line-height: 1;
+    border: 1px solid #222;
+    border-radius: 24rpx;
+    color: #222;
+    background: transparent;
+    font-size: 22rpx;
+    font-weight: 700;
+  }
+
+  .single-buy {
+    position: absolute;
+    right: 16rpx;
+    bottom: 28rpx;
+  }
+
+  .card-actions {
+    align-items: center;
+    gap: 4rpx;
+
+    > view:first-child {
+      min-width: 0;
+    }
+
+    .md-goods-price {
+      margin-right: 0;
+      max-width: 100%;
+      font-size: 34rpx;
+    }
+  }
+
+  .lg-goods-card.goods-card--memberShop,
+  .lg-goods-card.goods-card--home {
+    height: auto;
+    min-height: 280rpx;
+
+    .lg-goods-content {
+      min-width: 0;
+      padding-right: 16rpx;
+    }
+
+    .sl-goods-price {
+      max-width: 240rpx;
     }
   }
 

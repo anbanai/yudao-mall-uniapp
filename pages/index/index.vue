@@ -32,9 +32,7 @@
               :type="item.id"
               :data="item.property"
               :styles="item.property.style"
-              :refresh-key="
-                item.property.groupIds?.length ? groupEntryRefreshKey : productGroupRefreshKey
-              "
+              :refresh-key="item.property.groupIds?.length ? couponRefreshKey : productGroupRefreshKey"
             />
           </s-block>
         </template>
@@ -86,8 +84,7 @@
 </template>
 
 <script setup>
-  import { computed, ref } from 'vue';
-  import { sessionEpoch } from '@/sheep/helper/sessionEpoch.mjs';
+  import { computed, provide, ref } from 'vue';
   import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import SignInApi from '@/sheep/api/member/signin';
@@ -105,7 +102,8 @@
   const homeTemplateReady = computed(() => Array.isArray(template.value?.components));
   const productGroupRefreshKey = ref(0);
   const couponRefreshKey = ref(0);
-  const groupEntryRefreshKey = computed(() => couponRefreshKey.value + sessionEpoch());
+  const productQuoteRefresh = ref(0);
+  provide('productQuoteRefresh', productQuoteRefresh);
   let hasShown = false;
   let signInEntryRequesting = false;
   const signInEntryVisible = ref(false);
@@ -205,6 +203,7 @@
 
   onShow(async () => {
     if (hasShown) {
+      productQuoteRefresh.value += 1;
       couponRefreshKey.value += 1;
     } else {
       hasShown = true;
@@ -227,6 +226,7 @@
   // 下拉刷新
   onPullDownRefresh(() => {
     couponRefreshKey.value += 1;
+    productQuoteRefresh.value += 1;
     productGroupRefreshKey.value += 1;
     sheep.$store('app').init();
     setTimeout(function () {
