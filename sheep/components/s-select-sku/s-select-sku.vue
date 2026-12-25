@@ -89,10 +89,11 @@
           当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
         </view>
         <view class="buy-box ss-flex ss-col-center ss-row-center" :class="{ 'purchase-actions': !pointMode }">
-          <button v-if="!pointMode" class="ss-reset-button add-btn" @tap="onSecondaryAction">
+          <button v-if="!pointMode" class="ss-reset-button add-btn" :class="{ 'cart-only': cartOnly }" @tap="onSecondaryAction">
             加入购物车
           </button>
           <button
+            v-if="!cartOnly"
             class="ss-reset-button"
             :class="pointMode ? 'add-btn ui-Shadow-Main' : 'buy-btn'"
             :disabled="deliveryUnsupported"
@@ -132,6 +133,7 @@
     deliveryAddress: Object,
     deliveryUnsupported: Boolean,
     pointMode: Boolean,
+    cartOnly: Boolean,
     cashPriceText: String,
     pointPriceText: String,
     exchangeSoldOut: Boolean,
@@ -289,6 +291,11 @@
       color: var(--ui-BG-Main);
     }
 
+    .cart-only {
+      width: 100%;
+      border-radius: 40rpx;
+    }
+
     .buy-btn {
       width: 356rpx;
       height: 80rpx;
@@ -435,5 +442,5 @@
       content: '￥';
     }
   }
-  @import './purchase-buttons';
+  @import '@/sheep/scss/style/_purchase-buttons.scss';
 </style>

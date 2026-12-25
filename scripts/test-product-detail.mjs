@@ -139,7 +139,7 @@ const [
   read('pages/goods/list.vue'),
   read('pages/index/user.vue'),
   read('sheep/components/s-goods-column/s-goods-column.vue'),
-  read('pages/goods/components/s-select-sku.vue'),
+  read('sheep/components/s-select-sku/s-select-sku.vue'),
 ]);
 
 const goodsTemplate = goodsPage.split('</template>')[0];

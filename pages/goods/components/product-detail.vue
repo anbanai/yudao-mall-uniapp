@@ -266,7 +266,7 @@
 <script setup>
   import GoodsPoster from '@/sheep/components/s-share-modal/goods-poster.vue';
   import SCountDown from './s-count-down.vue';
-  import SSelectSku from './s-select-sku.vue';
+  import SSelectSku from '@/sheep/components/s-select-sku/s-select-sku.vue';
   import SActivityPop from './s-activity-pop.vue';
   import { reactive, computed, ref, watch } from 'vue';
   import PointApi from '@/sheep/api/promotion/point';
@@ -1193,5 +1193,5 @@
     display: flex;
     justify-content: flex-end;
   }
-  @import './purchase-buttons';
+  @import '@/sheep/scss/style/_purchase-buttons.scss';
 </style>
