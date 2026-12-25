@@ -16,14 +16,20 @@
           <view class="header-right-bottom ss-flex ss-col-center ss-row-between">
             <view class="ss-flex">
               <view class="price-text">
-                {{ pointMode ? cashPriceText : fen2yuan(displayPrice.price) }}
+                {{ pointMode ? cashPriceText : fen2yuan(displayPrice.price) }}<text
+                  v-if="!pointMode && displayPrice.maxPrice != null"
+                >-{{ fen2yuan(displayPrice.maxPrice) }}</text>
                 <text v-if="!pointMode && displayPrice.originalPrice">
                   <text class="iconBox">{{ displayPrice.label }}</text>
-                  <text class="origin-price-text">{{ fen2yuan(displayPrice.originalPrice) }}</text>
+                  <text class="origin-price-text">
+                    {{ fen2yuan(displayPrice.originalPrice) }}<text
+                      v-if="displayPrice.originalMaxPrice != null"
+                    >-{{ fen2yuan(displayPrice.originalMaxPrice) }}</text>
+                  </text>
                 </text>
               </view>
             </view>
-            <view v-if="(state.selectedSku.stock ?? goodsInfo.stock) === 0" class="stock-text ss-m-l-20">
+            <view v-if="soldOut" class="stock-text ss-m-l-20">
               已售罄
             </view>
           </view>
@@ -82,11 +88,16 @@
         <view v-if="deliveryUnsupported" class="delivery-warning" @tap="emits('choose-address')">
           当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
         </view>
-        <view class="buy-box ss-flex ss-col-center ss-flex ss-col-center ss-row-center">
-          <button v-if="!pointMode" class="ss-reset-button add-btn ui-Shadow-Main" @tap="onSecondaryAction">
+        <view class="buy-box ss-flex ss-col-center ss-row-center" :class="{ 'purchase-actions': !pointMode }">
+          <button v-if="!pointMode" class="ss-reset-button add-btn" @tap="onSecondaryAction">
             加入购物车
           </button>
-          <button class="ss-reset-button ui-Shadow-Main" :class="pointMode ? 'add-btn' : 'buy-btn'" :disabled="deliveryUnsupported" @tap="onBuy">
+          <button
+            class="ss-reset-button"
+            :class="pointMode ? 'add-btn ui-Shadow-Main' : 'buy-btn'"
+            :disabled="deliveryUnsupported"
+            @tap="onBuy"
+          >
             立即购买
           </button>
           <button v-if="pointMode" class="ss-reset-button buy-btn ui-Shadow-Main" :disabled="exchangeSoldOut" @tap="onSecondaryAction">
@@ -136,6 +147,9 @@
   });
 
   const skuList = computed(() => props.goodsInfo.skus || []);
+  const soldOut = computed(() =>
+    state.selectedSku.inStock === false || (state.selectedSku.stock ?? props.goodsInfo.stock) <= 0,
+  );
   const displayPrice = computed(() =>
     getGoodsDisplayPrice(state.selectedSku, state.selectedSku, props.goodsInfo, props.member),
   );
@@ -145,7 +159,7 @@
     for (const property of properties) {
       const availableValues = new Set();
       for (const sku of skuList.value) {
-        if (sku.stock > 0 && matchesSelection(sku, property.id)) {
+        if (sku.stock > 0 && sku.inStock !== false && matchesSelection(sku, property.id)) {
           const value = sku.properties?.find((item) => item.propertyId === property.id);
           if (value) availableValues.add(value.valueId);
         }
@@ -169,6 +183,11 @@
   watch(
     () => state.selectedSku,
     (newVal) => {
+      if (newVal.inStock === false && propertyList.value.length) {
+        state.currentPropertyArray = {};
+        state.selectedSku = {};
+        return;
+      }
       emits('change', newVal);
     },
     {
@@ -190,7 +209,7 @@
       sheep.$helper.toast('请选择规格');
       return;
     }
-    if (state.selectedSku.stock <= 0) {
+    if (soldOut.value) {
       sheep.$helper.toast('库存不足');
       return;
     }
@@ -205,7 +224,7 @@
       sheep.$helper.toast('请选择规格');
       return;
     }
-    if (state.selectedSku.stock <= 0) {
+    if (soldOut.value) {
       sheep.$helper.toast('库存不足');
       return;
     }
@@ -222,7 +241,9 @@
       ({ id }) =>
         state.currentPropertyArray[id] !== undefined && state.currentPropertyArray[id] !== '',
     );
-    const sku = complete && skuList.value.find((item) => item.stock > 0 && matchesSelection(item));
+    const sku = complete && skuList.value.find(
+      (item) => item.stock > 0 && item.inStock !== false && matchesSelection(item),
+    );
     if (sku) {
       sku.goods_num = Math.min(sku.stock, state.selectedSku.goods_num || 1);
     }
@@ -403,6 +424,7 @@
   }
 
   .origin-price-text {
+    display: block;
     font-size: 26rpx;
     font-weight: 400;
     text-decoration: line-through;
@@ -413,4 +435,5 @@
       content: '￥';
     }
   }
+  @import './purchase-buttons';
 </style>

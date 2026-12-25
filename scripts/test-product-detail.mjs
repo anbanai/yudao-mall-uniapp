@@ -29,6 +29,7 @@ settlementSku = selectedSku;
 assert.deepEqual(getGoodsDisplayPrice(selectedSku, settlementSku, product), {
   label: '活动价',
   price: 4500,
+  originalPrice: 5200,
 });
 selectedSku = { id: 6, price: 5200 };
 settlementSku = { id: 6, price: 5200, promotionPrice: 4300, promotionType: 6 };

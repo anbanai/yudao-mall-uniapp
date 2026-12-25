@@ -195,6 +195,7 @@ for (const [item, soldOut] of [
   for (const layout of ['single', 'left', 'right']) {
     const state = {
       iconStatus: layout === 'single',
+      memberShop: true,
       pagination: { list, total: 1 },
       leftGoodsList: layout === 'left' ? list : [],
       rightGoodsList: layout === 'right' ? list : [],
@@ -207,6 +208,7 @@ for (const [item, soldOut] of [
     });
     const html = await renderToString(app);
     assert.equal(card.data.id, 1);
+    assert.equal(card.variant, 'memberShop', 'both columns and single rows must use member prices');
     assert.doesNotMatch(html, /已售罄|sold-out/, 'the list must not add a duplicate mask');
     if (state.iconStatus) {
       assert.equal(card.buttonShow !== false, !soldOut, 'hide buy button only when sold out');

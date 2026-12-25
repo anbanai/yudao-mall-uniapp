@@ -43,12 +43,10 @@
 </template>
 
 <script setup>
+  import { useProductQuotes } from '@/sheep/hooks/useProductQuotes';
   import { computed, onUnmounted, reactive, watch } from 'vue';
-  import { onShow } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import SpuApi from '@/sheep/api/product/spu';
-  import OrderApi from '@/sheep/api/trade/order';
-  import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
   import { buildMemberShopQuery } from './member-shop.mjs';
 
   const props = defineProps({
@@ -76,7 +74,6 @@
     borderRadiusBottom: props.data.borderRadiusBottom ?? 8,
   }));
   let generation = 0;
-  let hasShown = false;
 
   async function refresh() {
     const currentGeneration = ++generation;
@@ -91,14 +88,6 @@
       if (currentGeneration !== generation) return;
       if (response?.code !== 0) throw new Error(response?.msg || '加载失败');
       state.list = Array.isArray(response.data?.list) ? response.data.list : [];
-      if (state.list.length) {
-        void OrderApi.getSettlementProduct(state.list.map((item) => item.id).join(','))
-          .then((result) => {
-            if (currentGeneration !== generation || result?.code !== 0) return;
-            appendSettlementProduct(state.list, result.data);
-          })
-          .catch(() => {});
-      }
     } catch {
       if (currentGeneration === generation) state.error = true;
     } finally {
@@ -118,13 +107,7 @@
     refresh,
     { immediate: true },
   );
-  onShow(() => {
-    if (!hasShown) {
-      hasShown = true;
-      return;
-    }
-    void refresh();
-  });
+  useProductQuotes(() => state.list, refresh);
   onUnmounted(() => {
     generation += 1;
   });
