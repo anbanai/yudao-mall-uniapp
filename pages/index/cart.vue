@@ -4,6 +4,9 @@
       v-if="state.list.length === 0"
       icon="/static/cart-empty.png"
       text="购物车空空如也,快去逛逛吧~"
+      showAction
+      actionText="去逛逛"
+      actionUrl="/pages/index/index"
     />
 
     <!-- 头部 -->

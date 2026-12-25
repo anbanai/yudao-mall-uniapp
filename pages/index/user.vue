@@ -38,8 +38,19 @@
     <view v-if="shortcutSections.member.length" class="shortcut-panel member-shortcuts">
       <view class="shortcut-grid shortcut-grid--four">
         <view v-for="item in shortcutSections.member" :key="item.key" class="shortcut-item" @tap="openConfiguredShortcut(item)">
-          <image v-if="item.icon" class="shortcut-icon" :src="item.icon" mode="aspectFit" />
-          <view v-else class="shortcut-icon-placeholder" />
+          <uni-badge
+            v-if="item.key === 'coupon' && userStore.numData.unusedCouponCount > 0"
+            :text="userStore.numData.unusedCouponCount"
+            absolute="rightTop"
+            size="small"
+          >
+            <image v-if="item.icon" class="shortcut-icon" :src="item.icon" mode="aspectFit" />
+            <view v-else class="shortcut-icon-placeholder" />
+          </uni-badge>
+          <template v-else>
+            <image v-if="item.icon" class="shortcut-icon" :src="item.icon" mode="aspectFit" />
+            <view v-else class="shortcut-icon-placeholder" />
+          </template>
           <text>{{ item.title }}</text>
         </view>
       </view>
