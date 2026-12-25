@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parse } from '@vue/compiler-sfc';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { groupOrderItems, groupShippingOrigins } from '../sheep/helper/orderMerchant.mjs';
+import { buildMerchantRemarks, groupOrderItems, groupShippingOrigins } from '../sheep/helper/orderMerchant.mjs';
 import * as points from '../sheep/helper/orderPoints.mjs';
 
 const file = new URL('../pages/order/confirm.vue', import.meta.url);
@@ -27,6 +27,7 @@ let loadPage;
 const context = {
   ...points,
   groupOrderItems,
+  buildMerchantRemarks,
   groupShippingOrigins,
   computed,
   nextTick,
@@ -42,7 +43,7 @@ const context = {
 const page = new Function(
   ...Object.keys(context),
   `${script}
-  return { state, addressState, getOrderInfo, onSelectCoupon, onConfirm, submitOrder, pointView, usedCouponCount, merchantGroups };`,
+  return { state, addressState, getOrderInfo, onSelectCoupon, onConfirm, submitOrder, pointView, usedCouponCount, merchantGroups, merchantRemarks };`,
 )(...Object.values(context));
 
 // 同一商家同一发货地合包，跨商家续号，重新计价后从 1 开始。
@@ -71,7 +72,11 @@ const quote = {
   effectiveCouponIds: [1],
   couponExclusionReasons: { 2: '差 5 元', 3: '商品不匹配', 4: '不能叠加' },
   price: { payPrice: 900, couponPrice: 100 },
-  items: [{ skuId: 101, count: 1 }],
+  items: [
+    { skuId: 101, count: 1, merchantId: 1, shippingOriginId: 10 },
+    { skuId: 102, count: 1, merchantId: 2, shippingOriginId: 11 },
+    { skuId: 103, count: 1, merchantId: 1, shippingOriginId: 12 },
+  ],
 };
 page.state.orderPayload.items = quote.items;
 response = { code: 0, data: quote };
@@ -86,7 +91,11 @@ assert.deepEqual(
   page.state.couponInfo.slice(1).map((c) => c.mismatchReason),
   Object.values(quote.couponExclusionReasons),
 );
+page.merchantRemarks[1] = '  分开包装  ';
+page.merchantRemarks[2] = '请轻放';
 await page.submitOrder();
+assert.deepEqual(creates[0].merchantRemarks, { 1: '分开包装', 2: '请轻放' });
+assert.equal('remark' in creates[0], false);
 assert.deepEqual(creates[0].couponIds, [1]);
 assert.equal(creates[0].couponId, 1);
 assert.equal(creates[0].expectedPayPrice, 900);
@@ -111,6 +120,8 @@ response = {
 await page.onSelectCoupon([]);
 assert.equal(page.usedCouponCount.value, 0);
 await page.submitOrder();
+assert.deepEqual(creates[2].merchantRemarks, { 1: '分开包装', 2: '请轻放' });
+assert.equal('merchantRemarks' in settlements.at(-1), false);
 assert.deepEqual(creates[2].couponIds, []);
 assert.equal(creates[2].couponId, undefined);
 assert.equal(creates[2].expectedPayPrice, 1000);

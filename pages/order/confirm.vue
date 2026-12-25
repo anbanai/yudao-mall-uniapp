@@ -29,6 +29,18 @@
             marginBottom="0"
           />
         </view>
+        <view v-if="merchant.id != null" class="order-item remark-row ss-flex ss-col-center ss-row-between">
+          <view class="item-title">订单备注</view>
+          <view class="remark-input">
+            <uni-easyinput
+              v-model="merchantRemarks[merchant.id]"
+              maxlength="200"
+              placeholder="给该商家留言（选填）"
+              :inputBorder="false"
+              :clearable="false"
+            />
+          </view>
+        </view>
       </view>
       <template v-if="!merchantGroups.length">
         <s-goods-item
@@ -42,18 +54,6 @@
           marginBottom="0"
         />
       </template>
-      <view class="order-item remark-row ss-flex ss-col-center ss-row-between">
-        <view class="item-title">{{ merchantGroups.length > 1 ? '订单留言' : '给商家留言' }}</view>
-        <view class="ss-flex ss-col-center">
-          <uni-easyinput
-            maxlength="200"
-            :placeholder="merchantGroups.length > 1 ? '给所有商家留言（选填）' : '选填'"
-            v-model="state.orderPayload.remark"
-            :inputBorder="false"
-            :clearable="false"
-          />
-        </view>
-      </view>
     </view>
 
     <!-- 价格信息 -->
@@ -259,7 +259,7 @@
 </template>
 
 <script setup>
-  import { groupOrderItems, groupShippingOrigins } from '@/sheep/helper/orderMerchant.mjs';
+  import { buildMerchantRemarks, groupOrderItems, groupShippingOrigins } from '@/sheep/helper/orderMerchant.mjs';
   import { getOrderShippingNotice } from '@/sheep/helper/orderShippingNotice.mjs';
   import SDiscountList from './components/s-discount-list.vue';
   import SCouponSelect from './components/s-coupon-select.vue';
@@ -299,6 +299,7 @@
     deliveryShippingNotice: '',
   });
 
+  const merchantRemarks = reactive({});
   const merchantGroups = computed(() => {
     let parcelIndex = 0;
     return groupOrderItems(state.orderInfo.items).map((merchant) => ({
@@ -495,7 +496,7 @@
       items: state.orderPayload.items,
       couponId: state.orderPayload.couponId,
       couponIds: state.orderPayload.couponIds || [],
-      remark: state.orderPayload.remark?.trim() || undefined,
+      merchantRemarks: buildMerchantRemarks(merchantGroups.value, merchantRemarks),
       ...buildDeliveryPayload(),
       pointStatus: state.pointStatus && state.orderInfo.usePoint > 0,
       combinationActivityId: state.orderPayload.combinationActivityId,
@@ -692,6 +693,10 @@
     border-top: 1px solid var(--ui-BG-2);
   }
 
+  .remark-row {
+    margin: 0 10px;
+  }
+
   .parcel-note {
     margin: 0 10px 2px;
     font-size: 13px;
@@ -750,6 +755,9 @@
     }
 
     .remark-input {
+      flex: 1;
+      min-width: 0;
+      margin-left: 12px;
       text-align: right;
     }
 
