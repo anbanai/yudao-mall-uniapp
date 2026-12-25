@@ -129,6 +129,7 @@
   import ActivityApi from '@/sheep/api/promotion/activity';
   import OrderApi from '@/sheep/api/trade/order';
   import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
+  import { isHomeProductSearch } from '@/sheep/helper/productSearch.mjs';
   import {
     applyProductOffers,
     appendGoodsToColumns,
@@ -153,6 +154,7 @@
     showFilter: false,
     iconStatus: false, // true - 单列布局；false - 双列布局
     keyword: '',
+    homeSearch: false,
     memberShop: false,
     categoryId: 0,
     tabList: [
@@ -271,6 +273,7 @@
         categoryId: state.categoryId,
         keyword: state.keyword,
         memberShop: state.memberShop || undefined,
+        homeSearch: state.homeSearch || undefined,
       });
       if (generation !== requestGeneration) return;
       if (code !== 0) {
@@ -323,6 +326,10 @@
   onLoad((options) => {
     state.categoryId = options.categoryId;
     state.keyword = options.keyword;
+    state.homeSearch =
+      Boolean(options.keyword) &&
+      process.env.UNI_PLATFORM === 'mp-weixin' &&
+      isHomeProductSearch(getCurrentPages());
     state.memberShop = options.memberShop === 'true';
     if (state.memberShop) uni.setNavigationBarTitle({ title: '会员商城' });
     getList();
