@@ -54,7 +54,7 @@ assert.match(orderConfirm, /addressId:\s*addressState\.value\.addressInfo\.id/);
 assert.match(detailCellSku, /if \(!props\.sku\?\.id\) \{\s*return props\.placeholder;/);
 assert.match(detailCellSku, /placeholder:[\s\S]*?default: '选择'/);
 assert.doesNotMatch(goodsPage, /已兑换|已售数量|销量/);
-assert.match(goodsPage, /v-if="pointMode" class="exchange-stock">剩余库存/);
+assert.match(goodsPage, /:exchange-sold-out="pointMode && \(remainingStock === 0 \|\| state.deliveryUnsupported\)"/);
 assert.match(goodsPoster, /point == null/);
 assert.match(tabbar, /v-if="collectIcon"[\s\S]*?@tap="onFavorite"/);
 assert.match(tabbar, /v-if="shareIcon && !commerceNav"/);

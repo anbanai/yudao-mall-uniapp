@@ -15,6 +15,9 @@
   import { onReady, onReachBottom } from '@dcloudio/uni-app';
   import { ref } from 'vue';
   import PointApi from '@/sheep/api/promotion/point';
+  import SpuApi from '@/sheep/api/product/spu';
+  import { PromotionActivityTypeEnum } from '@/sheep/helper/const';
+  import { mergePointActivitiesWithSpus } from '@/sheep/components/s-point-block/point-block.mjs';
 
   const activities = ref([]);
   const status = ref('more');
@@ -30,15 +33,27 @@
       do {
         const response = await PointApi.getPointActivityPage({ pageNo: pageNo + 1, pageSize });
         if (response?.code !== 0 || !Array.isArray(response.data?.list)) throw new Error('活动列表加载失败');
-        const existing = new Set(activities.value.map((item) => item.id));
-        for (const item of response.data.list) {
-          if (existing.has(item.id)) continue;
+        const { list, total } = response.data;
+        const existing = new Set(activities.value.map((item) => item.activityId));
+        const pending = list.filter((item) => {
+          if (existing.has(item.id)) return false;
           existing.add(item.id);
-          activities.value.push(item);
+          return true;
+        });
+        let cards = [];
+        if (pending.length) {
+          // 活动 price 仅表示兑换补差价，正常售价取商品接口。
+          const ids = [...new Set(pending.map((item) => item.spuId))].join(',');
+          const { code, data } = await SpuApi.getSpuListByIds(ids);
+          if (code !== 0 || !Array.isArray(data)) throw new Error('积分商品加载失败');
+          cards = mergePointActivitiesWithSpus(pending, data, PromotionActivityTypeEnum.POINT.type);
         }
         pageNo += 1;
-        hasMore = pageNo * pageSize < response.data.total;
-        if (response.data.list.length) break;
+        hasMore = pageNo * pageSize < total;
+        if (cards.length) {
+          activities.value.push(...cards);
+          break;
+        }
       } while (hasMore);
       status.value = hasMore ? 'more' : 'noMore';
     } catch {

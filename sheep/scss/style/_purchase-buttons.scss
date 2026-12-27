@@ -1,4 +1,4 @@
-// 普通商品底栏和规格弹窗共用一条拼接边框。
+// 商品底栏和规格弹窗共用一条拼接边框。
 .buy-box.purchase-actions {
   .add-btn,
   .buy-btn {
@@ -14,6 +14,26 @@
 
   .buy-btn {
     font-weight: 700;
+  }
+
+  &.point-actions {
+    .add-btn {
+      font-weight: 700;
+      border-color: #333;
+      color: #333;
+    }
+
+    .buy-btn {
+      background: #333;
+      color: #fff;
+      border-color: #333;
+    }
+
+    .add-btn[disabled], .buy-btn[disabled] {
+      background: #eee;
+      color: $dark-9;
+      border-color: #ccc;
+    }
   }
 
   .buy-btn[disabled] {

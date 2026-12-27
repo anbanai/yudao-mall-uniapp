@@ -14,9 +14,10 @@
         </view>
         <view class="header-right ss-flex-col ss-row-between ss-flex-1">
           <view class="goods-title ss-line-2">{{ goodsInfo.name }}</view>
+          <view v-if="pointMode" class="score-text">{{ pointPriceText }}</view>
           <view class="header-right-bottom ss-flex ss-col-center ss-row-between">
             <view class="ss-flex">
-              <view class="price-text">
+              <view class="price-text" :class="{ 'cash-reference': pointMode }">
                 {{ pointMode ? cashPriceText : fen2yuan(displayPrice.price) }}<text
                   v-if="!pointMode && displayPrice.maxPrice != null"
                 >-{{ fen2yuan(displayPrice.maxPrice) }}</text>
@@ -34,7 +35,6 @@
               已售罄
             </view>
           </view>
-          <view v-if="pointMode" class="score-text">{{ pointPriceText }}</view>
         </view>
       </view>
 
@@ -73,7 +73,10 @@
             </view>
           </view>
           <view class="buy-num-box ss-flex ss-col-center ss-row-between ss-m-b-40">
-            <view class="label-text">购买数量</view>
+            <view class="label-text">
+              购买数量
+              <view v-if="pointMode" class="exchange-stock">剩余库存 {{ exchangeStock }}</view>
+            </view>
             <su-number-box
               :activity="cartOnly ? 'cart' : 'none'"
               :min="1"
@@ -91,20 +94,20 @@
         <view v-if="deliveryUnsupported" class="delivery-warning" @tap="emits('choose-address')">
           当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
         </view>
-        <view class="buy-box ss-flex ss-col-center ss-row-center" :class="{ 'purchase-actions': !pointMode }">
+        <view class="buy-box purchase-actions ss-flex ss-col-center ss-row-center" :class="{ 'point-actions': pointMode }">
           <button v-if="!pointMode" class="ss-reset-button add-btn" :class="{ 'cart-only': cartOnly }" @tap="onSecondaryAction">
             加入购物车
           </button>
           <button
             v-if="!cartOnly"
             class="ss-reset-button"
-            :class="pointMode ? 'add-btn ui-Shadow-Main' : 'buy-btn'"
+            :class="pointMode ? 'add-btn' : 'buy-btn'"
             :disabled="deliveryUnsupported"
             @tap="onBuy"
           >
             立即购买
           </button>
-          <button v-if="pointMode" class="ss-reset-button buy-btn ui-Shadow-Main" :disabled="exchangeSoldOut" @tap="onSecondaryAction">
+          <button v-if="pointMode" class="ss-reset-button buy-btn" :disabled="exchangeSoldOut" @tap="onSecondaryAction">
             积分兑换
           </button>
         </view>
@@ -139,6 +142,7 @@
     cartOnly: Boolean,
     cashPriceText: String,
     pointPriceText: String,
+    exchangeStock: Number,
     exchangeSoldOut: Boolean,
     member: {
       type: Boolean,
@@ -381,6 +385,11 @@
         }
       }
 
+      .cash-reference, .cash-reference::before {
+        font-size: 24rpx;
+        color: #666;
+      }
+
       .stock-text {
         font-size: 26rpx;
         color: #999999;
@@ -396,6 +405,11 @@
         .label-text {
           font-size: 26rpx;
           font-weight: 500;
+        }
+
+        .exchange-stock {
+          color: $dark-9;
+          font-size: 22rpx;
         }
 
         .buy-num-box {

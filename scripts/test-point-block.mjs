@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { compile, createSSRApp } from 'vue';
+import { renderToString } from 'vue/server-renderer';
 
 import {
   mergePointActivitiesWithSpus,
@@ -71,71 +73,27 @@ assert.deepEqual(
   'merging point data must not mutate the shared SPU response',
 );
 
-assert.equal(
-  (pointBlockSource.match(/variant="point"/g) || []).length,
-  2,
-  'both point columns must opt into the dedicated layout variant',
-);
-assert.equal(
-  (pointBlockSource.match(/goods-md-box goods-md-box--point/g) || []).length,
-  2,
-  'both point columns must expose a root-level marker for parent layout rules',
-);
-assert.match(
-  pointBlockSource,
-  /\.goods-md-box:not\(\.goods-md-box--point\)/,
-  'parent button positioning must exclude point card roots',
-);
-const pointTemplate = goodsColumnSource
-  .split(`<template v-if="variant === 'point'">`)[1]
-  .split('</template>')[0];
-const [priceArea, afterButton] = pointTemplate.split('<slot name="cart" />');
-assert.match(
-  priceArea,
-  /class="md-point-action ss-flex ss-col-top">\s*<view class="md-point-meta/,
-  'the button must stay on the first line when the cash amount wraps',
-);
-assert.match(
-  goodsColumnSource,
-  /\.md-point-score\s*\{[^}]*min-height:\s*50rpx/,
-  'the points line must match the text button height',
-);
-assert.match(priceArea, /{{ data\.point }}[\s\S]*fen2yuan\(data\.pointPrice\)/);
-assert.match(
-  afterButton,
-  /^\s*<\/view>\s*<view[^>]*shouldShowMarketPrice[\s\S]*fen2yuan\(data\.marketPrice\)/,
-  'the button must end the points row before the optional original price',
-);
-assert.match(
-  goodsColumnSource,
-  /\.md-point-action\s*\{[^}]*flex-wrap:\s*nowrap/,
-  'the redemption button must not wrap below the points',
-);
-assert.match(
-  goodsColumnSource,
-  /\.md-point-meta\s*\{[^}]*flex-wrap:\s*wrap/,
-  'long cash supplements can wrap within the price area',
-);
-assert.match(
-  pointBlockSource,
-  /\.goods-md-box,[\s\S]*\.cart-btn\s*\{[\s\S]*height:\s*50rpx[\s\S]*\.goods-md-box:not\(\.goods-md-box--point\)[\s\S]*position:\s*absolute/,
-  'point buttons must keep their visual style while only non-point buttons use absolute positioning',
-);
-assert.doesNotMatch(
-  pointBlockSource,
-  /paddingRight: data\.space \+ 'rpx', marginBottom: data\.space \+ 'px'/,
-  'left point column spacing must not use the non-responsive px unit',
-);
-assert.doesNotMatch(
-  pointBlockSource,
-  /paddingLeft: data\.space \+ 'rpx', marginBottom: data\.space \+ 'px'/,
-  'right point column spacing must not use the non-responsive px unit',
-);
-assert.equal(
-  (pointBlockSource.match(/marginBottom: data\.space \+ 'rpx'/g) || []).length,
-  2,
-  'both point columns must use the responsive rpx unit',
-);
+const grid = readFileSync(new URL('../sheep/components/s-redemption-grid/s-redemption-grid.vue', import.meta.url), 'utf8');
+for (const entry of [pointBlockSource, grid]) {
+  assert.match(entry, /<s-goods-column[^>]*variant="point"/);
+  assert.match(entry, /pages\/goods\/point'[^}]*id: item.activityId/);
+  assert.match(entry, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+}
+const pointTemplate = goodsColumnSource.split(`<template v-if="variant === 'point'">`)[1].split('</template>')[0];
+const render = compile(pointTemplate, { isCustomElement: () => true });
+async function cardText(data) {
+  const html = await renderToString(createSSRApp({
+    render, setup: () => ({ data, fen2yuanSimple: (fen) => String(fen / 100) }),
+  }));
+  assert.match(html, /class="point-coin"/);
+  return html.replace(/<[^>]*>|\s/g, '');
+}
+const price = { point: 1000, pointPrice: 0, price: 9900, marketPrice: 12500 };
+assert.equal(await cardText(price), '1000价格¥99积分兑换');
+assert.equal(await cardText({ ...price, pointPrice: 510 }), '1000+¥5.1价格¥99积分兑换');
+assert.equal(await cardText({ ...price, price: 0 }), '1000价格¥0积分兑换');
+assert.equal(await cardText({ ...price, price: undefined }), '1000积分兑换');
+assert.match(goodsColumnSource, /\.point-exchange\s*\{[^}]*border: 1rpx solid #333/);
 
 console.log('point block data checks passed');
 
@@ -152,28 +110,41 @@ assert.equal(card.pointStock, 10);
 
 const pointListPage = readFileSync(new URL('../pages/activity/point/list.vue', import.meta.url), 'utf8');
 const listSetup = pointListPage.split('<script setup>')[1].split('</script>')[0].replace(/^  import .*?;$/gm, '');
+const listSpus = [{ id: active.spuId, name: active.spuName, stock: 0, price: 9900, marketPrice: 15500 }];
+const listBatches = [];
 const listResponses = [
   { code: 0, data: { list: [], total: 22 } },
-  { code: 0, data: { list: [active], total: 22 } },
+  { code: 0, data: { list: [active, { ...active, id: 25, price: 590 }, active], total: 22 } },
   { code: 500 },
-  { code: 0, data: { list: [], total: 22 } },
+  { code: 0, data: { list: [{ ...active, id: 26 }], total: 22 } },
+  { code: 0, data: { list: [{ ...active, id: 26 }], total: 22 } },
 ];
 const pageNumbers = [];
-const list = new Function('PointApi', 'ref', 'onReady', 'onReachBottom', listSetup +
+const list = new Function('PointApi', 'SpuApi', 'PromotionActivityTypeEnum', 'mergePointActivitiesWithSpus', 'ref', 'onReady', 'onReachBottom', listSetup +
   ';return { loadMore, activities, status };')({
   async getPointActivityPage({ pageNo }) {
     pageNumbers.push(pageNo);
     return listResponses.shift();
   },
-}, (value) => ({ value }), () => {}, () => {});
+}, { async getSpuListByIds(ids) {
+  listBatches.push(ids);
+  if (listBatches.length === 2) return { code: 500 };
+  return { code: 0, data: listSpus };
+} }, { POINT: { type: 4 } }, mergePointActivitiesWithSpus, (value) => ({ value }), () => {}, () => {});
 await Promise.all([list.loadMore(), list.loadMore()]);
 assert.deepEqual(pageNumbers, [1, 2], 'empty filtered page does not hide the next page');
-assert.equal(list.activities.value.length, 1);
-assert.deepEqual(list.activities.value, [active]);
+assert.deepEqual(listBatches, [String(active.spuId)]);
+assert.deepEqual(list.activities.value.map((item) => [item.activityId, item.price, item.pointPrice]), [
+  [24, 9900, undefined], [25, 9900, 590],
+], 'deduplicate activities, not SPUs, and keep exchange supplements separate from regular prices');
 await list.loadMore();
 assert.equal(list.status.value, 'error');
 await list.loadMore();
-assert.deepEqual(pageNumbers, [1, 2, 3, 3], 'retry must not skip a page');
+assert.equal(list.status.value, 'error');
+assert.equal(list.activities.value.length, 2, 'keep existing cards when SPU prices fail');
+await list.loadMore();
+assert.deepEqual(pageNumbers, [1, 2, 3, 3, 3], 'retry must not skip a page');
+assert.deepEqual(list.activities.value.map((item) => item.activityId), [24, 25, 26]);
 assert.equal(list.status.value, 'noMore');
 
 const setup = pointBlockSource.split('<script setup>')[1].split('</script>')[0]

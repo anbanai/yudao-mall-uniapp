@@ -189,17 +189,19 @@ for (const memberShop of [false, true]) {
   });
 }
 
-test('普通商品购买按钮共用黑框透明底，积分兑换保留原按钮样式', () => {
+test('普通商品购买按钮共用黑框透明底，积分兑换使用深色填充和白字', () => {
   const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   const home = read('sheep/components/s-goods-card/s-goods-card.vue');
   const buttons = read('sheep/scss/style/_purchase-buttons.scss');
   assert.match(home, /btnBuy\.type === 'text'\) \{[^}]+background: 'transparent'[^}]+border: '1px solid #222'[^}]+color: '#222'[^}]+fontWeight: 700/);
   assert.match(buttons, /\.add-btn,\s*\.buy-btn\s*\{[^}]+background: transparent;[^}]+color: #222;[^}]+border: 1px solid #222;/);
   assert.match(buttons, /\.buy-btn\s*\{\s*font-weight: 700/);
+  assert.match(buttons, /\.point-actions[^{]*\{[\s\S]*?\.buy-btn\s*\{[^}]*background: #333;[^}]*color: #fff;/);
   for (const path of ['pages/goods/components/product-detail.vue', 'sheep/components/s-select-sku/s-select-sku.vue']) {
     const source = read(path);
-    assert.match(source, /'purchase-actions': !pointMode/);
+    assert.match(source, /purchase-actions[^"\n]*"[^>]*'point-actions': pointMode/);
     assert.ok(source.includes("@import '@/sheep/scss/style/_purchase-buttons.scss'"));
-    assert.match(source, /pointMode \? 'add-btn ui-Shadow-Main' : 'buy-btn'/);
+    assert.doesNotMatch(source, /ui-Shadow-Main/);
+    assert.match(source, /pointMode \? 'add-btn' : 'buy-btn'/);
   }
 });

@@ -31,7 +31,7 @@
           <view
             class="discount"
             v-if="
-              (pointMode || displayPrice.label === '活动价') &&
+              !pointMode && displayPrice.label === '活动价' &&
               state.settlementSku?.promotionType === 4 && state.settlementSku.promotionPrice > 0
             "
           >
@@ -64,16 +64,19 @@
           </view>
           <!-- 价格+标题 -->
           <view class="title-card">
-            <view class="price-line">
+            <view v-if="pointMode" class="point-summary">
+              <view v-if="pointQuote" class="price-range ss-flex">
+                <view class="point-coin" aria-label="积分" />{{ pointQuote.point }}
+                <text v-if="pointQuote.price > 0" class="point-extra">+ ¥{{ fen2yuanSimple(pointQuote.price) }}</text>
+              </view>
+              <view v-else class="point-unavailable">该规格不可兑换</view>
+              <view class="point-reference">价格 ¥<text>{{ priceRangeText }}</text></view>
+            </view>
+            <view v-else class="price-line">
               <view class="price-range">
-                <text v-if="pointMode && activityPriceRange" class="activity-price-label">活动价 </text>
-                <text
-                  v-else-if="!pointMode && displayPrice.originalPrice != null"
-                  class="activity-price-label"
-                >{{ displayPrice.label }}</text>
+                <text v-if="displayPrice.originalPrice != null" class="activity-price-label">{{ displayPrice.label }}</text>
                 <text class="currency">¥</text>{{ priceRangeText }}
               </view>
-              <text v-if="pointMode" class="exchange-stock">剩余库存 {{ remainingStock }}</text>
             </view>
             <view v-if="!pointMode && displayPrice.originalPrice != null" class="regular-price">
               价格 ¥<text class="regular-amount">{{
@@ -81,10 +84,6 @@
               }}</text>
             </view>
             <detail-activity-tip v-if="state.activityList.length" :activity-list="state.activityList" />
-            <view v-if="pointMode" class="member-price-line">
-              <text class="member-price-badge">积分兑换</text>
-              <text class="member-price">{{ pointPriceText }}</text>
-            </view>
             <view v-if="state.couponInfo.length || rewardRules.length" class="discounts-box ss-flex ss-row-between">
               <!-- 查看优惠劵的描述 -->
               <view
@@ -147,7 +146,7 @@
             </view>
           </view>
 
-          <view class="detail-info-card detail-card ss-flex-col">
+          <view class="detail-info-card detail-card ss-flex-col" :class="{ 'point-info': pointMode }">
             <view class="detail-info-row">
               <text class="detail-info-label">配送</text>
               <view class="detail-info-content delivery-content">
@@ -176,7 +175,7 @@
             </view>
             <detail-cell-sku
               v-model="state.selectedSku.goods_sku_text"
-              :sku="state.selectedSku"
+              :sku="pointMode && state.goodsInfo.specType === false ? null : state.selectedSku"
               label="选择"
               placeholder="产品规格"
               @tap="state.showSelectSku = true"
@@ -193,6 +192,7 @@
             :point-price-text="pointPriceText"
             :delivery-address="state.deliveryAddress"
             :delivery-unsupported="state.deliveryUnsupported"
+            :exchange-stock="remainingStock"
             :exchange-sold-out="pointMode && (remainingStock === 0 || state.deliveryUnsupported)"
             @choose-address="onChooseDeliveryAddress"
             @exchange="onExchange"
@@ -225,8 +225,8 @@
           </template>
           <view
             v-if="state.goodsInfo.stock > 0 && hasAvailableSku"
-            class="buy-box ss-flex ss-col-center ss-p-r-20"
-            :class="{ 'purchase-actions': !pointMode }"
+            class="buy-box purchase-actions ss-flex ss-col-center ss-p-r-20"
+            :class="{ 'point-actions': pointMode }"
           >
             <button
               v-if="!pointMode"
@@ -237,7 +237,7 @@
             </button>
             <button
               class="ss-reset-button"
-              :class="pointMode ? 'add-btn ui-Shadow-Main' : 'buy-btn'"
+              :class="pointMode ? 'add-btn' : 'buy-btn'"
               :disabled="state.deliveryUnsupported"
               @tap="onBuyTap"
             >
@@ -245,7 +245,7 @@
             </button>
             <button
               v-if="pointMode"
-              class="ss-reset-button buy-btn ui-Shadow-Main"
+              class="ss-reset-button buy-btn"
               :disabled="remainingStock === 0 || state.deliveryUnsupported"
               @tap="onExchangeTap"
             >
@@ -307,7 +307,6 @@
     getGoodsDisplayPrice,
     getPointExchangeStatus,
     getPointSkuQuantityLimit,
-    getActivityPriceRange,
     getGoodsPriceRange,
     getPreSaleLabel,
   } from '@/sheep/helper/productDetail.mjs';
@@ -368,7 +367,6 @@
 
   const preSaleLabel = computed(() => getPreSaleLabel(state.goodsInfo));
   const rewardRules = computed(() => getRewardActivityRuleItemDescriptions(state.rewardActivity));
-  const activityPriceRange = computed(() => getActivityPriceRange(state.goodsInfo, state.selectedSku));
   const hasAvailableSku = computed(() =>
     props.pointMode || state.goodsInfo.skus?.some((sku) => sku.stock > 0 && sku.inStock !== false),
   );
@@ -380,8 +378,8 @@
   }
   const priceRangeText = computed(() => {
     if (!props.pointMode) return formatRange(displayPrice.value.price, displayPrice.value.maxPrice);
-    if (!activityPriceRange.value && state.selectedSku?.id) return fen2yuanSimple(state.selectedSku.price);
-    const range = activityPriceRange.value || getGoodsPriceRange(state.goodsInfo);
+    if (state.selectedSku?.id) return fen2yuanSimple(state.selectedSku.price);
+    const range = getGoodsPriceRange(state.goodsInfo);
     return range ? formatRange(range.min, range.max) : fen2yuanSimple(state.goodsInfo?.price ?? 0);
   });
   const supplierName = computed(
@@ -882,6 +880,10 @@
     color: var(--ui-BG-Main);
   }
 
+  .point-info .delivery-address-action {
+    color: #e60012;
+  }
+
   .detail-info-arrow {
     flex: 0 0 auto;
     color: $dark-9;
@@ -892,6 +894,8 @@
     margin: 14rpx 0;
     overflow: hidden;
   }
+
+  @import '@/sheep/scss/style/_point-coin.scss';
 
   // 价格标题卡片
   .title-card {
@@ -905,18 +909,10 @@
       justify-content: space-between;
     }
 
-    .exchange-stock {
-      color: $dark-9;
-      font-size: 24rpx;
-    }
-
-    .price-range, .member-price {
+    .price-range {
       font-family: "Times New Roman", "Songti SC", serif;
       font-weight: 700;
       font-variant-numeric: lining-nums;
-    }
-
-    .price-range {
       color: #e60012;
       font-size: 40rpx;
       line-height: 46rpx;
@@ -943,27 +939,28 @@
       text-decoration: line-through;
     }
 
-    .member-price-line {
-      display: flex;
-      align-items: center;
-      margin-top: 4rpx;
-      color: #e60012;
+    .point-extra {
+      margin-left: 10rpx;
+      font-size: 30rpx;
     }
 
-    .member-price-badge {
-      padding: 0 16rpx;
-      border-radius: 20rpx;
-      background: #e60012;
-      color: #fff;
-      font-size: 21rpx;
-      font-weight: 600;
-      line-height: 34rpx;
+    .point-unavailable {
+      color: #999;
+      font-size: 28rpx;
     }
 
-    .member-price {
-      margin-left: 8rpx;
-      font-size: 32rpx;
-      line-height: 36rpx;
+    .point-reference {
+      color: #666;
+      font-size: 18rpx;
+      line-height: 38rpx;
+
+      text {
+        font: bold 32rpx "Times New Roman", serif;
+      }
+    }
+
+    .point-summary + .title-row {
+      margin-top: 28rpx;
     }
 
     .title-row {

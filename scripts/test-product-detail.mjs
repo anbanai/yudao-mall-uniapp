@@ -153,6 +153,7 @@ assert.doesNotMatch(cardTemplate, /formatSales\(|formatStock\(|data\.(?:salesCou
 assert.match(goodsList, /sort: 'salesCount'/);
 assert.doesNotMatch(skuSelector, /formatStock\(/);
 assert.match(skuSelector, /已售罄/);
+assert.match(skuSelector, /v-if="pointMode"[^>]*>剩余库存 {{ exchangeStock }}/);
 assert.match(goodsPage, /<s-select-sku[\s\S]*?:member="isLogin"/);
 assert.match(
   skuSelector,
@@ -165,7 +166,7 @@ assert.match(
 assert.match(goodsPage, /AddressApi\.getAddressList\(\)/);
 assert.match(goodsPage, /addressInfo: state\.deliveryAddress/);
 assert.match(goodsPage, /:point-mode="pointMode"/);
-assert.match(goodsPage, /v-if="pointMode" class="exchange-stock">剩余库存/);
+assert.match(goodsPage, /:exchange-stock="remainingStock"/);
 assert.match(tabbar, /cicon-home-o/);
 assert.match(tabbar, /cicon-cart-o/);
 assert.match(selector, /pointShortfall/);

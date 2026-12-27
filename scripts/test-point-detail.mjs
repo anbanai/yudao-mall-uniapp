@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { compile, createSSRApp, computed, effectScope, nextTick, reactive, ref, watch } from 'vue';
 import * as helpers from '../sheep/helper/productDetail.mjs';
 import { getPointOffers } from '../sheep/helper/pointExchange.mjs';
 import { invalidateSession, isCurrentSession, sessionEpoch } from '../sheep/helper/sessionEpoch.mjs';
@@ -13,6 +14,7 @@ assert.doesNotMatch(read('index.vue'), /point-mode/);
 assert.match(read('index.vue'), /<product-detail\b/);
 const source = read('components/product-detail.vue');
 assert.doesNotMatch(source, /已兑换|销量|salesCount/);
+assert.match(source, /:sku="pointMode && state.goodsInfo.specType === false \? null : state.selectedSku"/);
 const setup = source.split('<script setup>')[1].split('</script>')[0]
   .replace(/^  import [\s\S]*? from '[^']+';/gm, '');
 const activity = { id: 12, spuId: 34, stock: 3, point: 10, products: [
@@ -35,7 +37,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 async function mount({ campaign = activity, spu = product, getSpuDetail, getSettlementProduct } = {}) {
   const scope = effectScope();
   const instance = scope.run(() => runInNewContext(setup +
-    '\n;({ state, shareInfo, goodsSwiper, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart, onChooseDeliveryAddress, onEditDeliveryAddress })', {
+    '\n;({ state, shareInfo, goodsSwiper, pointQuote, pointPriceText, priceRangeText, remainingStock, loadDetail, onExchangeTap, onExchange, onSkuChange, onBuy, onBuyTap, onAddCart, onChooseDeliveryAddress, onEditDeliveryAddress })', {
     computed, reactive, ref, watch, defineProps: () => props, ...helpers, getPointOffers,
     isCurrentSession, sessionEpoch, createDeliveryAddressLoader,
     isEmpty: (value) => !value || !Object.keys(value).length,
@@ -133,6 +135,37 @@ assert.equal(normal.priceRangeText.value, '90');
 normal.unmount();
 
 props.pointMode = true;
+const pointSummary = source.split('<view v-if="pointMode" class="point-summary">')[1]?.split('<view v-else class="price-line">')[0];
+assert.ok(pointSummary, 'point detail has its own price hierarchy');
+const renderSummary = compile('<view>' + pointSummary, { isCustomElement: () => true });
+async function summary(detail) {
+  const html = await renderToString(createSSRApp({
+    render: renderSummary,
+    setup: () => ({ ...detail, fen2yuanSimple: (fen) => String(fen / 100) }),
+  }));
+  return html.replace(/<[^>]*>|\s/g, '');
+}
+const pure = await mount({
+  campaign: { ...activity, products: [{ skuId: 2, point: 12000, price: 0, stock: 2 }] },
+  spu: { ...product, skus: [{ id: 2, price: 55800, stock: 2, marketPrice: 88800, activityPrice: 40000 }] },
+});
+assert.equal(await summary(pure), '12000价格¥558');
+pure.unmount();
+const ranged = await mount({
+  campaign: { ...activity, products: [
+    { skuId: 1, point: 2000, price: 0, stock: 2 },
+    { skuId: 2, point: 1200, price: 900, stock: 2 },
+  ] },
+  spu: { ...product, skus: [
+    { id: 1, price: 9900, stock: 2 }, { id: 2, price: 12900, stock: 2 }, { id: 3, price: 100, stock: 0 },
+  ] },
+});
+assert.equal(await summary(ranged), '1200+¥9价格¥99-129');
+ranged.onSkuChange(ranged.state.goodsInfo.skus[0]);
+assert.equal(await summary(ranged), '2000价格¥99');
+ranged.onSkuChange(ranged.state.goodsInfo.skus[1]);
+assert.equal(await summary(ranged), '1200+¥9价格¥129');
+ranged.unmount();
 const page = await mount();
 assert.equal(page.goodsSwiper.value[0], 'tea.jpg');
 assert.equal(page.shareInfo.value.params.page, 'point');
@@ -143,6 +176,7 @@ assert.equal(page.shareInfo.value.forward.query, 'id=12&spm=test');
 assert.equal(page.shareInfo.value.forward.path, 'pages/index/index?spm=test');
 assert.equal(page.priceRangeText.value, '12');
 assert.equal(page.pointPriceText.value, '200 积分 + ¥5');
+assert.equal(await summary(page), '200+¥5价格¥12');
 assert.equal(page.remainingStock.value, 2);
 page.onExchangeTap();
 assert.equal(authOpened, true);
@@ -182,7 +216,10 @@ for (const id of [1, 3]) {
   const cashSku = { ...page.state.goodsInfo.skus.find((row) => row.id === id), goods_num: 2 };
   page.onSkuChange(cashSku);
   assert.equal(page.remainingStock.value, 0);
-  if (id === 3) assert.equal(page.pointPriceText.value, '该规格不可兑换');
+  if (id === 3) {
+    assert.equal(page.pointPriceText.value, '该规格不可兑换');
+    assert.equal(await summary(page), '该规格不可兑换价格¥12');
+  }
   page.state.showSelectSku = true;
   await page.onExchange(cashSku);
   assert.equal(orders.length, 0);
