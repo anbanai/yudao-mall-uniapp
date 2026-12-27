@@ -126,6 +126,7 @@
   import OrderApi from '@/sheep/api/trade/order';
   import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
   import { isHomeProductSearch } from '@/sheep/helper/productSearch.mjs';
+  import { saveSearchHistory } from '@/pages/index/search-history.mjs';
   import {
     applyProductOffers,
     appendGoodsToColumns,
@@ -205,7 +206,10 @@
 
   // 搜索
   function onSearch(e) {
-    state.keyword = e;
+    state.keyword = String(e || '').trim();
+    if (state.keyword) {
+      saveSearchHistory(uni, state.keyword);
+    }
     requestGeneration += 1;
     emptyList();
     getList();
@@ -319,6 +323,9 @@
   onLoad((options) => {
     state.categoryId = options.categoryId;
     state.keyword = options.keyword;
+    if (state.keyword) {
+      saveSearchHistory(uni, state.keyword);
+    }
     state.homeSearch =
       Boolean(options.keyword) &&
       process.env.UNI_PLATFORM === 'mp-weixin' &&

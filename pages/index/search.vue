@@ -63,13 +63,13 @@
   import { onLoad } from '@dcloudio/uni-app';
   import ConfigApi from '@/sheep/api/infra/config';
   import {
-    addSearchHistory,
     HOT_SEARCH_CONFIG_KEY,
     normalizeHotSearchKeywords,
     normalizeSearchHistory,
+    saveSearchHistory,
+    SEARCH_HISTORY_STORAGE_KEY,
   } from './search-history.mjs';
 
-  const SEARCH_HISTORY_STORAGE_KEY = 'searchHistory';
   const DEFAULT_HISTORY_COUNT = 10;
 
   const state = reactive({
@@ -90,8 +90,7 @@
       return;
     }
     state.keyword = keyword;
-    state.historyList = addSearchHistory(state.historyList, keyword);
-    uni.setStorageSync(SEARCH_HISTORY_STORAGE_KEY, state.historyList);
+    state.historyList = saveSearchHistory(uni, keyword);
     sheep.$router.go('/pages/goods/list', { keyword });
   }
 
