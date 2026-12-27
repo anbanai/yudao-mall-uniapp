@@ -1,4 +1,5 @@
 const SEARCH_HISTORY_RETENTION_MONTHS = 3;
+export const SEARCH_HISTORY_STORAGE_KEY = 'searchHistory';
 export const HOT_SEARCH_CONFIG_KEY = 'shopro.search.hotKeywords';
 
 export function getSearchHistoryCutoff(now = Date.now()) {
@@ -52,6 +53,16 @@ export function addSearchHistory(history, keyword, now = Date.now()) {
     { keyword: normalizedKeyword, searchedAt: now },
     ...normalizeSearchHistory(history, now).filter((item) => item.keyword !== normalizedKeyword),
   ];
+}
+
+export function updateSearchHistory(storage, keyword = '', now = Date.now()) {
+  const history = addSearchHistory(
+    storage.getStorageSync(SEARCH_HISTORY_STORAGE_KEY),
+    keyword,
+    now,
+  );
+  storage.setStorageSync(SEARCH_HISTORY_STORAGE_KEY, history);
+  return history;
 }
 
 export function normalizeHotSearchKeywords(value) {
