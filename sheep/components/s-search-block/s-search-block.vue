@@ -38,6 +38,7 @@
     <uni-search-bar
       v-if="!navbar"
       class="ss-flex-1"
+      :readonly="isHomeSearch"
       :radius="data.borderRadius"
       :placeholder="data.placeholder"
       cancelButton="none"
@@ -149,8 +150,13 @@
     },
   });
 
-  // 点击
+  const isHomeSearch = !props.navbar && sheep.$router.getCurrentPage()?.route === 'pages/index/index';
+
   const click = () => {
+    if (isHomeSearch) {
+      sheep.$router.go('/pages/index/search');
+      return;
+    }
     emits('click');
   };
 

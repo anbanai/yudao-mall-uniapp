@@ -60,16 +60,15 @@
 <script setup>
   import { computed, reactive } from 'vue';
   import sheep from '@/sheep';
-  import { onLoad } from '@dcloudio/uni-app';
+  import { onLoad, onShow } from '@dcloudio/uni-app';
   import ConfigApi from '@/sheep/api/infra/config';
   import {
-    addSearchHistory,
     HOT_SEARCH_CONFIG_KEY,
     normalizeHotSearchKeywords,
-    normalizeSearchHistory,
+    updateSearchHistory,
+    SEARCH_HISTORY_STORAGE_KEY,
   } from './search-history.mjs';
 
-  const SEARCH_HISTORY_STORAGE_KEY = 'searchHistory';
   const DEFAULT_HISTORY_COUNT = 10;
 
   const state = reactive({
@@ -90,8 +89,6 @@
       return;
     }
     state.keyword = keyword;
-    state.historyList = addSearchHistory(state.historyList, keyword);
-    uni.setStorageSync(SEARCH_HISTORY_STORAGE_KEY, state.historyList);
     sheep.$router.go('/pages/goods/list', { keyword });
   }
 
@@ -110,8 +107,7 @@
   }
 
   function loadSearchHistory() {
-    state.historyList = normalizeSearchHistory(uni.getStorageSync(SEARCH_HISTORY_STORAGE_KEY));
-    uni.setStorageSync(SEARCH_HISTORY_STORAGE_KEY, state.historyList);
+    state.historyList = updateSearchHistory(uni);
   }
 
   async function loadHotSearchKeywords() {
@@ -125,10 +121,8 @@
     }
   }
 
-  onLoad(() => {
-    loadSearchHistory();
-    void loadHotSearchKeywords();
-  });
+  onShow(loadSearchHistory);
+  onLoad(loadHotSearchKeywords);
 </script>
 
 <style lang="scss" scoped>
