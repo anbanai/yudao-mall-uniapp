@@ -969,7 +969,6 @@
   }
 
   .card-actions {
-    min-height: 104rpx;
     align-items: flex-end;
     gap: 4rpx;
 
