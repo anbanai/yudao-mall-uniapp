@@ -25,7 +25,7 @@
       <!-- 统计 -->
       <view class="filter-box ss-p-x-30 ss-flex ss-col-center ss-row-between">
         <uni-datetime-picker
-          v-model="state.date"
+          :modelValue="state.date"
           type="daterange"
           @change="onChangeTime"
           :end="state.today"
@@ -35,6 +35,9 @@
             <text class="cicon-drop-down ss-seldate-icon"></text>
           </button>
         </uni-datetime-picker>
+        <button v-if="state.date.length" class="ss-reset-button date-btn" @tap="onChangeTime([])">
+          清除日期
+        </button>
 
         <!-- TODO 芋艿：【钱包-可优化】展示一下 -->
         <!--				<view class="total-box">-->
@@ -109,7 +112,7 @@
   const state = reactive({
     currentTab: 0,
     pagination: {
-      list: 0,
+      list: [],
       total: 0,
       pageSize: 6,
       pageNo: 1,
@@ -135,23 +138,26 @@
   ];
 
   const dateFilterText = computed(() => {
-    if (state.date[0] === state.date[1]) {
-      return state.date[0];
-    } else {
-      return state.date.join('~');
+    if (!state.date.length) {
+      return '全部时间';
     }
+    return state.date[0] === state.date[1] ? state.date[0] : state.date.join('~');
   });
 
   async function getLogList() {
     state.loadStatus = 'loading';
-    let { code, data } = await PointApi.getPointRecordPage({
+    const { currentTab, date } = state;
+    const params = {
       pageNo: state.pagination.pageNo,
       pageSize: state.pagination.pageSize,
-      addStatus: state.currentTab > 0 ? tabMaps[state.currentTab].value : undefined,
-      'createTime[0]': state.date[0] + ' 00:00:00',
-      'createTime[1]': state.date[1] + ' 23:59:59',
-    });
-    if (code !== 0) {
+      addStatus: currentTab > 0 ? tabMaps[currentTab].value : undefined,
+    };
+    if (date.length) {
+      params['createTime[0]'] = date[0] + ' 00:00:00';
+      params['createTime[1]'] = date[1] + ' 23:59:59';
+    }
+    const { code, data } = await PointApi.getPointRecordPage(params);
+    if (code !== 0 || date !== state.date || currentTab !== state.currentTab) {
       return;
     }
     state.pagination.list = concat(state.pagination.list, data.list);
@@ -161,7 +167,6 @@
 
   onLoad(() => {
     state.today = dayjs().format('YYYY-MM-DD');
-    state.date = [state.today, state.today];
     getLogList();
   });
 
@@ -171,9 +176,8 @@
     getLogList();
   }
 
-  function onChangeTime(e) {
-    state.date[0] = e[0];
-    state.date[1] = e[e.length - 1];
+  function onChangeTime(date) {
+    state.date = date;
     resetPagination(state.pagination);
     getLogList();
   }
