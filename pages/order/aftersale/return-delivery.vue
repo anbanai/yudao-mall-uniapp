@@ -356,6 +356,7 @@
         state.media.push({ url: res.data, thumbnail: video ? file.thumbTempFilePath : file.tempFilePath, video });
       }
     } catch (error) {
+      console.error('[after-sale] choose or upload evidence failed', error);
       if (!error?.errMsg?.includes('cancel')) sheep.$helper.toast('选择或上传凭证失败');
     } finally {
       state.uploading = false;
