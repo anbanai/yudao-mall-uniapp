@@ -17,7 +17,7 @@
             :data="item.property"
             :styles="item.property.style"
             :newcomer-only="item.id === 'NewcomerCoupon'"
-            :refresh-key="couponRefreshKey"
+            :refresh-key="homeRefresh.version + couponRefreshKey"
             @eligibility-change="couponRefreshKey++"
             wrap-block
           />
@@ -32,7 +32,7 @@
               :type="item.id"
               :data="item.property"
               :styles="item.property.style"
-              :refresh-key="item.property.groupIds?.length ? couponRefreshKey : productGroupRefreshKey"
+              :refresh-key="homeRefresh.version + (item.property.groupIds?.length ? couponRefreshKey : 0)"
             />
           </s-block>
         </template>
@@ -87,6 +87,7 @@
   import { computed, provide, ref } from 'vue';
   import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
+  import { homeRefresh } from '@/sheep/store/app';
   import SignInApi from '@/sheep/api/member/signin';
   import $share from '@/sheep/platform/share';
   // 隐藏原生tabBar
@@ -99,8 +100,14 @@
   const homeComponents = computed(() =>
     Array.isArray(template.value?.components) ? template.value.components : [],
   );
-  const homeTemplateReady = computed(() => Array.isArray(template.value?.components));
-  const productGroupRefreshKey = ref(0);
+  const waitingForFirstTemplate = ref(homeRefresh.pending);
+  const homeTemplateReady = computed(() => {
+    // #ifdef MP-WEIXIN
+    if (!homeRefresh.version || waitingForFirstTemplate.value) return false;
+    // #endif
+    return Array.isArray(template.value?.components);
+  });
+  let previewTemplateId;
   const couponRefreshKey = ref(0);
   const productQuoteRefresh = ref(0);
   provide('productQuoteRefresh', productQuoteRefresh);
@@ -187,7 +194,8 @@
 
     // 预览模板
     if (options.templateId) {
-      sheep.$store('app').init(options.templateId);
+      previewTemplateId = options.templateId;
+      sheep.$store('app').init(previewTemplateId);
     }
 
     // 解析分享信息
@@ -202,13 +210,18 @@
   });
 
   onShow(async () => {
-    if (hasShown) {
+    const refreshHome = homeRefresh.pending;
+    homeRefresh.pending = false;
+    if (hasShown && !refreshHome) {
       productQuoteRefresh.value += 1;
       couponRefreshKey.value += 1;
-    } else {
-      hasShown = true;
     }
+    hasShown = true;
     void checkSignInEntry();
+    if (refreshHome) {
+      await sheep.$store('app').refreshHome(previewTemplateId);
+      waitingForFirstTemplate.value = false;
+    }
 
     // #ifdef APP-PLUS
     // ios首次授权网络，需要重新加载一次应用初始化
@@ -224,14 +237,12 @@
   });
 
   // 下拉刷新
-  onPullDownRefresh(() => {
-    couponRefreshKey.value += 1;
-    productQuoteRefresh.value += 1;
-    productGroupRefreshKey.value += 1;
-    sheep.$store('app').init();
-    setTimeout(function () {
+  onPullDownRefresh(async () => {
+    try {
+      await sheep.$store('app').refreshHome(previewTemplateId);
+    } finally {
       uni.stopPullDownRefresh();
-    }, 800);
+    }
   });
 </script>
 

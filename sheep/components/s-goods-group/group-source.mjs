@@ -120,22 +120,23 @@ export function createProductListSource({ getGroups, getGroupPage, getSpus }, st
   let generation = 0;
   let disposed = false;
   return {
-    async load(source = {}) {
+    async load(source = {}, keepList = false) {
       if (disposed) return;
       const token = ++generation;
-      Object.assign(state, createProductListState(), { loading: true });
+      const next = createProductListState();
+      if (!keepList || !state.list.length) Object.assign(state, next, { loading: true });
       try {
         if (source.sourceType === 'group') {
           const ids = normalizeGroupIds(source.groupIds);
           if (!ids.length) {
-            state.unavailable = true;
+            next.unavailable = true;
             return;
           }
           const metadata = getProductGroupResponseData(await getGroups(ids.join(',')));
           if (disposed || token !== generation) return;
-          state.groups = orderSelectedGroups(ids, metadata);
-          if (!state.groups.length) {
-            state.unavailable = true;
+          next.groups = orderSelectedGroups(ids, metadata);
+          if (!next.groups.length) {
+            next.unavailable = true;
             return;
           }
           const page = getProductGroupResponseData(
@@ -143,7 +144,7 @@ export function createProductListSource({ getGroups, getGroupPage, getSpus }, st
               buildProductGroupQuery(
                 {
                   ...source,
-                  groupIds: state.groups.map((group) => Number(group.id)),
+                  groupIds: next.groups.map((group) => Number(group.id)),
                 },
                 'all',
               ),
@@ -151,7 +152,7 @@ export function createProductListSource({ getGroups, getGroupPage, getSpus }, st
           );
           if (disposed || token !== generation) return;
           const seen = new Set();
-          state.list = (Array.isArray(page?.list) ? page.list : []).filter((item) => {
+          next.list = (Array.isArray(page?.list) ? page.list : []).filter((item) => {
             if (seen.has(Number(item.id))) return false;
             seen.add(Number(item.id));
             return true;
@@ -171,14 +172,13 @@ export function createProductListSource({ getGroups, getGroupPage, getSpus }, st
           const byId = new Map(
             (Array.isArray(list) ? list : []).map((item) => [Number(item.id), item]),
           );
-          state.list = ids.map((id) => byId.get(id)).filter(Boolean);
+          next.list = ids.map((id) => byId.get(id)).filter(Boolean);
         }
       } catch {
-        if (!disposed && token === generation) state.error = true;
+        next.error = true;
       } finally {
-        if (!disposed && token === generation) {
-          state.loading = false;
-          state.loaded = true;
+        if (!disposed && token === generation && !(next.error && state.list.length)) {
+          Object.assign(state, next, { loaded: true });
         }
       }
     },

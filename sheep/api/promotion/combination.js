@@ -23,8 +23,9 @@ const CombinationApi = {
   },
 
   // 获得拼团活动列表，基于活动编号数组
-  getCombinationActivityListByIds: (ids) => {
+  getCombinationActivityListByIds: (ids, custom) => {
     return request({
+      custom,
       url: '/promotion/combination-activity/list-by-ids',
       method: 'GET',
       params: {

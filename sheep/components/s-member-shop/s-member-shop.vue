@@ -75,12 +75,12 @@
   }));
   let generation = 0;
 
-  async function refresh() {
+  async function refresh(keepList = false) {
     const currentGeneration = ++generation;
-    state.list = [];
+    if (!keepList) state.list = [];
     state.error = false;
-    state.loaded = false;
-    state.loading = true;
+    state.loading = !state.list.length;
+    state.loaded = !state.loading;
     try {
       const response = await SpuApi.getSpuPage(
         buildMemberShopQuery(props.data),
@@ -89,7 +89,7 @@
       if (response?.code !== 0) throw new Error(response?.msg || '加载失败');
       state.list = Array.isArray(response.data?.list) ? response.data.list : [];
     } catch {
-      if (currentGeneration === generation) state.error = true;
+      if (currentGeneration === generation) state.error = !state.list.length;
     } finally {
       if (currentGeneration === generation) {
         state.loading = false;
@@ -104,7 +104,7 @@
 
   watch(
     () => [props.data.pageSize, props.data.sortType, props.refreshKey],
-    refresh,
+    (_, previous) => refresh(!!previous),
     { immediate: true },
   );
   useProductQuotes(() => state.list, refresh);

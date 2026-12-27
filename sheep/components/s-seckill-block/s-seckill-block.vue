@@ -28,7 +28,7 @@
           <!-- 购买按钮 -->
           <template v-slot:cart>
             <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-              {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
+              {{ data.btnBuy.type === 'text' ? data.btnBuy.text : '' }}
             </button>
           </template>
         </s-goods-column>
@@ -61,7 +61,7 @@
           <!-- 购买按钮 -->
           <template v-slot:cart>
             <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-              {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
+              {{ data.btnBuy.type === 'text' ? data.btnBuy.text : '' }}
             </button>
           </template>
         </s-goods-column>
@@ -97,7 +97,7 @@
             <!-- 购买按钮 -->
             <template v-slot:cart>
               <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-                {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
+                {{ data.btnBuy.type === 'text' ? data.btnBuy.text : '' }}
               </button>
             </template>
           </s-goods-column>
@@ -127,7 +127,7 @@
             <!-- 购买按钮 -->
             <template v-slot:cart>
               <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-                {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
+                {{ data.btnBuy.type === 'text' ? data.btnBuy.text : '' }}
               </button>
             </template>
           </s-goods-column>
@@ -141,7 +141,8 @@
   /**
    * 商品卡片
    */
-  import { computed, onMounted, reactive, ref } from 'vue';
+  import { computed } from 'vue';
+  import { useActivityProducts } from '@/sheep/components/s-block-item/block-item.mjs';
   import sheep from '@/sheep';
   import SeckillApi from '@/sheep/api/promotion/seckill';
   import SpuApi from '@/sheep/api/product/spu';
@@ -156,12 +157,8 @@
     ONE_COL_SMALL_IMG: 'oneColSmallImg',
   };
 
-  const state = reactive({
-    spuList: [],
-    leftSpuList: [],
-    rightSpuList: [],
-  });
   const props = defineProps({
+    refreshKey: Number,
     data: {
       type: Object,
       default() {},
@@ -172,11 +169,13 @@
     },
   });
 
-  const { layoutType, btnBuy, activityIds } = props.data || {};
-  const { marginLeft, marginRight } = props.styles || {};
+  const layoutType = computed(() => props.data.layoutType);
+  const marginLeft = computed(() => props.styles?.marginLeft || 0);
+  const marginRight = computed(() => props.styles?.marginRight || 0);
 
   // 购买按钮样式
   const buyStyle = computed(() => {
+    const btnBuy = props.data.btnBuy || {};
     if (btnBuy.type === 'text') {
       // 文字按钮：线性渐变背景颜色
       return {
@@ -194,85 +193,18 @@
     }
   });
 
-  //region 商品瀑布流布局
-  // 下一个要处理的商品索引
-  let count = 0;
-  // 左列的高度
-  let leftHeight = 0;
-  // 右列的高度
-  let rightHeight = 0;
-
-  /**
-   * 计算商品在左列还是右列
-   * @param height 商品的高度
-   * @param where 添加到哪一列
-   */
-  function calculateGoodsColumn(height = 0, where = 'left') {
-    // 处理完
-    if (!state.spuList[count]) return;
-    // 增加列的高度
-    if (where === 'left') leftHeight += height;
-    if (where === 'right') rightHeight += height;
-    // 添加到矮的一列
-    if (leftHeight <= rightHeight) {
-      state.leftSpuList.push(state.spuList[count]);
-    } else {
-      state.rightSpuList.push(state.spuList[count]);
-    }
-    // 计数
-    count++;
-  }
-
-  //endregion
-
-  /**
-   * 根据商品编号列表，获取商品列表
-   * @param ids 商品编号列表
-   * @return {Promise<undefined>} 商品列表
-   */
-  async function getSeckillActivityDetailList(ids) {
-    const { data } = await SeckillApi.getSeckillActivityListByIds(ids);
-    return data;
-  }
-
-  /**
-   * 根据商品编号，获取商品详情
-   * @param ids 商品编号列表
-   * @return {Promise<undefined>} 商品列表
-   */
-  async function getSpuDetail(ids) {
-    try {
-      const { data: spu } = await SpuApi.getSpuDetail(ids);
-      return spu;
-    } catch (error) {
-      console.error('[秒杀商品组件] 商品详情加载失败', { id: ids, error });
-      return null;
-    }
-  }
-
-  // 初始化
-  onMounted(async () => {
-    // 加载活动列表
-    const activityList = await getSeckillActivityDetailList(activityIds.join(','));
-    // 循环获取活动商品SPU详情并添加到spuList
-    for (const activity of activityList) {
-      const spu = await getSpuDetail(activity.spuId);
-      if (!spu) continue;
-      state.spuList.push({
-        ...spu,
-        name: activity.name,
-        price: Math.min(activity.seckillPrice || Infinity, spu.price),
-        seckillStock: activity.stock,
-        activityId: activity.id,
-      });
-    }
-
-    // 只有双列布局时需要
-    if (layoutType === LayoutTypeEnum.TWO_COL) {
-      // 分列
-      calculateGoodsColumn();
-    }
-  });
+  const { state, calculateGoodsColumn } = useActivityProducts(
+    props,
+    SeckillApi.getSeckillActivityListByIds,
+    SpuApi.getSpuListByIds,
+    (activity, spu) => ({
+      ...spu,
+      name: activity.name,
+      price: Math.min(activity.seckillPrice || Infinity, spu.price),
+      seckillStock: activity.stock,
+      activityId: activity.id,
+    }),
+  );
 </script>
 
 <style lang="scss" scoped>

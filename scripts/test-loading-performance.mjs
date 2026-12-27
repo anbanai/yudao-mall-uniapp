@@ -26,14 +26,15 @@ assert.doesNotMatch(
 );
 assert.match(
   home,
-  /onPullDownRefresh[\s\S]*productGroupRefreshKey\.value \+= 1/,
-  'pull-to-refresh must still refresh home product blocks',
+  /onPullDownRefresh\(async [\s\S]*await sheep\.\$store\('app'\)\.refreshHome\([\s\S]*uni\.stopPullDownRefresh\(\)/,
+  'pull-to-refresh must wait for the home template before stopping',
 );
+assert.match(home, /<s-block-item[\s\S]*?:refresh-key="homeRefresh\.version/);
 const onShowBody = home.match(/onShow\([\s\S]*?\n  \}\);/)?.[0] || '';
-assert.doesNotMatch(
+assert.match(
   onShowBody,
-  /productGroupRefreshKey\.value \+= 1/,
-  'onShow must not clear and reload every home product block',
+  /const refreshHome = homeRefresh\.pending;[\s\S]*if \(refreshHome\) \{\s*await sheep\.\$store\('app'\)\.refreshHome\(/,
+  'ordinary page navigation must not reload the home template',
 );
 assert.match(
   home,

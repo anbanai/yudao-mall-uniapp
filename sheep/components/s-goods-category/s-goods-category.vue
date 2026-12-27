@@ -111,15 +111,16 @@
     return getProductCategoryResponseData(response)?.list || [];
   });
 
-  async function loadActiveTab(generation = refreshGeneration) {
+  async function loadActiveTab(generation = refreshGeneration, keepList = false) {
     const tab = tabs.value[activeIndex.value];
     if (!tab) {
       goodsList.value = [];
+      isLoading.value = false;
       hasLoaded.value = true;
       return;
     }
-    isLoading.value = true;
-    hasLoaded.value = false;
+    isLoading.value = !keepList;
+    hasLoaded.value = keepList;
     loadError.value = false;
     try {
       const result = await loader.load(
@@ -142,10 +143,10 @@
         generation === refreshGeneration &&
         tabs.value[activeIndex.value]?.key === tab.key
       ) {
-        goodsList.value = [];
+        if (!keepList) goodsList.value = [];
         isLoading.value = false;
-        hasLoaded.value = false;
-        loadError.value = true;
+        hasLoaded.value = keepList;
+        loadError.value = !keepList;
       }
     }
   }
@@ -163,30 +164,39 @@
     }
   }
 
-  async function refresh() {
+  async function refresh(keepList = false) {
     const generation = ++refreshGeneration;
     loader.clear();
-    categories.value = [];
-    goodsList.value = [];
-    isLoading.value = false;
-    hasLoaded.value = false;
+    if (!keepList) {
+      categories.value = [];
+      goodsList.value = [];
+      isLoading.value = true;
+      hasLoaded.value = false;
+      activeIndex.value = 0;
+    }
     loadError.value = false;
-    activeIndex.value = 0;
     try {
       const categoryIds = selectedCategoryIds.value;
       if (!categoryIds.length) {
+        isLoading.value = false;
         hasLoaded.value = true;
         return;
       }
-      const response = await CategoryApi.getCategoryListByIds(categoryIds.join(','));
+      const response = await CategoryApi.getCategoryListByIds(categoryIds.join(','), {
+        showLoading: false,
+        showError: false,
+      });
       if (!mounted || generation !== refreshGeneration) return;
+      const selectedKey = tabs.value[activeIndex.value]?.key;
       categories.value = orderSelectedCategories(
         categoryIds,
         getProductCategoryResponseData(response) || [],
       );
-      await loadActiveTab(generation);
+      const index = tabs.value.findIndex((tab) => tab.key === selectedKey);
+      activeIndex.value = Math.max(0, index);
+      await loadActiveTab(generation, keepList && index >= 0);
     } catch {
-      if (mounted && generation === refreshGeneration) {
+      if (!keepList && mounted && generation === refreshGeneration) {
         categories.value = [];
         goodsList.value = [];
         isLoading.value = false;
@@ -198,13 +208,14 @@
 
   useProductQuotes(goodsList, refresh);
   watch(
-    () => props.refreshKey,
-    () => void refresh(),
-  );
-  watch(
-    () => [props.data.categoryIds, props.data.pageSize, props.data.showAll, props.data.sortType],
-    () => void refresh(),
-    { deep: true },
+    [
+      () => props.refreshKey,
+      () => selectedCategoryIds.value.join(','),
+      () => props.data.pageSize,
+      () => props.data.showAll,
+      () => props.data.sortType,
+    ],
+    ([, ids], [, oldIds]) => void refresh(ids === oldIds && goodsList.value.length > 0),
   );
 
   onMounted(() => void refresh());

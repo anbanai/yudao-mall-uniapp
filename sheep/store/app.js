@@ -3,7 +3,7 @@ import ConfigApi from '@/sheep/api/infra/config';
 import { getTenantByWebsite } from '@/sheep/api/infra/tenant';
 import { getTenantId } from '@/sheep/request';
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import $platform from '@/sheep/platform';
 import $router from '@/sheep/router';
 import user from './user';
@@ -15,7 +15,9 @@ let shopLogo = '/static/logo.png';
 shopLogo = new URL('../../static/logo.png', import.meta.url).href;
 // #endif
 
-// A persisted homepage template may mount before the current tenant is resolved.
+// 只在当前进程内记录刷新状态，避免持久化的旧模板被当作本次启动的结果。
+export const homeRefresh = reactive({ pending: false, version: 0 });
+let templateRequest = 0;
 export const tenantReady = ref(false);
 let tenantLookup;
 export function ensureTenantReady() {
@@ -73,6 +75,7 @@ const app = defineStore('app', {
   actions: {
     // 获取Shopro应用配置和模板
     async init(templateId = null) {
+      const request = ++templateRequest;
       // 检查网络
       const networkStatus = await $platform.checkNetwork();
       if (!networkStatus) {
@@ -89,7 +92,7 @@ const app = defineStore('app', {
       await ensureTenantReady();
 
       // 加载装修配置
-      await adaptTemplate(this.template, templateId);
+      await adaptTemplate(this.template, templateId, request);
 
       let shareCover = {};
       try {
@@ -149,6 +152,12 @@ const app = defineStore('app', {
       } else {
         $router.error('InitError', res.msg || '加载失败');
       }
+    },
+    async refreshHome(templateId) {
+      if (!tenantReady.value && !(await ensureTenantReady())) return false;
+      // 冷启动尚未拿到模板就再次唤醒时，最新请求也要补齐导航和个人中心。
+      const homeOnly = homeRefresh.version > 0;
+      return adaptTemplate(this.template, templateId, ++templateRequest, homeOnly);
     },
     // 设置 paramsForTabbar
     setParamsForTabbar(params = {}) {
@@ -221,16 +230,27 @@ const adaptTenant = async () => {
 };
 
 /** 初始化装修模版 */
-const adaptTemplate = async (appTemplate, templateId) => {
-  const { data: diyTemplate } = templateId
-    ? // 查询指定模板，一般是预览时使用
-      await DiyApi.getDiyTemplate(templateId)
-    : await DiyApi.getUsedDiyTemplate();
-  // 模板不存在
-  if (!diyTemplate) {
-    $router.error('TemplateError');
-    return;
+const adaptTemplate = async (appTemplate, templateId, request, homeOnly = false) => {
+  if (request !== templateRequest) return false;
+  let diyTemplate;
+  try {
+    const response = templateId
+      ? await DiyApi.getDiyTemplate(templateId)
+      : await DiyApi.getUsedDiyTemplate();
+    if (response?.code === 0) diyTemplate = response.data;
+  } catch (error) {
+    console.warn('[首页] 装修模板获取失败', error);
   }
+  if (request !== templateRequest) return false;
+  if (!Array.isArray(diyTemplate?.home?.components)) {
+    if (homeOnly) return false;
+    $router.error('TemplateError');
+    return false;
+  }
+
+  appTemplate.home = diyTemplate.home;
+  homeRefresh.version += 1;
+  if (homeOnly) return true;
 
   const tabBar = diyTemplate?.property?.tabBar;
   if (tabBar) {
@@ -247,8 +267,8 @@ const adaptTemplate = async (appTemplate, templateId) => {
       appTemplate.basic.theme = tabBar?.theme;
     }
   }
-  appTemplate.home = diyTemplate?.home;
   appTemplate.user = diyTemplate?.user;
+  return true;
 };
 
 export default app;

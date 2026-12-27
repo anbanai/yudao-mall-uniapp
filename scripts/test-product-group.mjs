@@ -573,11 +573,8 @@ for (const page of [
 }
 for (const component of ['s-groupon-block', 's-seckill-block']) {
   const source = read(`../sheep/components/${component}/${component}.vue`);
-  assert.match(
-    source,
-    /async function getSpuDetail\([\s\S]*?catch \(error\)/,
-    `${component} 必须跳过加载失败的商品，避免未处理 Promise rejection`,
-  );
+  assert.match(source, /useActivityProducts\([\s\S]*?SpuApi\.getSpuListByIds/);
+  assert.doesNotMatch(source, /SpuApi\.getSpuDetail/, '刷新首页不应为活动商品创建浏览记录');
 }
 const goodsCard = read('../sheep/components/s-goods-card/s-goods-card.vue');
 assert.match(goodsCard, /商品加载失败，请重试/);

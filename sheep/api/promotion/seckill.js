@@ -17,8 +17,9 @@ const SeckillApi = {
   },
 
   // 获得秒杀活动列表，基于活动编号数组
-  getSeckillActivityListByIds: (ids) => {
+  getSeckillActivityListByIds: (ids, custom) => {
     return request({
+      custom,
       url: '/promotion/seckill-activity/list-by-ids',
       method: 'GET',
       params: {

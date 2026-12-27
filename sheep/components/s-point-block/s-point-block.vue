@@ -112,6 +112,7 @@
     spuList: [],
   });
   const props = defineProps({
+    refreshKey: Number,
     data: {
       type: Object,
       default() {},
@@ -155,18 +156,21 @@
   const retry = ref(0);
   const allEnabled = computed(() => props.data?.sourceType === 'all');
   const activityIds = computed(() => Array.isArray(props.data?.activityIds) ? props.data.activityIds.join(',') : '');
-  watch([tenantReady, allEnabled, activityIds, retry], async ([ready, all, ids], _, onCleanup) => {
+  const silent = { showLoading: false, showError: false };
+  watch([tenantReady, allEnabled, activityIds, retry, () => props.refreshKey], async ([ready, all, ids], _, onCleanup) => {
     let current = true;
     onCleanup(() => { current = false; });
     state.loadFailed = false;
-    state.spuList = [];
-    if (!ready || (!all && !ids)) return;
+    if (!ready || (!all && !ids)) {
+      state.spuList = [];
+      return;
+    }
     try {
       if (all) {
         const pageSize = 50;
         const cards = [];
         for (let pageNo = 1; ; pageNo++) {
-          const { code, data, msg } = await PointApi.getPointActivityPage({ pageNo, pageSize });
+          const { code, data, msg } = await PointApi.getPointActivityPage({ pageNo, pageSize }, silent);
           if (!current) return;
           if (code !== 0) throw new Error(msg || '积分活动加载失败');
           const pageCards = await getActivityCards(data.list);
@@ -176,7 +180,7 @@
         }
         state.spuList = cards;
       } else {
-        const { code, data, msg } = await PointApi.getPointActivityListByIds(ids);
+        const { code, data, msg } = await PointApi.getPointActivityListByIds(ids, silent);
         if (!current) return;
         if (code !== 0) throw new Error(msg || '积分活动加载失败');
         const cards = await getActivityCards(data);
@@ -185,7 +189,7 @@
       }
     } catch (error) {
       if (!current) return;
-      state.loadFailed = true;
+      state.loadFailed = !state.spuList.length;
       console.error('加载积分商城装修组件失败', error);
     }
   }, { immediate: true });

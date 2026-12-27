@@ -9,9 +9,10 @@ const CategoryApi = {
     });
   },
   // 查询分类列表，指定编号
-  getCategoryListByIds: (ids) => {
+  getCategoryListByIds: (ids, custom) => {
     return request({
       url: '/product/category/list-by-ids',
+      custom,
       method: 'GET',
       params: { ids },
     });

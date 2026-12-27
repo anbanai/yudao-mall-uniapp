@@ -31,7 +31,7 @@
     <s-hotzone-block v-if="type === 'HotZone'" :data="data" :styles="styles" />
 
     <!-- 商品组件：商品卡片 -->
-    <s-goods-card v-if="type === 'ProductCard'" :data="data" :styles="styles" />
+    <s-goods-card v-if="type === 'ProductCard'" :data="data" :styles="styles" :refresh-key="refreshKey" />
     <!-- 商品组件：商品栏 -->
     <s-product-list
       v-if="type === 'ProductList'"
@@ -62,17 +62,17 @@
     />
 
     <!-- 营销组件：拼团 -->
-    <s-groupon-block v-if="type === 'PromotionCombination'" :data="data" :styles="styles" />
+    <s-groupon-block v-if="type === 'PromotionCombination'" :data="data" :styles="styles" :refresh-key="refreshKey" />
     <!-- 营销组件：秒杀 -->
-    <s-seckill-block v-if="type === 'PromotionSeckill'" :data="data" :styles="styles" />
+    <s-seckill-block v-if="type === 'PromotionSeckill'" :data="data" :styles="styles" :refresh-key="refreshKey" />
     <!-- 营销组件：积分商城 -->
-    <s-point-block v-if="type === 'PromotionPoint'" :data="data" :styles="styles" />
+    <s-point-block v-if="type === 'PromotionPoint'" :data="data" :styles="styles" :refresh-key="refreshKey" />
     <!-- 营销组件：小程序直播（暂时没有这个功能） -->
     <s-live-block v-if="type === 'MpLive'" :data="data" :styles="styles" />
     <!-- 营销组件：优惠券 -->
     <s-coupon-block v-if="type === 'CouponCard'" :data="data" :styles="styles" />
     <!-- 营销组件：文章 -->
-    <s-richtext-block v-if="type === 'PromotionArticle'" :data="data" :styles="styles" />
+    <s-richtext-block v-if="type === 'PromotionArticle'" :data="data" :styles="styles" :refresh-key="refreshKey" />
 
     <!-- 用户组件：用户卡片 -->
     <s-user-card v-if="type === 'UserCard'" :data="data" :styles="styles" />

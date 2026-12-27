@@ -44,7 +44,7 @@
           <!-- 购买按钮 -->
           <template v-slot:cart>
             <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-              {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
+              {{ data.btnBuy.type === 'text' ? data.btnBuy.text : '' }}
             </button>
           </template>
         </s-goods-column>
@@ -90,7 +90,7 @@
             <!-- 购买按钮 -->
             <template v-slot:cart>
               <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-                {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
+                {{ data.btnBuy.type === 'text' ? data.btnBuy.text : '' }}
               </button>
             </template>
           </s-goods-column>
@@ -125,7 +125,7 @@
           <!-- 购买按钮 -->
           <template v-slot:cart>
             <button class="ss-reset-button cart-btn" :style="[buyStyle]">
-              {{ btnBuy.type === 'text' ? btnBuy.text : '' }}
+              {{ data.btnBuy.type === 'text' ? data.btnBuy.text : '' }}
             </button>
           </template>
         </s-goods-column>
@@ -138,7 +138,7 @@
   /**
    * 商品卡片
    */
-  import { computed, reactive, onMounted } from 'vue';
+  import { computed, reactive, watch } from 'vue';
   import sheep from '@/sheep';
   import SpuApi from '@/sheep/api/product/spu';
   import { useProductQuotes } from '@/sheep/hooks/useProductQuotes';
@@ -162,6 +162,7 @@
     loaded: false,
   });
   const props = defineProps({
+    refreshKey: Number,
     data: {
       type: Object,
       default: () => ({}),
@@ -172,11 +173,13 @@
     },
   });
 
-  const { layoutType, btnBuy, spuIds } = props.data || {};
-  const { marginLeft, marginRight } = props.styles || {};
+  const layoutType = computed(() => props.data.layoutType);
+  const marginLeft = computed(() => props.styles?.marginLeft || 0);
+  const marginRight = computed(() => props.styles?.marginRight || 0);
 
   // 购买按钮样式
   const buyStyle = computed(() => {
+    const btnBuy = props.data.btnBuy || {};
     if (btnBuy.type === 'text') {
       return {
         background: 'transparent',
@@ -210,26 +213,25 @@
   }
 
   let generation = 0;
-  async function loadGoods() {
+  async function loadGoods(keepList = false) {
     const current = ++generation;
     state.error = false;
     state.loaded = false;
-    state.goodsList = [];
-    state.leftGoodsList = [];
-    state.rightGoodsList = [];
+    if (!keepList) state.goodsList = [];
     try {
       // 商品核心数据到达后立即渲染，营销信息随后补充。
-      const ids = Array.isArray(spuIds) ? spuIds : [];
-      const list = await getGoodsListByIds(ids.join(','));
+      const ids = Array.isArray(props.data.spuIds) ? props.data.spuIds : [];
+      const list = ids.length ? await getGoodsListByIds(ids.join(',')) : [];
       if (current !== generation) return;
       state.goodsList = list;
-      if (layoutType === LayoutTypeEnum.TWO_COL) {
+      state.leftGoodsList = [];
+      state.rightGoodsList = [];
+      if (layoutType.value === LayoutTypeEnum.TWO_COL) {
         appendGoodsToColumns(state.leftGoodsList, state.rightGoodsList, state.goodsList);
       }
     } catch {
       if (current !== generation) return;
-      state.goodsList = [];
-      state.error = true;
+      if (!state.goodsList.length) state.error = true;
     } finally {
       if (current === generation) state.loaded = true;
     }
@@ -240,7 +242,11 @@
   }
 
   useProductQuotes(() => state.goodsList, loadGoods);
-  onMounted(loadGoods);
+  watch(
+    [() => props.refreshKey, () => props.data.spuIds?.join(','), layoutType],
+    ([, ids], [, previous]) => loadGoods(ids === previous),
+    { immediate: true },
+  );
 </script>
 
 <style lang="scss" scoped>

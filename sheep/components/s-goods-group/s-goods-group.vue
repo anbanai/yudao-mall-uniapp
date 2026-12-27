@@ -186,7 +186,7 @@
     return getProductGroupResponseData(response)?.list || [];
   });
 
-  async function loadActiveTab(generation = refreshGeneration) {
+  async function loadActiveTab(generation = refreshGeneration, keepList = false) {
     const tab = tabs.value[activeIndex.value];
     if (!tab) {
       goodsList.value = [];
@@ -194,8 +194,8 @@
       hasLoaded.value = true;
       return;
     }
-    isLoading.value = true;
-    hasLoaded.value = false;
+    isLoading.value = !keepList;
+    hasLoaded.value = keepList;
     loadError.value = false;
     try {
       const result = await loader.load(
@@ -218,10 +218,10 @@
         generation === refreshGeneration &&
         tabs.value[activeIndex.value]?.key === tab.key
       ) {
-        goodsList.value = [];
+        if (!keepList) goodsList.value = [];
         isLoading.value = false;
-        hasLoaded.value = false;
-        loadError.value = true;
+        hasLoaded.value = keepList;
+        loadError.value = !keepList;
       }
     }
   }
@@ -256,15 +256,17 @@
     );
   }
 
-  async function refresh() {
+  async function refresh(keepList = false) {
     const generation = ++refreshGeneration;
     loader.clear();
-    groups.value = [];
-    goodsList.value = [];
-    isLoading.value = true;
-    hasLoaded.value = false;
+    if (!keepList) {
+      groups.value = [];
+      goodsList.value = [];
+      isLoading.value = true;
+      hasLoaded.value = false;
+      activeIndex.value = 0;
+    }
     loadError.value = false;
-    activeIndex.value = 0;
     try {
       const groupIds = selectedGroupIds.value;
       if (!groupIds.length) {
@@ -274,10 +276,13 @@
       }
       const response = await GroupApi.getGroupListByIds(groupIds.join(','));
       if (!mounted || generation !== refreshGeneration) return;
+      const selectedKey = tabs.value[activeIndex.value]?.key;
       groups.value = orderSelectedGroups(groupIds, getProductGroupResponseData(response) || []);
-      await loadActiveTab(generation);
+      const index = tabs.value.findIndex((tab) => tab.key === selectedKey);
+      activeIndex.value = Math.max(0, index);
+      await loadActiveTab(generation, keepList && index >= 0);
     } catch {
-      if (mounted && generation === refreshGeneration) {
+      if (!keepList && mounted && generation === refreshGeneration) {
         groups.value = [];
         goodsList.value = [];
         isLoading.value = false;
@@ -289,14 +294,14 @@
 
   useProductQuotes(goodsList, refresh);
   watch(
-    () => props.refreshKey,
-    () => void refresh(),
-  );
-
-  watch(
-    () => [props.data.groupIds, props.data.pageSize, props.data.showAll, props.data.sortType],
-    () => void refresh(),
-    { deep: true },
+    [
+      () => props.refreshKey,
+      () => selectedGroupIds.value.join(','),
+      () => props.data.pageSize,
+      () => props.data.showAll,
+      () => props.data.sortType,
+    ],
+    ([, ids], [, oldIds]) => void refresh(ids === oldIds && goodsList.value.length > 0),
   );
 
   onMounted(() => {

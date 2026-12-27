@@ -84,7 +84,7 @@
       props.data.sortType,
       props.refreshKey,
     ],
-    refresh,
+    (_, previous) => source.load(props.data, !!previous),
     { deep: true, immediate: true },
   );
   onUnmounted(() => source.dispose());
