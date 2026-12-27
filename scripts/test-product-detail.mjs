@@ -143,6 +143,10 @@ const [
 ]);
 
 const goodsTemplate = goodsPage.split('</template>')[0];
+assert.match(goodsPage, /sheep\.\$url\.thumb\(state\.goodsInfo\.merchantLogoUrl\)/);
+assert.match(goodsPage, /@error="logoFailed = true"/);
+assert.match(goodsPage, /<uni-icons v-else type="shop"/);
+assert.doesNotMatch(goodsPage, /merchantDescription|merchantIntro|supplier-intro|supplier-toggle/);
 const cardTemplate = goodsColumn.split('<script')[0];
 assert.doesNotMatch(goodsTemplate, /stock-summary|已售(?!罄)|已兑换|销量/);
 assert.doesNotMatch(cardTemplate, /formatSales\(|formatStock\(|data\.(?:salesCount|stock)\b/);

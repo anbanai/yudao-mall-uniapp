@@ -134,7 +134,14 @@
             </view>
             <view v-if="goodsRatingText" class="goods-rating">好评率{{ goodsRatingText }}%</view>
             <view v-if="supplierName" class="supplier-line">
-              <uni-icons type="shop" size="16" color="#88613b" />
+              <image
+                v-if="state.goodsInfo.merchantLogoUrl && !logoFailed"
+                class="supplier-logo"
+                :src="sheep.$url.thumb(state.goodsInfo.merchantLogoUrl)"
+                mode="aspectFit"
+                @error="logoFailed = true"
+              />
+              <uni-icons v-else type="shop" size="16" color="#88613b" />
               <text class="supplier-label">商家</text>
               <text class="supplier-name">{{ supplierName }}</text>
             </view>
@@ -380,6 +387,7 @@
   const supplierName = computed(
     () => state.goodsInfo?.merchantName || state.goodsInfo?.supplierName || '',
   );
+  const logoFailed = ref(false);
   const goodsRatingText = ref('');
   function onCommentRatingChange(goodCommentRate) {
     goodsRatingText.value = Number.isFinite(goodCommentRate) ? goodCommentRate : '';
@@ -760,6 +768,7 @@
       if (!isCurrentSession(epoch)) {
         for (const sku of data.skus || []) sku.memberPrice = undefined;
       }
+      logoFailed.value = false;
       state.goodsInfo = data;
       if (props.selectSku && data.stock > 0) state.showSelectSku = true;
       state.skeletonLoading = false;
@@ -1016,9 +1025,17 @@
 
     .supplier-line {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       margin-top: 16rpx;
       line-height: 20px;
+    }
+
+    .supplier-logo {
+      flex-shrink: 0;
+      width: 64rpx;
+      height: 64rpx;
+      margin-right: 8rpx;
+      border-radius: 8rpx;
     }
 
     .supplier-label {
