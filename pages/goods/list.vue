@@ -126,7 +126,7 @@
   import OrderApi from '@/sheep/api/trade/order';
   import { appendSettlementProduct } from '@/sheep/hooks/useGoods';
   import { isHomeProductSearch } from '@/sheep/helper/productSearch.mjs';
-  import { saveSearchHistory } from '@/pages/index/search-history.mjs';
+  import { updateSearchHistory } from '@/pages/index/search-history.mjs';
   import {
     applyProductOffers,
     appendGoodsToColumns,
@@ -208,7 +208,7 @@
   function onSearch(e) {
     state.keyword = String(e || '').trim();
     if (state.keyword) {
-      saveSearchHistory(uni, state.keyword);
+      updateSearchHistory(uni, state.keyword);
     }
     requestGeneration += 1;
     emptyList();
@@ -324,7 +324,7 @@
     state.categoryId = options.categoryId;
     state.keyword = options.keyword;
     if (state.keyword) {
-      saveSearchHistory(uni, state.keyword);
+      updateSearchHistory(uni, state.keyword);
     }
     state.homeSearch =
       Boolean(options.keyword) &&

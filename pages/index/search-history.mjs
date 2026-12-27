@@ -55,15 +55,7 @@ export function addSearchHistory(history, keyword, now = Date.now()) {
   ];
 }
 
-export function saveSearchHistory(storage, keyword, now = Date.now()) {
-  if (
-    !storage ||
-    typeof storage.getStorageSync !== 'function' ||
-    typeof storage.setStorageSync !== 'function'
-  ) {
-    return [];
-  }
-
+export function updateSearchHistory(storage, keyword = '', now = Date.now()) {
   const history = addSearchHistory(
     storage.getStorageSync(SEARCH_HISTORY_STORAGE_KEY),
     keyword,

@@ -17,7 +17,7 @@ async function openList(routes, options = { keyword: '桂花' }, platform = 'mp-
     sheep: { $platform: {} },
     process: { env: { UNI_PLATFORM: platform } },
     uni: {},
-    saveSearchHistory: (_storage, keyword) => savedKeywords.push(keyword),
+    updateSearchHistory: (_storage, keyword) => savedKeywords.push(keyword),
     getCurrentPages: () => [...routes, 'pages/goods/list'].map((route) => ({ route })),
     onLoad: (load) => load(options),
     onShow: () => {},
@@ -44,6 +44,27 @@ async function openList(routes, options = { keyword: '桂花' }, platform = 'mp-
 
 const home = 'pages/index/index';
 const search = 'pages/index/search';
+
+test('点击首页装修搜索框打开历史搜索，其他页面保留原来的输入方式', () => {
+  const block = readFileSync(
+    new URL('../sheep/components/s-search-block/s-search-block.vue', import.meta.url),
+    'utf8',
+  );
+  const script = parse(block).descriptor.scriptSetup.content.replace(/^\s*import[\s\S]*?;/gm, '');
+  const mount = new Function('sheep', 'defineProps', 'defineEmits', 'reactive', script + '\nreturn click;');
+  for (const [route, navbar, expected] of [
+    [home, false, ['/' + search]],
+    [home, true, ['click']],
+    ['pages/index/page', false, ['click']],
+  ]) {
+    const actions = [];
+    const router = { getCurrentPage: () => ({ route }), go: (path) => actions.push(path) };
+    const tap = mount({ $router: router }, () => ({ navbar }), () => (e) => actions.push(e), (v) => v);
+    tap();
+    assert.deepEqual(actions, expected);
+  }
+  assert.match(block, /<uni-search-bar[^>]*:readonly="isHomeSearch"/);
+});
 
 test('首页直搜和搜索页提交在翻页、排序和修改关键词时保留扩展匹配', async () => {
   for (const routes of [[home], [home, search]]) {
