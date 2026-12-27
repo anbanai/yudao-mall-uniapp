@@ -1,5 +1,5 @@
 <template>
-  <view class="uni-numbox">
+  <view class="uni-numbox" :class="'uni-numbox--' + activity">
     <!-- <view @click="_calcValue('minus')" class="uni-numbox__minus uni-numbox-btns" :style="{ background }"> -->
     <!-- <text class="uni-numbox--text" :class="{ 'uni-numbox--disabled': inputValue <= min || disabled }"
 				:style="{ color }">
@@ -7,11 +7,7 @@
 			</text> -->
     <text
       class="cicon-move-round"
-      :class="{
-        'uni-numbox--disabled': inputValue <= min || disabled,
-        'groupon-btn': activity === 'groupon',
-        'seckill-btn': activity === 'seckill',
-      }"
+      :class="{ 'uni-numbox--disabled': inputValue <= min || disabled }"
       @click="_calcValue('minus')"
     ></text>
     <!-- </view> -->
@@ -29,11 +25,7 @@
 		</view> -->
     <text
       class="cicon-add-round"
-      :class="{
-        'uni-numbox--disabled': inputValue >= max || disabled,
-        'groupon-btn': activity === 'groupon',
-        'seckill-btn': activity === 'seckill',
-      }"
+      :class="{ 'uni-numbox--disabled': inputValue >= max || disabled }"
       @click="_calcValue('plus')"
     ></text>
   </view>
@@ -197,6 +189,7 @@
     display: flex;
     /* #endif */
     align-items: center;
+    color: var(--ui-BG-Main);
   }
 
   .uni-numbox__value {
@@ -205,21 +198,43 @@
     font-size: 30rpx;
   }
 
-  .cicon-move-round {
-    font-size: 44rpx;
-    color: var(--ui-BG-Main);
-  }
-
+  .cicon-move-round,
   .cicon-add-round {
     font-size: 44rpx;
-    color: var(--ui-BG-Main);
   }
 
-  .groupon-btn {
+  .uni-numbox--groupon {
     color: #ff6000;
   }
 
-  .seckill-btn {
+  .uni-numbox--seckill {
     color: #ff5854;
+  }
+
+  .uni-numbox--cart {
+    background: #f5f5f5;
+    border-radius: 16rpx;
+    overflow: hidden;
+    color: #222;
+
+    .cicon-move-round,
+    .cicon-add-round {
+      width: 76rpx;
+      text-align: center;
+      font-family: Arial, sans-serif;
+      font-size: 40rpx;
+      line-height: 72rpx;
+      &:active { background: #eaeaea; }
+    }
+    .cicon-move-round::before { content: '−'; }
+    .cicon-add-round::before { content: '+'; }
+
+    .uni-numbox__value {
+      width: 88rpx;
+      height: 72rpx;
+      border-left: 4rpx solid #fff;
+      border-right: 4rpx solid #fff;
+      font-weight: 600;
+    }
   }
 </style>

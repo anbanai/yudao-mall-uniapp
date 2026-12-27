@@ -1,9 +1,10 @@
 <template>
   <!-- 规格弹窗 -->
-  <su-popup :show="show" round="10" @close="emits('close')">
+  <su-popup :show="show" :round="cartOnly ? 20 : 10" :safe-area="!cartOnly" @close="emits('close')">
     <!-- SKU 信息 -->
-    <view class="ss-modal-box bg-white ss-flex-col">
+    <view class="ss-modal-box bg-white ss-flex-col" :class="{ 'cart-sheet': cartOnly }">
       <view class="modal-header ss-flex ss-col-center">
+        <button v-if="cartOnly" class="ss-reset-button cart-close" aria-label="关闭" @tap="emits('close')">×</button>
         <view class="header-left ss-m-r-30">
           <image
             class="sku-image"
@@ -56,7 +57,8 @@
                 v-for="value in property.values"
                 :class="[
                   {
-                    'ui-BG-Main-Gradient': state.currentPropertyArray[property.id] === value.id,
+                    'ui-BG-Main-Gradient': !cartOnly && state.currentPropertyArray[property.id] === value.id,
+                    'cart-selected': cartOnly && state.currentPropertyArray[property.id] === value.id,
                   },
                   {
                     'disabled-btn': value.disabled === true,
@@ -73,6 +75,7 @@
           <view class="buy-num-box ss-flex ss-col-center ss-row-between ss-m-b-40">
             <view class="label-text">购买数量</view>
             <su-number-box
+              :activity="cartOnly ? 'cart' : 'none'"
               :min="1"
               :max="state.selectedSku.stock"
               :step="1"
@@ -84,7 +87,7 @@
       </view>
 
       <!-- 操作区 -->
-      <view class="modal-footer border-top">
+      <view class="modal-footer" :class="{ 'border-top': !cartOnly }">
         <view v-if="deliveryUnsupported" class="delivery-warning" @tap="emits('choose-address')">
           当前收货地址不支持配送，请修改收货地址 <text class="cicon-forward" />
         </view>
@@ -292,7 +295,7 @@
     }
 
     .cart-only {
-      width: 100%;
+      width: 66.6667%;
       border-radius: 40rpx;
     }
 
@@ -443,4 +446,75 @@
     }
   }
   @import '@/sheep/scss/style/_purchase-buttons.scss';
+
+  // 足迹弹窗首次挂载即显示，安全区随布局计算。
+  .ss-modal-box.cart-sheet {
+    --cart-red: #cc2926;
+    color: #222;
+    border-radius: 20px 20px 0 0;
+
+    .modal-header {
+      padding: 40rpx 36rpx 36rpx;
+      align-items: flex-start;
+      .sku-image {
+        display: block;
+        width: 168rpx;
+        height: 168rpx;
+        border-radius: 20rpx;
+      }
+      .header-right { height: auto; min-height: 168rpx; min-width: 0; }
+      .goods-title { margin-right: 56rpx; font-weight: 600; }
+      .price-text {
+        margin-top: 12rpx;
+        font-size: 42rpx;
+        font-weight: 600;
+        color: #000;
+        &::before { font-size: 28rpx; color: inherit; }
+      }
+    }
+    .cart-close {
+      position: absolute;
+      top: 28rpx;
+      right: 28rpx;
+      width: 56rpx;
+      height: 56rpx;
+      border-radius: 50%;
+      background: #f5f5f5;
+      color: #666;
+      font-size: 40rpx;
+      line-height: 1;
+    }
+    .modal-content {
+      padding: 0 36rpx;
+      .label-text { font-size: 28rpx; font-weight: 600; }
+      .spec-btn {
+        min-height: 72rpx;
+        height: auto;
+        max-width: 100%;
+        padding: 12rpx 28rpx;
+        border: 2rpx solid transparent;
+        border-radius: 16rpx;
+        margin: 0 16rpx 16rpx 0;
+        line-height: 38rpx;
+        white-space: normal;
+        word-break: break-all;
+        &.cart-selected {
+          color: var(--cart-red);
+          background: #fff4f2;
+          border-color: currentColor;
+          font-weight: 600;
+        }
+        &.disabled-btn { color: #aaa; text-decoration: line-through; }
+      }
+      .buy-num-box {
+        height: 136rpx;
+        margin-bottom: 0;
+        border-top: 1rpx solid #eee;
+      }
+    }
+    .buy-box {
+      padding: 12rpx 36rpx 28rpx;
+      padding-bottom: calc(28rpx + env(safe-area-inset-bottom));
+    }
+  }
 </style>
