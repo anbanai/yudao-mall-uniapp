@@ -104,14 +104,16 @@
             >再来一单</button>
           </view>
         </view>
-        <view v-if="group.remark" class="info-row remark">
-          <text class="title">订单备注</text>
-          <text class="remark-text">{{ group.remark.text }}</text>
+        <view v-if="group.remark" class="remark-row">
+          <text class="remark-label">订单备注</text>
+          <text class="remark-content" :class="{ 'is-empty': !group.remark.text }">
+            {{ group.remark.text || '暂未填写' }}
+          </text>
           <button
             v-if="group.remark.editable"
-            class="ss-reset-button copy-btn"
+            class="ss-reset-button remark-action"
             @tap.stop="openBuyerRemark(group.remark)"
-          >{{ group.remark.text ? '修改' : '添加备注' }}</button>
+          >{{ group.remark.text ? '修改' : '添加' }}</button>
         </view>
       </view>
       <!--  自提核销  -->
@@ -907,20 +909,43 @@
     margin-left: 6px;
     white-space: nowrap;
   }
-  .remark {
-    align-items: flex-start;
-    padding-top: 5px;
-    text-align: right;
+  .remark-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--ui-BG-2);
   }
-  .remark .copy-btn {
+  .remark-label {
     flex-shrink: 0;
-    margin-left: 10px;
+    color: var(--ui-TC-2);
+    font-size: 12px;
   }
-  .remark-text {
+  .remark-content {
     flex: 1;
     min-width: 0;
-    word-break: break-all;
+    color: var(--ui-TC-1);
+    font-size: 12px;
+    line-height: 1.5;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .remark-content.is-empty {
+    color: var(--ui-TC-2);
+  }
+  .remark-action {
+    flex-shrink: 0;
+    min-width: 0;
+    height: 24px;
+    padding: 0 9px;
+    border: 1px solid var(--ui-BG-Main-opacity-4);
+    border-radius: 12px;
+    background: var(--ui-BG);
+    color: var(--ui-BG-Main);
+    font-size: 12px;
+    line-height: 22px;
   }
   .remark-editor {
     width: 80vw;
