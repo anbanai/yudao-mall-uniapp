@@ -93,7 +93,7 @@
           <button class="ss-reset-button contcat-btn" @tap="onContactKefu">
             <uni-icons type="headphones" size="18" color="var(--ui-TC)" /> 联系客服
           </button>
-          <button class="ss-reset-button sub-btn" :disabled="state.uploading || state.submitting" @tap="submit">提交</button>
+          <button class="ss-reset-button sub-btn" :disabled="!state.canApply || state.uploading || state.submitting" @tap="submit">提交</button>
         </view>
       </view>
     </su-fixed>
@@ -137,6 +137,7 @@
   import OrderApi from '@/sheep/api/trade/order';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
   import AfterSaleApi from '@/sheep/api/trade/afterSale';
+  import { canApplyAfterSale } from '@/sheep/helper/orderStatus.mjs';
   import { showKefuModal } from '@/sheep/hooks/useModal';
   import {
     createAfterSaleSelectionState,
@@ -150,6 +151,7 @@
     orderId: 0, // 订单编号
     uploading: false,
     submitting: false,
+    canApply: false,
     itemId: 0, // 订单项编号
     order: {}, // 订单
     item: {}, // 订单项
@@ -179,9 +181,23 @@
     void showKefuModal({}, sheep.$router);
   }
 
+  function checkEligibility() {
+    state.canApply = canApplyAfterSale(state.order, state.item);
+    if (!state.canApply) {
+      const expired = state.order.status === 30 && !(state.order.afterSaleExpireTime > Date.now());
+      uni.showModal({
+        title: '暂时无法申请售后',
+        content: expired ? '该订单已超过售后申请期限，如有需要请联系客服。' : '该商品当前无法申请售后，请查看订单详情。',
+        showCancel: false,
+        success: () => sheep.$router.back(),
+      });
+    }
+    return state.canApply;
+  }
+
   // 提交表单
   async function submit() {
-    if (state.uploading || state.submitting) return;
+    if (state.uploading || state.submitting || !state.canApply || !checkEligibility()) return;
     if (!formData.way) {
       sheep.$helper.toast('请选择售后类型');
       return;
@@ -262,8 +278,9 @@
     if (code !== 0) {
       return;
     }
-    state.order = data;
-    state.item = data.items.find((item) => item.id === state.itemId) || {};
+    state.order = data || {};
+    state.item = data?.items?.find((item) => item.id === state.itemId) || {};
+    if (!checkEligibility()) return;
 
     // 设置选项
     if ((state.item.subOrderStatus ?? state.order.status) === 10) {

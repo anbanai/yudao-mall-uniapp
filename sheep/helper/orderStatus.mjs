@@ -74,13 +74,15 @@ export function paymentCountdownText(seconds, compact = false) {
   return `剩余支付时间 ${time}`;
 }
 
-export function canApplyAfterSale(order, item) {
+export function canApplyAfterSale(order, item, now = Date.now()) {
   return [10, 20, 30].includes(order.status) && item.afterSaleStatus === 0
+    && item.canApplyAfterSale !== false
+    && (order.afterSaleExpireTime == null || now < order.afterSaleExpireTime)
     && !(order.type === 3 && order.combinationStatus === 0);
 }
 
-export function afterSaleCandidates(order) {
-  return (order.items || []).filter((item) => canApplyAfterSale(order, item));
+export function afterSaleCandidates(order, now = Date.now()) {
+  return (order.items || []).filter((item) => canApplyAfterSale(order, item, now));
 }
 
 export function isItemInAfterSale(item) {

@@ -78,7 +78,7 @@
           :class="order.buttons.length > 3 ? 'ss-row-between' : 'ss-row-right'"
         >
           <view class="order-actions">
-            <button v-if="order.canApply" class="tool-btn ss-reset-button"
+            <button v-if="order.canApply && (!order.afterSaleExpireTime || now < order.afterSaleExpireTime)" class="tool-btn ss-reset-button"
               @tap.stop="applyAfterSale(order)">申请售后</button>
             <button v-if="order.canReorder" class="tool-btn ss-reset-button"
               @tap.stop="buyAgain(order)">再来一单</button>

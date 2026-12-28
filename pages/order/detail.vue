@@ -198,6 +198,10 @@
           <text class="title">完成时间</text>
           <text>{{ formatOrderTime(state.orderInfo.finishTime || state.orderInfo.receiveTime) }}</text>
         </view>
+        <view v-if="isCompletedOrder" class="info-row">
+          <text class="title">售后申请截止时间</text>
+          <text>{{ state.orderInfo.afterSaleExpireTime > now ? formatOrderTime(state.orderInfo.afterSaleExpireTime) : '已超过售后期' }}</text>
+        </view>
         <view v-if="state.orderInfo.userRemark" class="info-row remark">
           <text class="title">订单备注</text>
           <text>{{ state.orderInfo.userRemark }}</text>
@@ -451,7 +455,7 @@
   function afterSaleAction(item) {
     if (item.afterSaleStatus === 10) return '售后中';
     if (item.afterSaleStatus === 20) return '退款成功';
-    return canApplyAfterSale(state.orderInfo, item) ? '申请售后' : '';
+    return canApplyAfterSale(state.orderInfo, item, now.value) ? '申请售后' : '';
   }
 
   const singlePresale = computed(() => {

@@ -7,6 +7,14 @@ export function usePaymentClock(orders) {
   const visible = ref(false);
   onShow(() => { visible.value = true; });
   onHide(() => { visible.value = false; });
+  // 售后期通常跨越多天，只在最近一笔到期时刷新入口。
+  const nextAfterSale = computed(() => orders().reduce((next, order) =>
+    order.afterSaleExpireTime > now.value ? Math.min(next, order.afterSaleExpireTime) : next, Infinity));
+  watch([visible, nextAfterSale], ([shown, end], _, onCleanup) => {
+    if (!shown || !Number.isFinite(end)) return;
+    const timer = setTimeout(() => { now.value = Date.now(); }, Math.max(0, end - Date.now()));
+    onCleanup(() => clearTimeout(timer));
+  });
   const deadline = computed(() => orders().reduce((latest, order) =>
     order.status === 0 && Number.isFinite(order.payExpireTime)
       ? Math.max(latest, order.payExpireTime) : latest, 0));

@@ -14,6 +14,17 @@ test('only eligible order items can enter after-sales, and repurchase uses the o
   assert.deepEqual(reorderItems({ type: 0, items: [{}] }), []);
 });
 
+test('after-sale entry respects server eligibility and expires at the exact deadline', () => {
+  const item = { afterSaleStatus: 0, canApplyAfterSale: false };
+  const order = { status: 30, items: [item], afterSaleExpireTime: 1200 };
+  assert.deepEqual(afterSaleCandidates(order, 1199), []);
+  item.canApplyAfterSale = true;
+  assert.deepEqual(afterSaleCandidates(order, 1199), [item]);
+  assert.deepEqual(afterSaleCandidates(order, 1200), []);
+  item.afterSaleStatus = 20;
+  assert.deepEqual(afterSaleCandidates(order, 1199), []);
+});
+
 test('carrier events are authoritative only for explicit states', () => {
   const parcel = { logisticsNo: 'SF100' };
   assert.equal(shipmentStatus({}, []), '暂无发货信息');
