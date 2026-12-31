@@ -19,6 +19,10 @@ function tracePage(query) {
   return { page, messages };
 }
 
+test('exchange pickup shows merchant-paid SF standard delivery without promising card billing', () => {
+  assert.match(source, /isExchange \? '顺丰标快上门取件，商家到付' : '到付'/);
+});
+
 test('formats appointment records as their complete two-hour time slot', () => {
   const { page } = tracePage(async () => ({ code: 0, data: [] }));
   assert.equal(page.formatAppointmentTime('2026-12-14 15:00:00'), '2026-12-14 15:00–17:00');

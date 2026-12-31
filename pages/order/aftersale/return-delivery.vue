@@ -149,7 +149,7 @@
         </template>
         <view class="fee-row">
           <text>寄回方式</text>
-          <text class="fee-value">{{ isExchange ? '顺丰标快上门取件，到付并使用商家月结卡' : '到付' }}</text>
+          <text class="fee-value">{{ isExchange ? '顺丰标快上门取件，商家到付' : '到付' }}</text>
         </view>
       </view>
       <view v-if="canArrangeReturn" class="return-card">
