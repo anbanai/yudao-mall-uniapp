@@ -1,16 +1,17 @@
 <template>
-  <s-layout title="退货退款详情">
+  <s-layout :title="isExchange ? '换货详情' : '退货退款详情'">
     <view class="apply-return">
       <view class="return-card">
         <view class="info-row"
-          ><text>退货原因</text
+          ><text>{{ isExchange ? '换货原因' : '退货原因' }}</text
           ><text class="info-value">{{ state.afterSale.applyReason || '—' }}</text></view
         >
         <view class="info-row"
-          ><text>退货件数</text
+          ><text>{{ isExchange ? '换货件数' : '退货件数' }}</text
           ><text class="info-value">{{ state.afterSale.count ?? '—' }} 件</text></view
         >
         <view class="info-row"
+          v-if="!isExchange"
           ><text>金额退回方式</text><text class="info-value">原路返回</text></view
         >
       </view>
@@ -82,7 +83,7 @@
       </view>
       <view v-if="canArrangeReturn" class="return-card delivery-card">
         <view class="card-title">寄件方式</view>
-        <view class="delivery-tabs">
+        <view v-if="!isExchange" class="delivery-tabs">
           <view class="delivery-tab" :class="{ active: !state.showManual }" @tap="state.showManual = false">
             <text class="sicon-delivery" />
             上门取件
@@ -146,7 +147,10 @@
             <input v-model="state.logisticsNo" maxlength="64" placeholder="请填写物流单号" />
           </view>
         </template>
-        <view class="fee-row"><text>预估费用</text><text class="fee-value">到付</text></view>
+        <view class="fee-row">
+          <text>寄回方式</text>
+          <text class="fee-value">{{ isExchange ? '顺丰标快上门取件，到付并使用商家月结卡' : '到付' }}</text>
+        </view>
       </view>
       <view v-if="canArrangeReturn" class="return-card">
         <view class="card-title">补充描述</view>
@@ -180,7 +184,7 @@
           class="submit-btn ss-reset-button ui-BG-Main-Gradient"
           :loading="state.submitting"
           :disabled="state.submitting || state.uploading"
-          @tap="state.showManual ? subRefund() : createShipment()"
+          @tap="!isExchange && state.showManual ? subRefund() : createShipment()"
           >提交</button
         >
       </view>
@@ -272,6 +276,7 @@
     state.waitingForReturn && state.shipmentLoaded && !state.previewLoading && !state.returnBlockedMessage &&
     (!state.shipment || ['CREATE_FAILED', 'CANCELLED'].includes(state.shipment.status)),
   );
+  const isExchange = computed(() => state.afterSale.way === 30);
   const canCancelShipment = computed(() =>
     state.shipmentLoaded && ['CREATING', 'PICKUP_PENDING'].includes(state.shipment?.status),
   );
@@ -568,7 +573,7 @@
         state.requestNo = '';
         uni.removeStorageSync(`return-shipment-request-${state.id}`);
         if (applyOriginalParcelBlock(response)) return;
-        state.showManual = true;
+        state.showManual = !isExchange.value;
         sheep.$helper.toast(msg || '预约失败，请稍后重试');
         return;
       }
@@ -583,7 +588,7 @@
       }
       state.shipment = data;
       if (state.shipment.status === 'CREATE_FAILED') {
-        state.showManual = true;
+        state.showManual = !isExchange.value;
         state.requestNo = '';
         uni.removeStorageSync(`return-shipment-request-${state.id}`);
         sheep.$helper.toast(state.shipment.errorMessage || '顺丰取件单创建失败，请稍后重试');
@@ -683,7 +688,8 @@
     if (code !== 0 || !data) return false;
     state.afterSale = data;
     state.returnRecipient = data.returnRecipient;
-    state.waitingForReturn = data.way === 20 && data.status === 20;
+    state.waitingForReturn = [20, 30].includes(data.way) && data.status === 20;
+    if (data.way === 30) state.showManual = false;
     return true;
   }
 

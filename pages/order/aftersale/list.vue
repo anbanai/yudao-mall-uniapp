@@ -35,7 +35,7 @@
         />
         <view class="apply-box ss-flex ss-col-center ss-row-between">
           <view class="ss-flex ss-col-center">
-            <view class="title ss-m-r-20">{{ order.way === 10 ? '仅退款' : '退款退货' }}</view>
+            <view class="title ss-m-r-20">{{ order.way === 10 ? '仅退款' : order.way === 30 ? '换货' : '退货退款' }}</view>
             <view class="value">{{ formatAfterSaleStatusDescription(order) }}</view>
           </view>
           <text class="_icon-forward"></text>
@@ -96,7 +96,7 @@
     },
     {
       name: '处理中',
-      value: [20, 30, 40],
+      value: [20, 30, 40, 41, 42],
     },
     {
       name: '已完成',

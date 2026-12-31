@@ -32,7 +32,7 @@ function refreshReasonList(state) {
   const reasons =
     state.way === '10'
       ? state.config.afterSaleRefundReasons
-      : state.way === '20'
+      : state.way === '20' || state.way === '30'
       ? state.config.afterSaleReturnReasons
       : [];
   state.reasonList = normalizeReasons(reasons);

@@ -277,6 +277,16 @@ for (const response of [
     Object.assign(page.state, { appointmentDate: '2099-05-12', appointmentTime: '17:00' });
     await page.createShipment();
     assert.equal(messages.at(-1), response.msg ?? response.data.errorMessage);
+    assert.equal(page.state.showManual, true);
+  });
+
+  test('exchange keeps pickup mode after booking failure for code ' + response.code, async () => {
+    const { page, requests } = bookingPage(response);
+    page.state.afterSale.way = 30;
+    await page.loadPickup();
+    await page.createShipment();
+    assert.equal(requests.length, 1);
+    assert.equal(page.state.showManual, false);
   });
 }
 

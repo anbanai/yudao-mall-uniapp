@@ -36,17 +36,20 @@
       </view>
       <!-- 退款金额 -->
       <view class="refund-item ss-flex ss-col-center ss-row-between">
-        <text class="item-title">退款金额</text>
+        <text class="item-title">{{ formData.way === '30' ? '换货金额' : '退款金额' }}</text>
         <view class="ss-flex refund-cause ss-col-center">
-          <text class="refund-amount">¥{{ fen2yuan(state.item.payPrice) }}</text>
+          <text class="refund-amount">{{ formData.way === '30' ? '不涉及退款' : `¥${fen2yuan(state.item.payPrice)}` }}</text>
         </view>
+      </view>
+      <view v-if="formData.way === '30'" class="exchange-note">
+        换货按原订单 SKU 规格和购买数量办理，不支持改 SKU 或补差价。
       </view>
       <!-- 申请原因 -->
       <view class="refund-item ss-flex ss-col-center ss-row-between" @tap="openReasonModal">
-        <text class="item-title">申请原因</text>
+        <text class="item-title">{{ reasonLabel }}</text>
         <view class="ss-flex refund-cause ss-col-center">
           <text class="ss-m-r-20" v-if="formData.applyReason">{{ formData.applyReason }}</text>
-          <text class="ss-m-r-20 placeholder" v-else>请选择申请原因~</text>
+          <text class="ss-m-r-20 placeholder" v-else>请选择{{ reasonLabel }}~</text>
           <text class="cicon-forward"></text>
         </view>
       </view>
@@ -102,7 +105,7 @@
     <su-popup :show="state.showModal" round="10" :showClose="true" @close="state.showModal = false">
       <view class="modal-box page_box">
         <view class="modal-head item-title head_box ss-flex ss-row-center ss-col-center">
-          申请原因
+          {{ reasonLabel }}
         </view>
         <view class="modal-content content_box">
           <view
@@ -133,7 +136,7 @@
 <script setup>
   import sheep from '@/sheep';
   import { onLoad } from '@dcloudio/uni-app';
-  import { reactive, ref } from 'vue';
+  import { computed, reactive, ref } from 'vue';
   import OrderApi from '@/sheep/api/trade/order';
   import { fen2yuan } from '@/sheep/hooks/useGoods';
   import AfterSaleApi from '@/sheep/api/trade/afterSale';
@@ -162,8 +165,12 @@
         value: '10',
       },
       {
-        text: '退款退货',
+        text: '退货退款',
         value: '20',
+      },
+      {
+        text: '换货',
+        value: '30',
       },
     ],
     showModal: false, // 是否显示申请原因弹窗
@@ -176,6 +183,9 @@
     applyPicUrls: [],
   });
   const rules = reactive({});
+  const reasonLabel = computed(() =>
+    formData.way === '30' ? '换货原因' : formData.way === '20' ? '退货原因' : '退款原因',
+  );
 
   function onContactKefu() {
     void showKefuModal({}, sheep.$router);
@@ -208,7 +218,7 @@
     }
     let data = {
       orderItemId: state.itemId,
-      refundPrice: state.item.payPrice,
+      refundPrice: formData.way === '30' ? 0 : state.item.payPrice,
       ...formData,
     };
     state.submitting = true;
@@ -283,9 +293,16 @@
     if (!checkEligibility()) return;
 
     // 设置选项
-    if ((state.item.subOrderStatus ?? state.order.status) === 10) {
-      state.wayList.splice(1, 1);
-    }
+    const fulfillmentStatus = state.item.subOrderId == null
+      ? state.order.status
+      : state.item.subOrderStatus;
+    state.wayList = state.wayList.filter((way) =>
+      way.value === '10'
+        ? true
+        : way.value === '20'
+          ? [20, 30].includes(fulfillmentStatus)
+          : fulfillmentStatus === 30,
+    );
 
     // 读取配置
     try {
@@ -328,6 +345,13 @@
     color: var(--ui-BG-Main);
     font-size: 18px;
     font-weight: 600;
+  }
+
+  .exchange-note {
+    padding: 0 16px 14px;
+    background: #fff;
+    color: var(--ui-TC-2);
+    font-size: 12px;
   }
 
   .refund-cause {

@@ -54,6 +54,7 @@ for (const [status, items, label] of [
   [10, [{ afterSaleStatus: 10 }, { afterSaleStatus: 0 }], ''],
   [10, [{ afterSaleStatus: 0 }], ''],
   [40, [{ afterSaleStatus: 20 }], '已退款'],
+  [30, [{ afterSaleStatus: 30 }], '已换货'],
   [10, [{ afterSaleStatus: 20 }, { subOrderId: 1, subOrderStatus: 20 }], '部分已发货'],
 ]) {
   assert.equal(orderStatus.orderAfterSaleLabel(status, items), label);

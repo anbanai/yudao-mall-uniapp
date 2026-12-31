@@ -235,19 +235,25 @@ export function handleOrderButtons(order) {
  */
 export function formatAfterSaleStatus(afterSale) {
   if (afterSale.status === 10) {
-    return '申请售后';
+    return afterSale.way === 30 ? '换货申请' : '申请售后';
   }
   if (afterSale.status === 20) {
-    return '商品待退货';
+    return afterSale.way === 30 ? '待寄回旧件' : '商品待退货';
   }
   if (afterSale.status === 30) {
-    return '商家待收货';
+    return afterSale.way === 30 ? '商家待收旧件' : '商家待收货';
+  }
+  if (afterSale.status === 41) {
+    return '待商家寄出';
+  }
+  if (afterSale.status === 42) {
+    return '待买家收货';
   }
   if (afterSale.status === 40) {
     return '等待退款';
   }
   if (afterSale.status === 50) {
-    return '退款成功';
+    return afterSale.way === 30 ? '换货完成' : '退款成功';
   }
   if (afterSale.status === 61) {
     return '买家取消';
@@ -268,28 +274,34 @@ export function formatAfterSaleStatus(afterSale) {
  */
 export function formatAfterSaleStatusDescription(afterSale) {
   if (afterSale.status === 10) {
-    return '退款申请待商家处理';
+    return afterSale.way === 30 ? '换货申请待商家处理' : '退款申请待商家处理';
   }
   if (afterSale.status === 20) {
-    return '请退货并填写物流信息';
+    return afterSale.way === 30 ? '请寄回原订单商品，等待商家收货' : '请退货并填写物流信息';
   }
   if (afterSale.status === 30) {
-    return '退货退款申请待商家处理';
+    return afterSale.way === 30 ? '等待商家确认收到寄回商品' : '退货退款申请待商家处理';
+  }
+  if (afterSale.status === 41) {
+    return '商家确认收到旧件，准备寄出同规格替换商品';
+  }
+  if (afterSale.status === 42) {
+    return '商家已寄出替换商品，请确认收货';
   }
   if (afterSale.status === 40) {
     return '等待退款';
   }
   if (afterSale.status === 50) {
-    return '退款成功';
+    return afterSale.way === 30 ? '换货已完成' : '退款成功';
   }
   if (afterSale.status === 61) {
-    return '退款关闭';
+    return afterSale.way === 30 ? '换货申请已取消' : '退款关闭';
   }
   if (afterSale.status === 62) {
-    return `商家不同意退款申请，拒绝原因：${afterSale.auditReason}`;
+    return `${afterSale.way === 30 ? '商家不同意换货申请' : '商家不同意退款申请'}，拒绝原因：${afterSale.auditReason}`;
   }
   if (afterSale.status === 63) {
-    return `商家拒绝收货，不同意退款，拒绝原因：${afterSale.auditReason}`;
+    return `${afterSale.way === 30 ? '商家拒收寄回商品' : '商家拒绝收货'}，拒绝原因：${afterSale.auditReason}`;
   }
   return '未知状态';
 }
@@ -308,6 +320,9 @@ export function handleAfterSaleButtons(afterSale) {
   if (afterSale.status === 20) {
     // 退货信息
     afterSale.buttons.push('delivery');
+  }
+  if (afterSale.status === 42 && afterSale.way === 30) {
+    afterSale.buttons.push('exchange-receive');
   }
 }
 

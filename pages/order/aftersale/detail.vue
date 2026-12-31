@@ -1,6 +1,6 @@
 <!-- 售后详情 -->
 <template>
-  <s-layout title="售后详情" navbarBackgroundColor="#fff1ec">
+  <s-layout :title="state.info?.way === 30 ? '换货详情' : '售后详情'" navbarBackgroundColor="#fff1ec">
     <view class="content_box" v-if="!isEmpty(state.info) && state.loading">
       <sale-status :info="state.info" :pickup-status="pickupStatus" />
       <view class="progress" @tap="sheep.$router.go('/pages/order/aftersale/log', { id: state.id })">
@@ -14,8 +14,10 @@
 
       <!-- 退款金额 -->
       <view class="aftersale-money ss-flex ss-col-center ss-row-between">
-        <view class="aftersale-money--title">退款总额</view>
-        <view class="aftersale-money--num">￥{{ fen2yuan(state.info.refundPrice) }}</view>
+        <view class="aftersale-money--title">{{ state.info.way === 30 ? '换货金额' : '退款总额' }}</view>
+        <view class="aftersale-money--num">
+          {{ state.info.way === 30 ? '不涉及退款' : `￥${fen2yuan(state.info.refundPrice)}` }}
+        </view>
       </view>
       <!-- 服务商品 -->
       <view class="order-shop">
@@ -44,10 +46,10 @@
         </view>
         <view class="aftersale-item ss-flex ss-col-center">
           <view class="item-title">售后类型</view>
-          <view class="item-content">{{ state.info.way === 10 ? '仅退款' : '退货退款' }}</view>
+          <view class="item-content">{{ state.info.way === 10 ? '仅退款' : state.info.way === 30 ? '换货' : '退货退款' }}</view>
         </view>
         <view class="aftersale-item ss-flex ss-col-center">
-          <view class="item-title">申请原因</view>
+          <view class="item-title">{{ state.info.way === 30 ? '换货原因' : state.info.way === 20 ? '退货原因' : '退款原因' }}</view>
           <view class="item-content">{{ state.info.applyReason }}</view>
         </view>
         <view v-if="state.info.applyDescription" class="aftersale-item ss-flex ss-col-center">
@@ -60,7 +62,7 @@
         <view class="return-shipment-header">
           <view class="return-shipment-title">
             <view class="return-shipment-icon"><text class="cicon-location-on-o" /></view>
-            <text>上门取件</text>
+            <text>{{ state.info.way === 30 ? '旧件上门取件' : '上门取件' }}</text>
           </view>
           <text class="return-shipment-status">
             {{ state.returnShipment.status === 'PICKUP_PENDING' ? '待取件' : pickupStatus }}
@@ -94,6 +96,27 @@
           <text>查看取件详情和物流轨迹</text><text class="cicon-forward" />
         </button>
       </view>
+
+      <view v-if="state.info.way === 30 && state.info.exchangeLogisticsNo" class="return-shipment-card">
+        <view class="return-shipment-header">
+          <view class="return-shipment-title">商家补发</view>
+          <text class="return-shipment-status">{{ state.info.status === 50 ? '已完成' : '运输中' }}</text>
+        </view>
+        <view class="return-shipment-content">
+          <view class="return-shipment-row">
+            <text class="return-shipment-label">承运商</text>
+            <text class="return-shipment-value">{{ state.info.exchangeLogisticsName || '线下发货' }}</text>
+          </view>
+          <view class="return-shipment-row">
+            <text class="return-shipment-label">运单号</text>
+            <text class="return-shipment-value">{{ state.info.exchangeLogisticsNo }}</text>
+          </view>
+          <view v-if="state.info.exchangeDeliveryTime" class="return-shipment-row">
+            <text class="return-shipment-label">发货时间</text>
+            <text class="return-shipment-value">{{ sheep.$helper.timeFormat(state.info.exchangeDeliveryTime, 'yyyy-mm-dd hh:MM:ss') }}</text>
+          </view>
+        </view>
+      </view>
     </view>
 
     <!-- 操作区 -->
@@ -116,8 +139,13 @@
           v-if="state.info.buttons?.includes('delivery')"
           @tap="openReturnShipment"
         >
-          {{ pickupStatus ? '查看取件详情' : '一键退货/自行寄回' }}
+          {{ pickupStatus ? '查看取件详情' : state.info.way === 30 ? '预约上门取件' : '一键退货/自行寄回' }}
         </button>
+        <button
+          v-if="state.info.buttons?.includes('exchange-receive')"
+          class="ss-reset-button btn pickup-btn"
+          @tap="confirmExchangeReceipt"
+        >确认收到换货商品</button>
         <button
           v-if="state.info.status === 62 && state.info.orderId"
           class="ss-reset-button btn"
@@ -229,6 +257,21 @@
 
   function openReturnShipment() {
     sheep.$router.go('/pages/order/aftersale/return-delivery', { id: state.id });
+  }
+
+  function confirmExchangeReceipt() {
+    uni.showModal({
+      title: '确认收货',
+      content: '确认已收到与原订单 SKU 规格、数量一致的替换商品吗？',
+      success: async ({ confirm }) => {
+        if (!confirm) return;
+        const { code } = await AfterSaleApi.receiveExchangeAfterSale(state.id);
+        if (code === 0) {
+          await sheep.$store('user').refreshOrderCount();
+          await getDetail(state.id);
+        }
+      },
+    });
   }
 
   async function getDetail(id, refreshRefund = false) {

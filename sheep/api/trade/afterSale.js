@@ -58,6 +58,13 @@ const AfterSaleApi = {
       data,
     });
   },
+  // 确认收到换货商品
+  receiveExchangeAfterSale: (id) => {
+    return request({
+      url: `/trade/after-sale/${id}/exchange-receive`,
+      method: 'PUT',
+    });
+  },
   // 修改本次售后的退货收件地址
   updateReturnRecipient: (id, data) => {
     return request({

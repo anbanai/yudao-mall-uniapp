@@ -22,8 +22,14 @@ assert.doesNotMatch(
 );
 assert.match(applySource, /<uni-forms[^>]*:modelValue="formData"/);
 assert.match(applySource, /if \(!formData\.applyReason\)/);
+assert.match(applySource, /formData\.way === '30' \? '换货原因'/);
+assert.match(applySource, /refundPrice: formData\.way === '30' \? 0/);
 
 const rejectedDetail = fs.readFileSync(new URL('../pages/order/aftersale/detail.vue', import.meta.url), 'utf8');
+const listSource = fs.readFileSync(new URL('../pages/order/aftersale/list.vue', import.meta.url), 'utf8');
+assert.match(listSource, /order\.way === 30 \? '换货'/);
+assert.match(listSource, /name: '处理中',\s+value: \[20, 30, 40, 41, 42\]/);
+assert.match(rejectedDetail, /state\.info\.way === 30 \? '预约上门取件'/);
 assert.match(rejectedDetail, /v-if="state.info.status === 62 && state.info.orderId"\s+class="[^"]+"\s+@tap="sheep\.\$router\.go\('\/pages\/order\/detail', \{ id: state.info.orderId \}\)"/);
 
 const state = createAfterSaleSelectionState();
@@ -52,6 +58,8 @@ setAfterSaleConfig(state, {
 toggleAfterSaleWay(state, '10');
 assert.deepEqual(state.reasonList, ['退款原因 C']);
 toggleAfterSaleWay(state, '20');
+assert.deepEqual(state.reasonList, ['退货原因 D']);
+toggleAfterSaleWay(state, '30');
 assert.deepEqual(state.reasonList, ['退货原因 D']);
 
 console.log('aftersale selection tests passed');
