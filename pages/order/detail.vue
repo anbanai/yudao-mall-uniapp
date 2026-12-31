@@ -57,6 +57,22 @@
             @tap.stop="openOrderLogistics(state.orderInfo.id, group.subOrder.id)"
           >查看物流</button>
         </view>
+        <view v-for="(row, rowIndex) in group.reshipments" :key="row.id" class="reshipment">
+          <view class="reshipment-title">
+            <text>补寄包裹 {{ rowIndex + 1 }}</text>
+            <button
+              class="ss-reset-button copy-btn"
+              @tap.stop="openOrderLogistics(state.orderInfo.id, row.subOrderId ?? null, row.id)"
+            >查看物流 <text class="cicon-forward" /></button>
+          </view>
+          <view class="reshipment-number">
+            <text>{{ row.logisticsName }} {{ row.logisticsNo }}</text>
+            <button
+              class="ss-reset-button copy-btn"
+              @tap.stop="sheep.$helper.copyText(row.logisticsNo, '请长按物流单号选择复制')"
+            >复制</button>
+          </view>
+        </view>
         <view v-for="item in group.items" :key="item.id" class="product">
           <view class="product-body" @tap="onGoodsDetail(item.spuId)">
             <image class="product-image" :src="sheep.$url.cdn(item.picUrl)" mode="aspectFill" />
@@ -400,6 +416,7 @@
   import PickUpVerify from '@/pages/order/pickUpVerify.vue';
   import { showKefuModal } from '@/sheep/hooks/useModal';
   import { openOrderLogistics } from './hooks/useOrderLogistics';
+  import { parcelReshipments } from '@/sheep/helper/orderLogistics.mjs';
 
   const state = reactive({
     orderInfo: {},
@@ -409,7 +426,14 @@
   const now = usePaymentClock(() => [state.orderInfo]);
   const secondsLeft = computed(() => remainingPaymentSeconds(state.orderInfo, now.value));
   const isCompletedOrder = computed(() => state.orderInfo.status === 30);
-  const merchantGroups = computed(() => orderFulfillmentGroups(state.orderInfo));
+  const merchantGroups = computed(() =>
+    orderFulfillmentGroups(state.orderInfo).map((group, index) => ({
+      ...group,
+      // 历史订单可能按商品商家展示多组，主单补寄只展示一次。
+      reshipments: group.subOrder || index === 0
+        ? parcelReshipments(state.orderInfo, group.subOrder?.id) : [],
+    })),
+  );
   const allItemsCommented = computed(
     () => !state.orderInfo.items?.some((item) => !item.commentStatus),
   );
@@ -763,6 +787,26 @@
     color: var(--ui-TC-2);
     text-align: center;
   }
+  .reshipment {
+    margin-top: 10px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    background: var(--ui-BG-1);
+  }
+  .reshipment-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .reshipment-number {
+    color: var(--ui-TC-2);
+    font-size: 13px;
+  }
+  .reshipment .copy-btn {
+    flex: none;
+    font-weight: 400;
+  }
+  .reshipment-title,
+  .reshipment-number,
   .merchant-heading,
   .merchant-logistics-row,
   .product-body,

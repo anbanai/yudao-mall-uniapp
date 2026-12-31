@@ -1,12 +1,16 @@
 import { preJson } from '@dcloudio/uni-cli-shared';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { NodeTypes, parse } from '@vue/compiler-dom';
-import { parse as parseSfc } from '@vue/compiler-sfc';
+import { createRequire } from 'node:module';
+import { computed, reactive, ref } from 'vue';
 
 import * as orderLogistics from '../sheep/helper/orderLogistics.mjs';
 
 import { groupOrderItems, groupShippingOrigins } from '../sheep/helper/orderMerchant.mjs';
+
+const requireUni = createRequire(import.meta.resolve('@dcloudio/uni-cli-shared'));
+const { NodeTypes, parse } = requireUni('@vue/compiler-dom');
+const { parse: parseSfc } = requireUni('@vue/compiler-sfc');
 
 const quoteItems = [
   { skuId: 1, merchantId: 3, shippingOriginId: 10, senderCity: '广州', deliveryPrice: 300 },
@@ -246,7 +250,7 @@ assert.match(
   'the fallback page must suppress raw backend errors from its optional order detail request',
 );
 
-const expressApiStart = orderApiSource.indexOf('getOrderExpressTrackList: (id, subOrderId) => {');
+const expressApiStart = orderApiSource.indexOf('getOrderExpressTrackList: ');
 const expressApiEnd = orderApiSource.indexOf(
   '\n  },\n  // 生成微信物流查询组件运单令牌',
   expressApiStart,
@@ -270,6 +274,21 @@ assert.deepEqual(expressApiFactory(2006), {
 });
 
 assert.deepEqual(expressApiFactory(2006, 35).params, { id: 2006, subOrderId: 35 });
+assert.deepEqual(expressApiFactory(2006, 35, 82).params, {
+  id: 2006, subOrderId: 35, reshipmentId: 82,
+});
+assert.deepEqual(expressApiFactory(2006, null, 83).params, { id: 2006, reshipmentId: 83 });
+const split = {
+  subOrders: [{ id: 35 }, { id: 36 }],
+  reshipments: [
+    { id: 80, subOrderId: 36 }, { id: 81, subOrderId: 35 }, { id: 82, subOrderId: 35 },
+  ],
+};
+assert.deepEqual(orderLogistics.parcelReshipments(split, '35').map((row) => row.id), [81, 82]);
+assert.deepEqual(orderLogistics.parcelReshipments(split, null), []);
+assert.deepEqual(orderLogistics.parcelReshipments({ reshipments: [{ id: 83 }] }, null), [{ id: 83 }]);
+assert.deepEqual(orderLogistics.parcelReshipments({}, undefined), []);
+
 const states = [];
 let finishFirst;
 const load = createExpressTrackLoader({
@@ -283,4 +302,53 @@ await load(2006, 2);
 finishFirst({ code: 0, data: [] });
 await first;
 assert.deepEqual(states.at(-1).tracks, [track]);
+const switchLoad = createExpressTrackLoader({
+  getOrderExpressTrackList: async (id, parcelId, reshipmentId) => {
+    if (reshipmentId === 81) return new Promise((resolve) => { finishFirst = resolve; });
+    return { code: 0, data: [{ content: [id, parcelId, reshipmentId].join('/') }] };
+  },
+  onStateChange: (state) => states.push(state),
+});
+const pending = switchLoad(2006, 35, 81);
+await switchLoad(2006, 35, 82);
+assert.equal(states.at(-1).tracks[0].content, '2006/35/82');
+finishFirst({ code: 0, data: [track] });
+await pending;
+assert.equal(states.at(-1).tracks[0].content, '2006/35/82');
+await switchLoad(2006, 35);
+assert.equal(states.at(-1).tracks[0].content, '2006/35/');
+// Run the page setup with actual Vue state and a local order response.
+const calls = [];
+let openPage;
+const page = new Function(
+  'onLoad', 'computed', 'reactive', 'ref', 'OrderApi', 'createExpressTrackLoader', 'loadOrderInfo', 'parcelReshipments',
+  descriptor.scriptSetup.content.replace(/^\s*import .*;$/gm, '') +
+    '\nreturn { shipment, parcelItems, selectParcel, selectShipment, retryExpressDetail };',
+)(
+  (callback) => { openPage = callback; }, computed, reactive, ref,
+  {
+    getOrderDetail: async () => ({
+      code: 0, data: {
+        id: 2006, subOrders: [{ id: 35, logisticsNo: 'ORIGINAL' }, { id: 36, logisticsNo: 'SECOND' }],
+        items: [{ subOrderId: 35, spuName: '茶叶' }],
+        reshipments: [{ id: 82, subOrderId: 35, logisticsNo: 'EXTRA' }],
+      },
+    }),
+    getOrderExpressTrackList: async (...args) => { calls.push(args); return { code: 0, data: [] }; },
+  },
+  createExpressTrackLoader, loadOrderInfo, orderLogistics.parcelReshipments,
+);
+openPage({ id: '2006', subOrderId: '35', reshipmentId: '82' });
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(page.shipment.value.logisticsNo, 'EXTRA');
+assert.equal(page.parcelItems.value.length, 0);
+page.retryExpressDetail();
+assert.deepEqual(calls.at(-1), ['2006', '35', '82']);
+page.selectShipment();
+assert.equal(page.shipment.value.logisticsNo, 'ORIGINAL');
+assert.equal(page.parcelItems.value[0].spuName, '茶叶');
+page.selectShipment(82);
+page.selectParcel({ id: 36 });
+assert.equal(page.shipment.value.logisticsNo, 'SECOND');
+assert.deepEqual(calls.at(-1), ['2006', 36, undefined]);
 console.log('in-app logistics checks passed');

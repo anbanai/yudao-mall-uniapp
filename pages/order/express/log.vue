@@ -2,7 +2,7 @@
 <template>
   <s-layout title="物流信息" :navbar="state.info.id ? 'inner' : 'normal'">
     <view class="log-wrap">
-      <view v-if="state.info.id" class="order-banner">
+      <view v-if="state.info.id && shipment" class="order-banner">
         <view
           class="status-summary"
           :style="{
@@ -36,6 +36,20 @@
         >
           包裹 {{ parcel.parcelIndex ?? index + 1 }}{{ parcel.senderCity ? ' · ' + parcel.senderCity : '' }}
         </button>
+      </view>
+      <view v-if="reshipments.length || state.reshipmentId" class="parcel-options">
+        <button
+          class="ss-reset-button parcel-option"
+          :class="{ active: !state.reshipmentId }"
+          @tap="selectShipment()"
+        >原件</button>
+        <button
+          v-for="(row, index) in reshipments"
+          :key="row.id"
+          class="ss-reset-button parcel-option"
+          :class="{ active: state.reshipmentId && shipment?.id === row.id }"
+          @tap="selectShipment(row.id)"
+        >补寄包裹 {{ index + 1 }}</button>
       </view>
       <DeliverySummary v-if="state.info.receiverAreaId > 0" :order="state.info" />
 
@@ -143,11 +157,12 @@
   import OrderApi from '@/sheep/api/trade/order';
   import DeliverySummary from '../components/DeliverySummary.vue';
   import HighlightNumber from '../components/HighlightNumberText.vue';
-  import { createExpressTrackLoader, loadOrderInfo, shipmentStatus } from '@/sheep/helper/orderLogistics.mjs';
+  import { createExpressTrackLoader, loadOrderInfo, parcelReshipments, shipmentStatus } from '@/sheep/helper/orderLogistics.mjs';
 
   const state = reactive({
     orderId: undefined,
     subOrderId: undefined,
+    reshipmentId: undefined,
     info: {},
     tracks: [],
     trackStatus: 'loading',
@@ -164,8 +179,12 @@
       (parcel) => String(parcel.id) === String(state.subOrderId),
     ),
   );
-  const shipment = computed(() => selectedParcel.value || state.info);
-  const parcelItems = computed(() => (state.info.items || []).filter((item) =>
+  const reshipments = computed(() => parcelReshipments(state.info, state.subOrderId));
+  const shipment = computed(() => state.reshipmentId
+    ? reshipments.value.find((row) => String(row.id) === String(state.reshipmentId))
+    : selectedParcel.value || state.info,
+  );
+  const parcelItems = computed(() => state.reshipmentId ? [] : (state.info.items || []).filter((item) =>
     state.subOrderId === null ? item.subOrderId == null
       : !state.subOrderId || String(item.subOrderId) === String(state.subOrderId),
   ));
@@ -173,8 +192,7 @@
   const parcelNames = computed(() => parcelItems.value.map((item) => item.spuName).join('、'));
 
   const loadExpressTracks = createExpressTrackLoader({
-    getOrderExpressTrackList: (id, subOrderId) =>
-      OrderApi.getOrderExpressTrackList(id, subOrderId),
+    getOrderExpressTrackList: OrderApi.getOrderExpressTrackList,
     onStateChange: ({ status, tracks, message }) => {
       state.trackStatus = status;
       state.tracks = tracks;
@@ -182,18 +200,19 @@
     },
   });
 
-  async function getExpressDetail(id, subOrderId) {
-    await loadExpressTracks(id, subOrderId);
+  function retryExpressDetail() {
+    loadExpressTracks(state.orderId, state.subOrderId, state.reshipmentId);
   }
 
-  function retryExpressDetail() {
-    getExpressDetail(state.orderId, state.subOrderId);
+  function selectShipment(reshipmentId) {
+    trackExpanded.value = false;
+    state.reshipmentId = reshipmentId;
+    retryExpressDetail();
   }
 
   function selectParcel(parcel) {
-    trackExpanded.value = false;
     state.subOrderId = parcel.id;
-    getExpressDetail(state.orderId, state.subOrderId);
+    selectShipment();
   }
 
   async function getOrderDetail(id) {
@@ -204,14 +223,15 @@
     if (state.subOrderId === undefined) {
       const parcels = state.info.subOrders || [];
       if (parcels.length) selectParcel(parcels.find((parcel) => parcel.logisticsNo) || parcels[0]);
-      else getExpressDetail(state.orderId);
+      else retryExpressDetail();
     }
   }
 
   onLoad((options) => {
     state.orderId = options.id;
     state.subOrderId = String(options.legacy) === '1' ? null : options.subOrderId || undefined;
-    if (state.subOrderId !== undefined) getExpressDetail(state.orderId, state.subOrderId);
+    state.reshipmentId = options.reshipmentId || undefined;
+    if (state.subOrderId !== undefined) retryExpressDetail();
     getOrderDetail(state.orderId);
   });
 

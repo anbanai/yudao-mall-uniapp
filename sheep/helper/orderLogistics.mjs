@@ -1,3 +1,9 @@
+export function parcelReshipments(order, subOrderId) {
+  return (order.reshipments || []).filter((row) =>
+    subOrderId == null ? row.subOrderId == null : String(row.subOrderId) === String(subOrderId),
+  );
+}
+
 export function createExpressTrackLoader({ getOrderExpressTrackList, onStateChange }) {
   let latest = 0;
   const publish = (request, state) => {
@@ -5,13 +11,13 @@ export function createExpressTrackLoader({ getOrderExpressTrackList, onStateChan
     return state;
   };
 
-  return async function loadExpressTracks(orderId, subOrderId) {
+  return async function loadExpressTracks(orderId, subOrderId, reshipmentId) {
     const request = ++latest;
     publish(request, { status: 'loading', tracks: [], message: '' });
 
     let response;
     try {
-      response = await getOrderExpressTrackList(orderId, subOrderId);
+      response = await getOrderExpressTrackList(orderId, subOrderId, reshipmentId);
     } catch (_error) {
       return publish(request, {
         status: 'error',
